@@ -1,5 +1,7 @@
 import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { NextResponse } from 'next/server';
+import { chaveValida } from '@/lib/ficheiros';
+import { sessaoDoPedido, podeApagarEsteFicheiro } from '@/lib/servidor';
 
 function getR2Client() {
   const accountId = process.env.R2_ACCOUNT_ID;
@@ -15,24 +17,26 @@ function getR2Client() {
   });
 }
 
+/* Apaga do R2 um ficheiro pelo nome. Só quem pode apagar o conteúdo a que
+   o ficheiro pertence o apaga (regra em lib/ficheiros.js). */
 export async function POST(request) {
   try {
-    const { fileName } = await request.json();
+    const sessao = await sessaoDoPedido();
+    if (!sessao.user) {
+      return NextResponse.json({ error: 'É preciso iniciar sessão.' }, { status: 401 });
+    }
 
-    if (!fileName) {
-      return NextResponse.json({ error: 'Nome do ficheiro não fornecido.' }, { status: 400 });
+    const { fileName } = await request.json().catch(() => ({}));
+    if (!chaveValida(fileName)) {
+      return NextResponse.json({ error: 'Nome do ficheiro em falta ou inválido.' }, { status: 400 });
+    }
+
+    if (!(await podeApagarEsteFicheiro(sessao, fileName))) {
+      return NextResponse.json({ error: 'Não podes apagar este ficheiro.' }, { status: 403 });
     }
 
     const bucketName = process.env.R2_BUCKET_NAME ?? 'media3d-modelos';
-    const r2 = getR2Client();
-
-    // Envia a ordem de eliminação para o Cloudflare
-    await r2.send(
-      new DeleteObjectCommand({
-        Bucket: bucketName,
-        Key: fileName,
-      })
-    );
+    await getR2Client().send(new DeleteObjectCommand({ Bucket: bucketName, Key: fileName }));
 
     return NextResponse.json({ success: true }, { status: 200 });
 
