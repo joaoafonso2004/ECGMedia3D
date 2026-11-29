@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import {
@@ -42,15 +43,6 @@ const COLUNAS = 'tipo_entidade, id_entidade, idioma, chave, singular, plural, ge
 
 const normalizarTipo = t => (t ? String(t).trim().toLowerCase() : '');
 
-function toSlug(str) {
-  return str
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 function capitalizar(texto = '') {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
@@ -73,14 +65,11 @@ export default function TerminologiaPage() {
   const [semTabela, setSemTabela] = useState(false);
   const [erroCarga, setErroCarga] = useState('');
 
-  const [modo,        setModo]        = useState('predefinicao'); // 'predefinicao' | 'tipo' | 'entidade'
-  const [tipo,        setTipo]        = useState('');
+  // Os termos de cada tipo editam-se no editor de tipos (/admin/tipos)
+  const [modo,        setModo]        = useState('predefinicao'); // 'predefinicao' | 'entidade'
   const [idEntidade,  setIdEntidade]  = useState('');
   const [idioma,      setIdioma]      = useState('pt');
   const [tiposEntidade, setTiposEntidade] = useState([]); // tabela tipos_entidade: { slug, nome }
-  const [novoAberto,  setNovoAberto]  = useState(false);
-  const [novoTexto,   setNovoTexto]   = useState('');
-  const [novoErro,    setNovoErro]    = useState('');
 
   // Alterações ainda não guardadas, por alvo + idioma: { chave: { nivel: { campo: valor } } }
   const [edicoes,  setEdicoes]  = useState({});
@@ -156,37 +145,30 @@ export default function TerminologiaPage() {
     [entidades, idEntidade]
   );
 
-  const alvoValido =
-    modo === 'predefinicao' ||
-    (modo === 'tipo' && !!tipo) ||
-    (modo === 'entidade' && !!entidadeSel);
+  const alvoValido = modo === 'predefinicao' || (modo === 'entidade' && !!entidadeSel);
 
-  const chave = modo === 'predefinicao' ? 'p'
-    : modo === 'tipo' ? `t:${tipo}`
-    : `e:${idEntidade}`;
+  const chave = modo === 'predefinicao' ? 'p' : `e:${idEntidade}`;
   const chaveEdicao = `${chave}|${idioma}`;
 
   const nomeAlvo = modo === 'predefinicao' ? 'Predefinição'
-    : modo === 'tipo' ? nomeTipo(tipo)
-    : (entidadeSel ? `${entidadeSel.nome}${entidadeSel.tipo ? ` · ${normalizarTipo(entidadeSel.tipo)}` : ''}` : '');
+    : (entidadeSel ? `${entidadeSel.nome}${entidadeSel.tipo ? ` · ${nomeTipo(normalizarTipo(entidadeSel.tipo))}` : ''}` : '');
 
   // Linhas que existem para este alvo + idioma
   const linhasAlvo = useMemo(() => linhas.filter(l =>
     l.idioma === idioma && (
-      modo === 'predefinicao' ? (l.tipo_entidade == null && l.id_entidade == null)
-      : modo === 'tipo' ? (normalizarTipo(l.tipo_entidade) === tipo && l.id_entidade == null)
-      : (l.id_entidade != null && String(l.id_entidade) === String(idEntidade))
+      modo === 'predefinicao'
+        ? (l.tipo_entidade == null && l.id_entidade == null)
+        : (l.id_entidade != null && String(l.id_entidade) === String(idEntidade))
     )
-  ), [linhas, idioma, modo, tipo, idEntidade]);
+  ), [linhas, idioma, modo, idEntidade]);
 
   const definidos = useMemo(() => new Set(linhasAlvo.map(l => l.chave)), [linhasAlvo]);
 
   // Valores que se aplicam ao alvo (os próprios ou os herdados)
-  const base = useMemo(() => {
-    if (modo === 'predefinicao') return resolverTermos(linhas, null, idioma);
-    if (modo === 'tipo')         return resolverTermos(linhas, { tipo }, idioma);
-    return resolverTermos(linhas, entidadeSel, idioma);
-  }, [linhas, modo, tipo, entidadeSel, idioma]);
+  const base = useMemo(
+    () => resolverTermos(linhas, modo === 'predefinicao' ? null : entidadeSel, idioma),
+    [linhas, modo, entidadeSel, idioma]
+  );
 
   const campos = useMemo(() => {
     const ed = edicoes[chaveEdicao] ?? {};
@@ -211,7 +193,7 @@ export default function TerminologiaPage() {
     );
     if (modo === 'entidade') {
       const t = normalizarTipo(entidadeSel?.tipo);
-      if (t && existe(t, null)) return `herdado do tipo «${t}»`;
+      if (t && existe(t, null)) return `herdado do tipo «${nomeTipo(t)}»`;
     }
     if (modo !== 'predefinicao' && existe('', null)) return 'herdado da predefinição';
     return 'valor incorporado';
@@ -241,37 +223,6 @@ export default function TerminologiaPage() {
   function escolherModo(novoModo) {
     setModo(novoModo);
     setErroForm('');
-    setNovoAberto(false);
-  }
-
-  function escolherTipo(t) {
-    setModo('tipo');
-    setTipo(t);
-    setErroForm('');
-    setNovoAberto(false);
-  }
-
-  // Cria o tipo na base de dados a partir do preset "vazio" (termos neutros
-  // e uma só função base); o editor de tipos vai permitir escolher outro preset
-  async function adicionarTipo() {
-    const nome = novoTexto.trim().replace(/\s+/g, ' ');
-    if (!nome) { setNovoErro('Indica o nome do tipo.'); return; }
-    if (!/^[\p{L}]+(?:[\s-][\p{L}]+)*$/u.test(nome)) {
-      setNovoErro('Usa apenas letras, espaços e hífenes.');
-      return;
-    }
-    const slug = toSlug(nome);
-    if (!tipos.includes(slug)) {
-      const supabase = createSupabaseBrowser();
-      const { error } = await supabase.rpc('aplicar_preset', {
-        p_preset: 'vazio', p_slug: slug, p_nome: capitalizar(nome),
-      });
-      if (error) { setNovoErro(error.message); return; }
-      await fetchData();
-    }
-    setNovoTexto('');
-    setNovoErro('');
-    escolherTipo(slug);
   }
 
   /* ─── Guardar / Repor ─────────────────────────────────────────── */
@@ -289,7 +240,7 @@ export default function TerminologiaPage() {
     setErroForm('');
     const supabase = createSupabaseBrowser();
     const rows = NIVEIS.map(n => ({
-      tipo_entidade: modo === 'tipo' ? tipo : null,
+      tipo_entidade: null,
       id_entidade:   modo === 'entidade' ? Number(idEntidade) : null,
       idioma,
       chave:         n,
@@ -318,11 +269,9 @@ export default function TerminologiaPage() {
 
   async function handleRepor() {
     if (!alvoValido || modo === 'predefinicao' || linhasAlvo.length === 0) return;
-    const alvoTexto = modo === 'tipo' ? `ao tipo «${tipo}»` : `a ${entidadeSel?.nome ?? 'esta entidade'}`;
-    const herda = modo === 'tipo' ? 'a predefinição' : 'o tipo de entidade (ou a predefinição)';
     const ok = window.confirm(
-      `Repor os termos em ${idioma.toUpperCase()} ${alvoTexto}?\n\n` +
-      `Os termos próprios são eliminados e passam a valer ${herda}.`
+      `Repor os termos em ${idioma.toUpperCase()} a ${entidadeSel?.nome ?? 'esta entidade'}?\n\n` +
+      'Os termos próprios são eliminados e passam a valer os do tipo de entidade (ou a predefinição).'
     );
     if (!ok) return;
 
@@ -330,11 +279,10 @@ export default function TerminologiaPage() {
     setErroForm('');
     const supabase = createSupabaseBrowser();
     // Só os quatro níveis que esta página edita (os outros termos e os nomes das funções ficam)
-    let q = supabase.from('terminologia').delete().eq('idioma', idioma).in('chave', NIVEIS);
-    q = modo === 'tipo'
-      ? q.eq('tipo_entidade', tipo).is('id_entidade', null)
-      : q.eq('id_entidade', Number(idEntidade));
-    const { data, error } = await q.select('id_terminologia');
+    const { data, error } = await supabase
+      .from('terminologia').delete()
+      .eq('idioma', idioma).in('chave', NIVEIS).eq('id_entidade', Number(idEntidade))
+      .select('id_terminologia');
 
     if (error) {
       if (tabelaEmFalta(error)) setSemTabela(true);
@@ -388,7 +336,9 @@ export default function TerminologiaPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-tinta">Terminologia</h1>
         <p className="text-sm text-cinza mt-1">
-          Define como se chamam os níveis da hierarquia em cada tipo de entidade.
+          A predefinição (para quem não tem termos próprios) e os termos que só uma entidade usa.
+          Os termos de cada tipo, as funções e o painel mudam-se em{' '}
+          <Link href="/admin/tipos" className="text-acao hover:underline">Tipos de entidade</Link>.
         </p>
       </div>
 
@@ -427,42 +377,20 @@ export default function TerminologiaPage() {
                 <button className={pillCls(modo === 'predefinicao')} onClick={() => escolherModo('predefinicao')}>
                   Predefinição
                 </button>
-                {tipos.map(t => (
-                  <button key={t} className={pillCls(modo === 'tipo' && tipo === t)} onClick={() => escolherTipo(t)}>
-                    {nomeTipo(t)} · {plural(contagemPorTipo[t] || 0, 'entidade', 'entidades')}
-                  </button>
-                ))}
-                <button className={pillCls(novoAberto)} onClick={() => { setNovoAberto(o => !o); setNovoErro(''); }}>
-                  + Novo tipo
-                </button>
                 <button className={pillCls(modo === 'entidade')} onClick={() => escolherModo('entidade')}>
                   Entidade específica
                 </button>
               </div>
 
-              {novoAberto && (
-                <div className="mt-4 max-w-md">
-                  <Field label="Nome do novo tipo">
-                    <div className="flex gap-2">
-                      <input
-                        className={inputCls}
-                        value={novoTexto}
-                        maxLength={40}
-                        placeholder="ex.: associação"
-                        onChange={e => { setNovoTexto(e.target.value); if (novoErro) setNovoErro(''); }}
-                        onKeyDown={e => { if (e.key === 'Enter') adicionarTipo(); }}
-                      />
-                      <button
-                        onClick={adicionarTipo}
-                        className="shrink-0 rounded-lg bg-acao px-4 py-2 text-sm font-semibold text-white hover:bg-acao-escuro transition"
-                      >
-                        Adicionar
-                      </button>
-                    </div>
-                  </Field>
-                  {novoErro && <p className="mt-2 text-xs text-ecgm-r">{novoErro}</p>}
-                </div>
-              )}
+              {/* Os termos de cada tipo (e as funções e o painel) editam-se no editor de tipos */}
+              <p className="text-xs font-medium text-cinza mt-5 mb-2">Tipos de entidade (abrem no editor de tipos)</p>
+              <div className="flex flex-wrap gap-2">
+                {tipos.map(t => (
+                  <Link key={t} href={`/admin/tipos/${t}`} className={pillCls(false)}>
+                    {nomeTipo(t)} · {plural(contagemPorTipo[t] || 0, 'entidade', 'entidades')} →
+                  </Link>
+                ))}
+              </div>
 
               {modo === 'entidade' && (
                 <div className="mt-4 max-w-md">
@@ -489,7 +417,7 @@ export default function TerminologiaPage() {
 
             {!alvoValido ? (
               <div className="rounded-xl border border-linha bg-superficie py-12 text-center text-sm text-cinza/80">
-                {modo === 'entidade' ? 'Seleciona uma entidade para editar os seus termos.' : 'Seleciona um tipo de entidade.'}
+                Seleciona uma entidade para editar os seus termos.
               </div>
             ) : (
               <div className="rounded-xl border border-linha bg-superficie p-5">

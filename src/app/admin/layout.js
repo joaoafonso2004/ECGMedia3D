@@ -83,6 +83,13 @@ function IconUsers() {
     </svg>
   );
 }
+function IconLayers() {
+  return (
+    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5" />
+    </svg>
+  );
+}
 function IconVideo() {
   return (
     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -106,6 +113,7 @@ const NAV_ITEMS = [
   { divider: true },
   { label: 'Entidades',       href: '/admin/entidades',     Icon: IconBuilding },
   { label: 'Programas',       href: '/admin/programas',     Icon: IconAcademic },
+  { label: 'Tipos de entidade', href: '/admin/tipos',       Icon: IconLayers   },
   { label: 'Terminologia',    href: '/admin/terminologia',  Icon: IconBook     },
 ];
 

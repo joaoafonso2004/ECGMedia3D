@@ -9,6 +9,7 @@
 import { cache } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getTermos } from '@/lib/terminologia';
+import { agrupamentos } from '@/lib/rotulos';
 
 /** O código vem do URL: % e _ não podem funcionar como curingas no ilike */
 const literal = texto => String(texto).replace(/[\\%_]/g, '\\$&');
@@ -42,3 +43,14 @@ export const getModulo = cache(async (idPrograma, parametro) => {
 });
 
 export const getTermosDe = cache(entidade => getTermos(supabase, entidade));
+
+/** Os agrupamentos dos módulos (ano e semestre, piso…), conforme o tipo da entidade */
+export const getAgrupamentos = cache(async entidade => {
+  const termos = await getTermosDe(entidade);
+  let config = null;
+  if (entidade?.tipo) {
+    const { data } = await supabase.from('tipos_entidade').select('config').eq('slug', entidade.tipo).maybeSingle();
+    config = data?.config ?? null;
+  }
+  return agrupamentos(termos, config);
+});

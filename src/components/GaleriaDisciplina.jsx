@@ -92,9 +92,13 @@ export default function GaleriaDisciplina({ projetos = [], comunidade = [], base
   const [aberto, setAberto] = useState(inicial >= 0 ? inicial : null);
   const botoes = useRef({});
 
+  // Com os termos do tipo: "Biblioteca" e "trabalhos" numa escola, "Arquivo" e "submissões" num hospital
+  const aprovados = t.trabalho.genero === 'f' ? 'aprovadas' : 'aprovados';
+  const naBiblioteca = `${t.biblioteca.genero === 'f' ? 'na' : 'no'} ${minuscula(t.biblioteca.singular)}`;
+
   const separadores = [
     { chave: 'projetos', curto: maiuscula(t.projeto.plural), longo: publicados(t.projeto), n: projetos.length },
-    { chave: 'biblioteca', curto: 'Biblioteca', longo: 'Biblioteca da comunidade', n: itens.length },
+    { chave: 'biblioteca', curto: t.biblioteca.singular, longo: `${t.biblioteca.singular} da comunidade`, n: itens.length },
   ];
 
   /* Setas do teclado mudam de separador (padrão ARIA de tabs) */
@@ -174,13 +178,13 @@ export default function GaleriaDisciplina({ projetos = [], comunidade = [], base
         className="pt-6"
       >
         <div className="mb-4 flex items-center justify-between gap-4">
-          <p className="text-sm font-medium text-tinta-2">Trabalhos individuais aprovados</p>
+          <p className="text-sm font-medium text-tinta-2">{maiuscula(t.trabalho.plural)} individuais {aprovados}</p>
           <span className="rounded-md border border-linha-2 px-2 py-0.5 text-xs text-cinza">
-            {itens.length} {itens.length === 1 ? 'trabalho' : 'trabalhos'}
+            {contar(t.trabalho, itens.length)}
           </span>
         </div>
         {itens.length === 0 ? (
-          <Vazio>{`Ainda não há trabalhos aprovados na biblioteca ${doTermo(t.modulo)}.`}</Vazio>
+          <Vazio>{`Ainda não há ${minuscula(t.trabalho.plural)} ${aprovados} ${naBiblioteca} ${doTermo(t.modulo)}.`}</Vazio>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {itens.map((item, i) => (

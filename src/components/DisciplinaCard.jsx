@@ -34,7 +34,7 @@ export default function DisciplinaCard({ disciplina, basePath = '', termos = nul
   const vazio = comContagem && n_projetos === 0 && !n_trabalhos;
   const resumo = [
     n_projetos > 0 && contar(t.projeto, n_projetos),
-    n_trabalhos > 0 && `${n_trabalhos} ${n_trabalhos === 1 ? 'trabalho' : 'trabalhos'}`,
+    n_trabalhos > 0 && contar(t.trabalho, n_trabalhos),
   ].filter(Boolean).join(' · ');
 
   const media = modulo_media?.flatMap(mm => (mm.media_items ? [mm.media_items] : [])) ?? [];

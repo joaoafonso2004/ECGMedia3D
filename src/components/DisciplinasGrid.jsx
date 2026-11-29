@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import DisciplinaCard from './DisciplinaCard';
 import { IconePesquisa, IconeFechar } from './Icones';
 import { resolverTermos, contar, procurar, nenhumEncontrado } from '@/lib/terminologia';
-import { rotuloAno, rotuloSemestre, rotuloSemestreCurto } from '@/lib/rotulos';
+import { rotuloAno, rotuloSemestre, rotuloSemestreCurto, AGRUPAMENTOS_PADRAO } from '@/lib/rotulos';
 
 /* ─── Helpers ──────────────────────────────────────────────────── */
 
@@ -89,8 +89,21 @@ function GrupoFiltros({ titulo, children }) {
 }
 
 /* ─── Componente principal ────────────────────────────────────── */
-export default function DisciplinasGrid({ modulos, basePath = '', termos = null }) {
+/**
+ * agrup: os agrupamentos do tipo de entidade (ver agrupamentos() em lib/rotulos):
+ * os nomes ("Ano", "Piso"), o formato e se estão ligados. Um agrupamento
+ * desligado não aparece, mesmo que o módulo tenha o valor preenchido.
+ */
+export default function DisciplinasGrid({ modulos: todos, basePath = '', termos = null, agrup = AGRUPAMENTOS_PADRAO }) {
   const t = termos ?? resolverTermos();
+  const modulos = useMemo(
+    () => todos.map(m => ({
+      ...m,
+      ano: agrup.g1.ligado ? m.ano : null,
+      semestre: agrup.g2.ligado ? m.semestre : null,
+    })),
+    [todos, agrup]
+  );
   const [pesquisa,   setPesquisa]   = useState('');
   const [anoFilter,  setAnoFilter]  = useState(null); // null = todos
   const [semFilter,  setSemFilter]  = useState(null);
@@ -179,20 +192,20 @@ export default function DisciplinasGrid({ modulos, basePath = '', termos = null 
                    [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         {anos.length > 0 && (
-          <GrupoFiltros titulo="Ano">
+          <GrupoFiltros titulo={agrup.g1.termo.singular}>
             {anos.map(a => (
               <Filtro key={a} ativo={anoFilter === a} onClick={() => setAnoFilter(anoFilter === a ? null : a)}>
-                {rotuloAno(a)}
+                {rotuloAno(a, agrup.g1)}
               </Filtro>
             ))}
           </GrupoFiltros>
         )}
 
         {semestres.length > 0 && (
-          <GrupoFiltros titulo="Semestre">
+          <GrupoFiltros titulo={agrup.g2.termo.singular}>
             {semestres.map(s => (
               <Filtro key={s} ativo={semFilter === s} onClick={() => setSemFilter(semFilter === s ? null : s)}>
-                {rotuloSemestreCurto(s)}
+                {rotuloSemestreCurto(s, agrup.g2)}
               </Filtro>
             ))}
           </GrupoFiltros>
@@ -229,9 +242,9 @@ export default function DisciplinasGrid({ modulos, basePath = '', termos = null 
         </div>
       ) : grupos ? (
         grupos.map(g => (
-          <section key={g.ano ?? 'sem-ano'} aria-label={rotuloAno(g.ano)} className="mt-8">
+          <section key={g.ano ?? 'sem-ano'} aria-label={rotuloAno(g.ano, agrup.g1)} className="mt-8">
             <h2 className="flex items-baseline gap-3 border-b border-linha pb-3 text-[clamp(20px,1.8vw,26px)] font-semibold tracking-[-0.02em]">
-              {rotuloAno(g.ano)}
+              {rotuloAno(g.ano, agrup.g1)}
               <span className="text-sm font-normal tracking-normal text-cinza">{contar(t.modulo, g.total)}</span>
             </h2>
 
@@ -244,7 +257,7 @@ export default function DisciplinasGrid({ modulos, basePath = '', termos = null 
                 >
                   {!semRotulo && (
                     <div className="flex items-baseline gap-2 lg:block">
-                      <h3 className="font-semibold">{rotuloSemestre(s.semestre)}</h3>
+                      <h3 className="font-semibold">{rotuloSemestre(s.semestre, agrup.g2)}</h3>
                       <p className="text-sm text-cinza">{contar(t.modulo, s.modulos.length)}</p>
                     </div>
                   )}

@@ -4,7 +4,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import GaleriaDisciplina from '@/components/GaleriaDisciplina';
-import { getEntidade, getPrograma, getModulo, getTermosDe, idDaEntidade } from '@/lib/publico';
+import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
 import { maiuscula, doTermo } from '@/lib/terminologia';
 
@@ -76,14 +76,15 @@ export default async function ModuloPage({ params, searchParams }) {
   const modulo = await getModulo(programa.id_programa, moduloSlug);
   if (!modulo) notFound();
 
-  const [projetos, comunidade, termos] = await Promise.all([
+  const [projetos, comunidade, termos, agrup] = await Promise.all([
     getProjetosDaDisciplina(modulo.id_modulo),
     getBibliotecaComunidade(modulo.id_modulo),
     getTermosDe(entidade),
+    getAgrupamentos(entidade),
   ]);
 
   const caminhoPrograma = `/${entidadeSlug}/${programaSlug}`;
-  const periodo = anoSemestre(modulo.ano, modulo.semestre);
+  const periodo = anoSemestre(modulo.ano, modulo.semestre, agrup);
 
   return (
     <div className="min-h-screen bg-papel text-tinta">

@@ -5,7 +5,7 @@ import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import DisciplinasGrid from '@/components/DisciplinasGrid';
 import LogoPrograma from '@/components/LogoPrograma';
-import { getEntidade, getPrograma, getTermosDe, idDaEntidade } from '@/lib/publico';
+import { getEntidade, getPrograma, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
 import { maiuscula, minuscula, doTermo } from '@/lib/terminologia';
 
 // Gerada a cada visita: módulos e modelos novos aparecem sem nova publicação
@@ -83,10 +83,11 @@ export default async function ProgramaPage({ params }) {
   const programa = await getPrograma(idDaEntidade(entidade), programaSlug);
   if (!programa) notFound();
 
-  const [{ data: modulos, error }, logo3d, termos] = await Promise.all([
+  const [{ data: modulos, error }, logo3d, termos, agrup] = await Promise.all([
     getModulos(programa.id_programa),
     getLogo3D(programa.id_programa),
     getTermosDe(entidade),
+    getAgrupamentos(entidade),
   ]);
 
   /* basePath usado pelos cartões para construir os links */
@@ -139,7 +140,7 @@ export default async function ProgramaPage({ params }) {
               <p className="mt-1 break-all font-mono text-xs text-tinta-2">{error}</p>
             </div>
           ) : (
-            <DisciplinasGrid modulos={modulos} basePath={basePath} termos={termos} />
+            <DisciplinasGrid modulos={modulos} basePath={basePath} termos={termos} agrup={agrup} />
           )}
         </section>
       </main>

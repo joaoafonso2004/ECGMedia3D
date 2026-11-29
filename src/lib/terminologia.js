@@ -196,3 +196,27 @@ export function nesteTermo(t) {
   if (en(t)) return `in this ${minuscula(t.singular)}`;
   return `${fem(t) ? 'nesta' : 'neste'} ${minuscula(t.singular)}`;
 }
+
+/** "Os meus trabalhos", "As minhas submissões" · "My works" */
+export function osMeus(t) {
+  if (en(t)) return `My ${minuscula(t.plural)}`;
+  return `${fem(t) ? 'As minhas' : 'Os meus'} ${minuscula(t.plural)}`;
+}
+
+/** Ordinal em inglês: 1st, 2nd, 3rd, 4th, 11th, 21st… */
+function ordinalEn(n) {
+  const resto100 = n % 100;
+  if (resto100 >= 11 && resto100 <= 13) return `${n}th`;
+  return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
+}
+
+/**
+ * Rótulo de um agrupamento (ano, piso, sala…), conforme o formato do tipo:
+ *   'ordinal'     → "1.º ano", "2.ª sala" · "1st year"
+ *   'nome_numero' → "Piso 1", "Sala 2" · "Floor 1"
+ */
+export function rotuloGrupo(t, n, formato = 'ordinal') {
+  if (formato === 'nome_numero') return `${t.singular} ${n}`;
+  if (en(t)) return `${ordinalEn(n)} ${minuscula(t.singular)}`;
+  return `${n}.${fem(t) ? 'ª' : 'º'} ${minuscula(t.singular)}`;
+}

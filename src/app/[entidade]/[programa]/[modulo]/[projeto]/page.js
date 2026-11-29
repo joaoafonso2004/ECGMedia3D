@@ -6,7 +6,7 @@ import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import PalcoProjeto from '@/components/PalcoProjeto';
 import FicheirosProjeto from '@/components/FicheirosProjeto';
-import { getEntidade, getPrograma, getModulo, getTermosDe, idDaEntidade } from '@/lib/publico';
+import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
 import { tipoDoUrl, tipoMedia } from '@/lib/media';
 import { aoTermo } from '@/lib/terminologia';
@@ -58,9 +58,10 @@ export default async function ProjetoPage({ params }) {
   const projeto = await getProjeto(projetoId);
   if (!projeto || projeto.id_modulo !== modulo.id_modulo) notFound();
 
-  const [galeria, termos] = await Promise.all([
+  const [galeria, termos, agrup] = await Promise.all([
     getGaleriaProjeto(projeto.id_projetos),
     getTermosDe(entidade),
+    getAgrupamentos(entidade),
   ]);
 
   const itens = galeria.map(i => ({ id: i.id_media_items, url: i.url, tipo: i.tipo, titulo: i.titulo }));
@@ -71,7 +72,7 @@ export default async function ProjetoPage({ params }) {
     : itens.find(i => tipoMedia(i) === 'modelo')?.url ?? null;
 
   const caminhoModulo = `/${entidadeSlug}/${programaSlug}/${moduloSlug}`;
-  const contexto = [modulo.nome, anoSemestre(modulo.ano, modulo.semestre)].filter(Boolean).join(' · ');
+  const contexto = [modulo.nome, anoSemestre(modulo.ano, modulo.semestre, agrup)].filter(Boolean).join(' · ');
 
   const voltar = (
     <Link href={caminhoModulo} className="botao h-11 px-5">

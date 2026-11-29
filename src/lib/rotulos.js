@@ -1,31 +1,65 @@
 /**
- * Rótulos de ano e semestre usados nas páginas públicas.
- * Aceitam números (1 → "1.º ano") ou texto livre, que é mostrado tal como está.
+ * Rótulos dos agrupamentos dos módulos nas páginas públicas.
+ *
+ * Os módulos têm duas colunas para se arrumarem (ano e semestre). O que
+ * elas querem dizer depende do tipo de entidade: numa escola são o ano e o
+ * semestre ("1.º ano · 2.º semestre"), num hospital o piso ("Piso 2"), e
+ * numa empresa podem estar desligadas. O tipo diz os nomes (termos grupo1
+ * e grupo2), o formato e se cada agrupamento está ligado.
+ *
+ * Aceitam números (1 → "1.º ano", "Piso 1") ou texto livre, mostrado tal como está.
  */
 
+import { PADRAO, minuscula, rotuloGrupo } from './terminologia.js';
+import { normalizarConfig } from './tipos.js';
+
 const numero = v => v !== null && v !== '' && !isNaN(Number(v));
+const vazio = v => v == null || v === '';
 
-/** "2.º ano"; sem valor: "Sem ano" */
-export function rotuloAno(ano) {
-  if (ano == null || ano === '') return 'Sem ano';
-  return numero(ano) ? `${Number(ano)}.º ano` : String(ano);
+/**
+ * Os dois agrupamentos de uma entidade, a partir dos termos e da configuração do tipo:
+ * { g1: { termo, formato, ligado }, g2: { … } }. Sem configuração (entidade sem tipo),
+ * ficam como sempre foram: Ano e Semestre, ligados.
+ */
+export function agrupamentos(termos = null, config = null) {
+  const termo = chave => termos?.[chave] ?? PADRAO.pt[chave];
+  if (!config) {
+    return {
+      g1: { termo: termo('grupo1'), formato: 'ordinal', ligado: true },
+      g2: { termo: termo('grupo2'), formato: 'ordinal', ligado: true },
+    };
+  }
+  const c = normalizarConfig(config);
+  return {
+    g1: { termo: termo('grupo1'), formato: c.grupo1.formato, ligado: c.grupo1.ligado },
+    g2: { termo: termo('grupo2'), formato: c.grupo2.formato, ligado: c.grupo1.ligado && c.grupo2.ligado },
+  };
 }
 
-/** "1.º semestre"; sem valor: "Sem semestre" */
-export function rotuloSemestre(semestre) {
-  if (semestre == null || semestre === '') return 'Sem semestre';
-  return numero(semestre) ? `${Number(semestre)}.º semestre` : String(semestre);
+/** Os de uma escola, quando a página não diz outros */
+export const AGRUPAMENTOS_PADRAO = agrupamentos();
+
+/** "2.º ano", "Piso 2"; sem valor: "Sem ano", "Sem piso" */
+export function rotuloAno(ano, g = AGRUPAMENTOS_PADRAO.g1) {
+  if (vazio(ano)) return `Sem ${minuscula(g.termo.singular)}`;
+  return numero(ano) ? rotuloGrupo(g.termo, Number(ano), g.formato) : String(ano);
 }
 
-/** Versão curta para os filtros: "1.º sem." */
-export function rotuloSemestreCurto(semestre) {
-  return numero(semestre) ? `${Number(semestre)}.º sem.` : rotuloSemestre(semestre);
+/** "1.º semestre", "Sala 1"; sem valor: "Sem semestre" */
+export function rotuloSemestre(semestre, g = AGRUPAMENTOS_PADRAO.g2) {
+  return rotuloAno(semestre, g);
 }
 
-/** "2.º ano · 1.º semestre", só com os valores que existem */
-export function anoSemestre(ano, semestre) {
+/** Versão curta para os filtros: "1.º sem." (os outros nomes ficam inteiros) */
+export function rotuloSemestreCurto(semestre, g = AGRUPAMENTOS_PADRAO.g2) {
+  const semestres = g.termo.singular === 'Semestre' && g.formato === 'ordinal';
+  return semestres && numero(semestre) ? `${Number(semestre)}.º sem.` : rotuloSemestre(semestre, g);
+}
+
+/** "2.º ano · 1.º semestre", "Piso 2": só com os valores que existem e os agrupamentos ligados */
+export function anoSemestre(ano, semestre, grupos = AGRUPAMENTOS_PADRAO) {
   return [
-    ano != null && ano !== '' ? rotuloAno(ano) : null,
-    semestre != null && semestre !== '' ? rotuloSemestre(semestre) : null,
+    grupos.g1.ligado && !vazio(ano) ? rotuloAno(ano, grupos.g1) : null,
+    grupos.g2.ligado && !vazio(semestre) ? rotuloSemestre(semestre, grupos.g2) : null,
   ].filter(Boolean).join(' · ');
 }
