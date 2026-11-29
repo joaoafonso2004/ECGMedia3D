@@ -56,6 +56,23 @@ export function papelNaEntidade({
   return { permissoes, atribuicoes: minhas };
 }
 
+/**
+ * Os módulos (da entidade) onde a pessoa tem esta permissão: os das funções
+ * dadas no módulo, todos os do programa se a função for do programa, e todos
+ * se for da entidade (ou se for superadmin). É o mesmo que tem_permissao(...)
+ * decide na base de dados, para o painel mostrar só o que a pessoa pode tratar.
+ *   papel:   o resultado de papelNaEntidade (atribuicoes com a função)
+ *   modulos: os módulos da entidade ({ id_modulo, id_programa })
+ */
+export function modulosOndePode(permissao, papel, modulos = [], superadmin = false) {
+  if (superadmin) return modulos.map(m => m.id_modulo);
+  const com = (papel?.atribuicoes ?? []).filter(a => (a.funcao?.permissoes ?? []).includes(permissao));
+  if (com.some(a => a.id_entidade != null)) return modulos.map(m => m.id_modulo);
+  return modulos
+    .filter(m => com.some(a => igual(a.id_modulo, m.id_modulo) || igual(a.id_programa, m.id_programa)))
+    .map(m => m.id_modulo);
+}
+
 /** Onde vale uma atribuição, para mostrar: o nome do módulo, do programa ou da entidade */
 export function ondeVale(atribuicao, { programas = [], modulos = [], entidade = null } = {}) {
   if (atribuicao.id_modulo != null) return modulos.find(m => igual(m.id_modulo, atribuicao.id_modulo))?.nome ?? null;
