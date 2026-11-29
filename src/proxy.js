@@ -28,8 +28,9 @@ export async function proxy(request) {
   const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  // Redireciona para login se não autenticado e tenta aceder a /admin/*
-  if (!user && pathname.startsWith('/admin') && pathname !== '/admin/login') {
+  // Redireciona para login se não autenticado e tenta aceder a /admin/* ou ao painel
+  const protegida = (pathname.startsWith('/admin') && pathname !== '/admin/login') || pathname.startsWith('/painel');
+  if (!user && protegida) {
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
@@ -42,5 +43,5 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*'],
+  matcher: ['/admin/:path*', '/painel', '/painel/:path*'],
 };

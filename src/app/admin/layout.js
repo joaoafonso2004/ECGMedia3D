@@ -101,6 +101,7 @@ function IconVideo() {
 
 /* ─── Nav items ─────────────────────────────────────────────────── */
 const NAV_ITEMS = [
+  { label: 'Painel novo',     href: '/painel',              Icon: IconLayers   },
   { label: 'Dashboard',       href: '/admin/dashboard',     Icon: IconGrid     },
   { label: 'Módulos',     href: '/admin/disciplinas',   Icon: IconBook     },
   { label: 'Projetos',        href: '/admin/projetos',      Icon: IconFolder   },

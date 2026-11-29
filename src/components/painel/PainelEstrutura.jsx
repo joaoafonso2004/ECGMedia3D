@@ -10,7 +10,9 @@
  *  • Topo com o título da página ativa, uma zona para filtros, o sino das
  *    notificações e o nome de quem tem sessão iniciada.
  *
- * Item do menu: { label, href, Icon, contador? } ou { divider: true }.
+ * Item do menu: { label, href, Icon | icone, contador?, exato? }, { divider: true }
+ * ou { secao: 'Título' }. `icone` é o nome de um ícone de IconesMenu; `exato`
+ * só marca o item na sua própria página (para "/painel" não ficar sempre ativo).
  */
 
 import Link from 'next/link';
@@ -20,9 +22,11 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { MarcaRGB } from '@/components/SiteHeader';
 import NotificacoesSino from '@/components/NotificacoesSino';
 import BotaoTema from '@/components/BotaoTema';
+import IconeDoMenu from '@/components/painel/IconesMenu';
 
-function itemAtivo(pathname, href) {
-  return pathname === href || pathname.startsWith(href + '/');
+function itemAtivo(pathname, item) {
+  if (!item.href) return false;
+  return pathname === item.href || (!item.exato && pathname.startsWith(item.href + '/'));
 }
 
 /** Iniciais para o avatar: "Ana Martins" → "AM" */
@@ -92,8 +96,15 @@ function BarraLateral({ area, itens, hrefSair, aoNavegar }) {
         <ul className="space-y-0.5">
           {itens.map((item, i) => {
             if (item.divider) return <li key={`d${i}`} aria-hidden="true" className="mx-3 my-3 border-t border-linha" />;
-            const { label, href, Icon, contador } = item;
-            const ativo = itemAtivo(pathname, href);
+            if (item.secao) {
+              return (
+                <li key={`s${i}`} className="px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-cinza">
+                  {item.secao}
+                </li>
+              );
+            }
+            const { label, href, Icon, icone, contador } = item;
+            const ativo = itemAtivo(pathname, item);
             return (
               <li key={href}>
                 <Link
@@ -103,7 +114,9 @@ function BarraLateral({ area, itens, hrefSair, aoNavegar }) {
                   className={`group flex items-center gap-3 rounded-[10px] px-3 py-2 text-[14.5px] transition-colors
                     ${ativo ? 'bg-papel font-medium text-tinta' : 'text-tinta-2 hover:bg-papel hover:text-tinta'}`}
                 >
-                  <span className={ativo ? 'text-acao' : 'text-cinza group-hover:text-tinta-2'}>{Icon && <Icon />}</span>
+                  <span className={ativo ? 'text-acao' : 'text-cinza group-hover:text-tinta-2'}>
+                    {Icon ? <Icon /> : icone ? <IconeDoMenu nome={icone} /> : null}
+                  </span>
                   <span className="flex-1 truncate">{label}</span>
                   {contador > 0 && (
                     <span className="min-w-5 rounded-full bg-acao px-1.5 text-center text-[11px] font-semibold leading-5 text-white">
@@ -170,7 +183,7 @@ export default function PainelEstrutura({
   const nome = useNomeUtilizador();
 
   // O título do topo é o item do menu que está ativo
-  const titulo = itens.find(i => !i.divider && itemAtivo(pathname, i.href))?.label ?? area ?? '';
+  const titulo = itens.find(i => itemAtivo(pathname, i))?.label ?? area ?? '';
 
   // Fecha o menu do telemóvel com Escape
   useEffect(() => {
