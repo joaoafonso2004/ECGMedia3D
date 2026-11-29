@@ -1,0 +1,96 @@
+'use client';
+
+/* eslint-disable @next/next/no-img-element -- endereços externos (Supabase, R2, outros sites) */
+
+/*
+ * Peças de um trabalho no painel, usadas nas Aprovações e em "Os meus
+ * trabalhos": o estado, a miniatura e a pré-visualização do ficheiro.
+ */
+
+import dynamic from 'next/dynamic';
+import { tipoMedia } from '@/lib/media';
+import { IconeCubo, IconePlay, IconeImagem } from '@/components/Icones';
+
+const VisualizadorModelo = dynamic(() => import('@/components/VisualizadorModelo'), {
+  ssr: false,
+  loading: () => <div className="size-full bg-mosaico" />,
+});
+
+/** Concordância com o género do termo */
+export const g = (t, masculino, feminino) => (t.genero === 'f' ? feminino : masculino);
+export const data = d => (d ? new Date(d).toLocaleDateString('pt-PT') : '');
+
+/** O nome do estado, com o género do termo do trabalho ("Aprovada" num hospital) */
+export function nomeEstado(estado, t) {
+  return {
+    pessoal: 'Pessoal',
+    pendente: 'Pendente',
+    aprovado: g(t, 'Aprovado', 'Aprovada'),
+    rejeitado: g(t, 'Rejeitado', 'Rejeitada'),
+  }[estado] ?? '';
+}
+
+const ESTILO_ESTADO = {
+  pessoal: 'border-linha-2 text-cinza',
+  pendente: 'border-amber-500/40 text-amber-700 dark:text-amber-300',
+  aprovado: 'border-ecgm-g/40 text-ecgm-g',
+  rejeitado: 'border-ecgm-r/40 text-ecgm-r',
+};
+
+const SIMBOLO_ESTADO = {
+  pessoal: <circle cx="8" cy="8" r="4.5" />,
+  pendente: <><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3.2l2 1.3" /></>,
+  aprovado: <path d="m3.5 8.5 3 3 6-7" />,
+  rejeitado: <path d="m4.5 4.5 7 7m0-7-7 7" />,
+};
+
+export function Estado({ estado, t }) {
+  if (!ESTILO_ESTADO[estado]) return null;
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${ESTILO_ESTADO[estado]}`}>
+      <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {SIMBOLO_ESTADO[estado]}
+      </svg>
+      {nomeEstado(estado, t)}
+    </span>
+  );
+}
+
+/** Miniatura quadrada (listas) */
+export function Miniatura({ item }) {
+  const tipo = tipoMedia(item);
+  return (
+    <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-mosaico text-cinza">
+      {tipo === 'imagem' && item.url
+        ? <img src={item.url} alt="" className="size-full object-cover" loading="lazy" />
+        : tipo === 'video' ? <IconePlay tamanho={22} /> : tipo === 'modelo' ? <IconeCubo tamanho={24} /> : <IconeImagem tamanho={22} />}
+    </div>
+  );
+}
+
+/** Capa larga (cartões): a imagem, o primeiro fragmento do vídeo, ou o cubo do modelo 3D */
+export function Capa({ item }) {
+  const tipo = tipoMedia(item);
+  if (tipo === 'imagem' && item.url) {
+    return <img src={item.url} alt="" className="size-full object-cover" loading="lazy" />;
+  }
+  if (tipo === 'video' && item.url) {
+    return <video src={`${item.url}#t=0.001`} preload="metadata" muted playsInline className="size-full object-cover" />;
+  }
+  return (
+    <span className="flex size-full flex-col items-center justify-center gap-2 text-cinza">
+      {tipo === 'modelo' ? <IconeCubo tamanho={34} /> : <IconeImagem tamanho={30} />}
+      <span className="text-xs">{tipo === 'modelo' ? 'Modelo 3D' : 'Sem pré-visualização'}</span>
+    </span>
+  );
+}
+
+/** O ficheiro em grande: modelo 3D (roda com o rato), vídeo ou imagem */
+export function Previsualizacao({ item }) {
+  const tipo = tipoMedia(item);
+  const caixa = 'aspect-[4/3] w-full overflow-hidden rounded-xl border border-linha bg-mosaico';
+  if (!item.url) return <div className={`${caixa} grid place-items-center text-sm text-cinza`}>Sem ficheiro</div>;
+  if (tipo === 'modelo') return <VisualizadorModelo key={item.url} url={item.url} titulo={`Modelo 3D: ${item.titulo ?? ''}`} className={caixa} />;
+  if (tipo === 'video') return <video key={item.url} src={item.url} className={`${caixa} object-contain`} controls playsInline />;
+  return <img src={item.url} alt={item.titulo ?? ''} className={`${caixa} object-contain`} />;
+}

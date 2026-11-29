@@ -1,5 +1,19 @@
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+
+/* Quem fez o pedido: lê a sessão dos cookies (como o proxy) e valida-a no Supabase */
+async function utilizadorDoPedido() {
+  const loja = await cookies();
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    { cookies: { getAll: () => loja.getAll(), setAll: () => {} } },
+  );
+  const { data: { user } } = await supabase.auth.getUser();
+  return user;
+}
 
 /* ─── Cliente R2 (compatível com S3) ───────────────────────────── */
 function getR2Client() {
@@ -33,6 +47,11 @@ function getContentType(fileName) {
 }
 
 export async function POST(request) {
+  // Só quem tem sessão iniciada envia ficheiros (antes, qualquer pessoa podia encher o armazenamento)
+  if (!(await utilizadorDoPedido())) {
+    return NextResponse.json({ error: 'É preciso iniciar sessão para enviar ficheiros.' }, { status: 401 });
+  }
+
   try {
     const formData = await request.formData();
     const file     = formData.get('file');

@@ -12,7 +12,6 @@ import { usePainel } from '../PainelContexto';
 
 /** A página do painel antigo que faz o mesmo: [para o superadmin, para os outros] */
 const ANTIGAS = {
-  meus_trabalhos: ['/utilizador/biblioteca', '/utilizador/biblioteca'],
   biblioteca:     ['/utilizador/biblioteca', '/utilizador/biblioteca'],
   programas:      ['/admin/programas', '/admin/programas'],
   modulos:        ['/admin/disciplinas', '/gestor/disciplinas'],

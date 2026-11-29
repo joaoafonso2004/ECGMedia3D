@@ -1,64 +1,11 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element -- endereços externos (Supabase, R2, outros sites) */
+/* Peças da página Aprovações: o detalhe de um trabalho, com as decisões */
 
-/* Peças da página Aprovações: o estado, a miniatura e o detalhe com as decisões */
-
-import dynamic from 'next/dynamic';
 import { useState } from 'react';
-import { tipoMedia } from '@/lib/media';
 import { minuscula } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
-import { IconeCubo, IconePlay, IconeImagem } from '@/components/Icones';
-
-const VisualizadorModelo = dynamic(() => import('@/components/VisualizadorModelo'), {
-  ssr: false,
-  loading: () => <div className="size-full bg-mosaico" />,
-});
-
-/** Concordância com o género do termo */
-export const g = (t, masculino, feminino) => (t.genero === 'f' ? feminino : masculino);
-export const data = d => (d ? new Date(d).toLocaleDateString('pt-PT') : '');
-
-/* ─── Peças ───────────────────────────────────────────────────────── */
-
-export function Estado({ estado, t }) {
-  const estilos = {
-    pendente: 'border-amber-500/40 text-amber-700 dark:text-amber-300',
-    aprovado: 'border-ecgm-g/40 text-ecgm-g',
-    rejeitado: 'border-ecgm-r/40 text-ecgm-r',
-  };
-  const texto = {
-    pendente: 'Pendente',
-    aprovado: g(t, 'Aprovado', 'Aprovada'),
-    rejeitado: g(t, 'Rejeitado', 'Rejeitada'),
-  };
-  return (
-    <span className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${estilos[estado]}`}>
-      {texto[estado]}
-    </span>
-  );
-}
-
-export function Miniatura({ item }) {
-  const tipo = tipoMedia(item);
-  return (
-    <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-mosaico text-cinza">
-      {tipo === 'imagem' && item.url
-        ? <img src={item.url} alt="" className="size-full object-cover" loading="lazy" />
-        : tipo === 'video' ? <IconePlay tamanho={22} /> : tipo === 'modelo' ? <IconeCubo tamanho={24} /> : <IconeImagem tamanho={22} />}
-    </div>
-  );
-}
-
-function Previsualizacao({ item }) {
-  const tipo = tipoMedia(item);
-  const caixa = 'aspect-[4/3] w-full overflow-hidden rounded-xl border border-linha bg-mosaico';
-  if (!item.url) return <div className={`${caixa} grid place-items-center text-sm text-cinza`}>Sem ficheiro</div>;
-  if (tipo === 'modelo') return <VisualizadorModelo key={item.url} url={item.url} titulo={`Modelo 3D: ${item.titulo ?? ''}`} className={caixa} />;
-  if (tipo === 'video') return <video key={item.url} src={item.url} className={`${caixa} object-contain`} controls playsInline />;
-  return <img src={item.url} alt={item.titulo ?? ''} className={`${caixa} object-contain`} />;
-}
+import { Estado, Previsualizacao, g, data } from '@/components/painel/Trabalho';
 
 /** O detalhe de um trabalho, com as decisões */
 export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMigracao, onAprovar, onRejeitar, onRetirar }) {

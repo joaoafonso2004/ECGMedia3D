@@ -18,7 +18,8 @@ import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { usePainel } from '../PainelContexto';
-import { Detalhe, Estado, Miniatura, g, data } from './pecas';
+import { Estado, Miniatura, g, data } from '@/components/painel/Trabalho';
+import { Detalhe } from './pecas';
 
 const COLUNAS = 'id_media_items, titulo, tipo, url, status, id_modulo, created_at, id_autor, autor:id_autor (nome)';
 const COLUNAS_DECISAO = ', motivo_rejeicao, decidido_em';
