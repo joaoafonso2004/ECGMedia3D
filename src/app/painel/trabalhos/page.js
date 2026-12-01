@@ -15,7 +15,7 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula, novo, osMeus } from '@/lib/terminologia';
 import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
-import { ESTADOS, ORDENS, contarPorEstado, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
+import { ESTADOS, ORDENS, contarPorEstado, linkNoSite, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { Modal } from '@/components/tipos/ui';
 import { Capa, Estado, g, data, nomeEstado } from '@/components/painel/Trabalho';
@@ -113,11 +113,7 @@ export default function PainelMeusTrabalhos() {
     () => (dados?.modulos ?? []).filter(m => dados.idsEnvio.includes(m.id_modulo)),
     [dados],
   );
-  function linkSite(item) {
-    const modulo = moduloDe(item.id_modulo);
-    const programa = dados?.programas.find(pr => pr.id_programa === modulo?.id_programa);
-    return modulo && programa?.codigo ? `/${p.entidade.slug}/${programa.codigo.toLowerCase()}/${modulo.id_modulo}` : null;
-  }
+  const linkSite = item => linkNoSite(item, { slugEntidade: p.entidade?.slug, modulos: dados?.modulos, programas: dados?.programas });
 
   /* ─── Ações ─── */
 

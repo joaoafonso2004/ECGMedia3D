@@ -58,6 +58,39 @@ export function acoesDoTrabalho(item, { podeSubmeter = false } = {}) {
   }
 }
 
+/**
+ * O endereço do trabalho no site: a página do módulo, já com ele aberto
+ * (/escola/curso/12?ver=34). null se faltar o módulo ou o programa.
+ */
+export function linkNoSite(item, { slugEntidade, modulos = [], programas = [] }) {
+  const modulo = modulos.find(m => Number(m.id_modulo) === Number(item?.id_modulo));
+  const programa = programas.find(p => Number(p.id_programa) === Number(modulo?.id_programa));
+  if (!slugEntidade || !modulo || !programa?.codigo) return null;
+  return `/${slugEntidade}/${programa.codigo.toLowerCase()}/${modulo.id_modulo}?ver=${item.id_media_items}`;
+}
+
+/* ─── Biblioteca ─────────────────────────────────────────────────── */
+
+/** Para procurar sem ligar a maiúsculas nem acentos ("Robô" encontra "robo") */
+export function normalizar(texto) {
+  return String(texto ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+}
+
+/**
+ * Os trabalhos da biblioteca que passam nos filtros:
+ *   idsModulos: só destes módulos (null = todos)
+ *   tipo:       'modelo' | 'imagem' | 'video' | '' (todos), comparado com tipoDe(item)
+ *   texto:      procura no título e no nome do autor
+ */
+export function filtrarBiblioteca(itens = [], { idsModulos = null, tipo = '', texto = '', tipoDe = () => '' } = {}) {
+  const ids = idsModulos ? new Set(idsModulos.map(Number)) : null;
+  const procura = normalizar(texto);
+  return itens.filter(i =>
+    (!ids || ids.has(Number(i.id_modulo)))
+    && (!tipo || tipoDe(i) === tipo)
+    && (!procura || normalizar(`${i.titulo ?? ''} ${i.autor?.nome ?? ''}`).includes(procura)));
+}
+
 /* ─── Ficheiros aceites ao enviar um trabalho ────────────────────── */
 
 const TIPOS_FICHEIRO = [

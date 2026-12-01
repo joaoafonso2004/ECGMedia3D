@@ -67,9 +67,22 @@ export function papelNaEntidade({
 export function modulosOndePode(permissao, papel, modulos = [], superadmin = false) {
   if (superadmin) return modulos.map(m => m.id_modulo);
   const com = (papel?.atribuicoes ?? []).filter(a => (a.funcao?.permissoes ?? []).includes(permissao));
-  if (com.some(a => a.id_entidade != null)) return modulos.map(m => m.id_modulo);
+  return modulosDas(com, modulos);
+}
+
+/**
+ * Os módulos (da entidade) onde a pessoa está, com qualquer função: o da
+ * função dada no módulo, os do programa, ou todos se a função for da entidade.
+ * Serve para mostrar primeiro "os teus" (a biblioteca, por exemplo).
+ */
+export function modulosDaPessoa(papel, modulos = []) {
+  return modulosDas(papel?.atribuicoes ?? [], modulos);
+}
+
+function modulosDas(atribuicoes, modulos) {
+  if (atribuicoes.some(a => a.id_entidade != null)) return modulos.map(m => m.id_modulo);
   return modulos
-    .filter(m => com.some(a => igual(a.id_modulo, m.id_modulo) || igual(a.id_programa, m.id_programa)))
+    .filter(m => atribuicoes.some(a => igual(a.id_modulo, m.id_modulo) || igual(a.id_programa, m.id_programa)))
     .map(m => m.id_modulo);
 }
 
