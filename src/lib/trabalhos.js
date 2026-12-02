@@ -93,17 +93,40 @@ export function filtrarBiblioteca(itens = [], { idsModulos = null, tipo = '', te
 
 /* ─── Ficheiros aceites ao enviar um trabalho ────────────────────── */
 
-const TIPOS_FICHEIRO = [
-  { tipo: 'modelo3d',       extensoes: ['glb'] },
-  { tipo: 'imagem_externa', extensoes: ['png', 'jpg', 'jpeg', 'gif'] },
-  { tipo: 'video_externo',  extensoes: ['mp4', 'webm', 'mov'] },
+/** Os tipos que se escolhem no formulário (maquete B03), pela ordem dos botões */
+export const TIPOS_FICHEIRO = [
+  { tipo: 'modelo3d',       rotulo: 'Modelo 3D (GLB)', oQue: 'o modelo', extensoes: ['glb'] },
+  { tipo: 'imagem_externa', rotulo: 'Imagem',          oQue: 'a imagem', extensoes: ['png', 'jpg', 'jpeg', 'gif'] },
+  { tipo: 'video_externo',  rotulo: 'Vídeo',           oQue: 'o vídeo',  extensoes: ['mp4', 'webm', 'mov'] },
 ];
 
-/** Para o atributo accept do campo de ficheiro */
-export const ACEITES = TIPOS_FICHEIRO.flatMap(t => t.extensoes.map(e => `.${e}`)).join(',');
+/** Tamanho máximo de cada ficheiro (maquete B03) */
+export const LIMITE_MB = 50;
+
+/** Para o atributo accept do campo de ficheiro (de um tipo só, ou de todos) */
+export function aceites(tipo = null) {
+  return TIPOS_FICHEIRO.filter(t => !tipo || t.tipo === tipo).flatMap(t => t.extensoes.map(e => `.${e}`)).join(',');
+}
+export const ACEITES = aceites();
 
 /** O tipo do trabalho (coluna media_items.tipo) a partir do nome do ficheiro; null se não for aceite */
 export function tipoDoFicheiro(nome) {
   const ext = String(nome ?? '').split('.').pop().toLowerCase();
   return TIPOS_FICHEIRO.find(t => t.extensoes.includes(ext))?.tipo ?? null;
+}
+
+/**
+ * O que impede o envio de um ficheiro ({ name, size }), já escrito para a
+ * pessoa ler; '' se puder seguir. Corre antes do envio, para um ficheiro
+ * recusado nem chegar a sair do computador.
+ */
+export function erroDoFicheiro(ficheiro) {
+  if (!ficheiro) return '';
+  const tipo = TIPOS_FICHEIRO.find(t => t.tipo === tipoDoFicheiro(ficheiro.name));
+  if (!tipo) return 'Este formato não é aceite. Usa GLB, PNG, JPG, GIF, MP4, WEBM ou MOV.';
+  if (!ficheiro.size) return 'O ficheiro está vazio.';
+  if (ficheiro.size > LIMITE_MB * 1024 * 1024) {
+    return `Ficheiro acima do limite de ${LIMITE_MB} MB. Reduz ${tipo.oQue} e tenta de novo.`;
+  }
+  return '';
 }

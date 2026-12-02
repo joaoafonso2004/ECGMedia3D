@@ -332,7 +332,7 @@ export default function PainelMeusTrabalhos() {
       )}
 
       {form && (
-        <Modal titulo={tituloForm(form.item, t)} onClose={() => setForm(null)}>
+        <Modal titulo={tituloForm(form.item, t)} onClose={() => setForm(null)} largura="max-w-4xl">
           <FormTrabalho
             item={form.item}
             termos={t}

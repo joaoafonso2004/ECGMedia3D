@@ -6,14 +6,18 @@
  */
 
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { minuscula, oTermo, doTermo, novo } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
-import { acoesDoTrabalho, tipoDoFicheiro, ACEITES } from '@/lib/trabalhos';
+import { acoesDoTrabalho, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB } from '@/lib/trabalhos';
 import { Campo, inputCls } from '@/components/tipos/ui';
 import { Estado, Previsualizacao, g, data } from '@/components/painel/Trabalho';
 
-/** Envia o ficheiro para o armazenamento e devolve o endereço público */
+/**
+ * Envia o ficheiro para o armazenamento e devolve o endereço público.
+ * Por fazer: ainda usa a rota antiga do R2, que não está configurada. Passa
+ * para o Supabase Storage, com o envio direto do browser e a barra de progresso.
+ */
 export async function enviarFicheiro(ficheiro) {
   const corpo = new FormData();
   corpo.append('file', ficheiro);
@@ -41,22 +45,82 @@ function EscolhaModulo({ id, valor, onChange, modulos, termos: t, agrup, opciona
   );
 }
 
+/** Zona onde se larga o ficheiro ou se clica para o escolher (maquete B03) */
+function ZonaFicheiro({ id, tipo, onEscolher }) {
+  const [porCima, setPorCima] = useState(false);
+  const oQue = tipo === 'modelo3d' ? 'o ficheiro .glb' : TIPOS_FICHEIRO.find(x => x.tipo === tipo)?.oQue;
+  return (
+    <label
+      htmlFor={id}
+      onDragOver={e => { e.preventDefault(); setPorCima(true); }}
+      onDragLeave={() => setPorCima(false)}
+      onDrop={e => { e.preventDefault(); setPorCima(false); onEscolher(e.dataTransfer.files?.[0] ?? null); }}
+      className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-7 text-center transition
+                  ${porCima ? 'border-acao bg-acao/5' : 'border-linha-2 hover:border-acao/50'}`}
+    >
+      <span className="text-sm font-semibold text-tinta">Arrasta {oQue} para aqui</span>
+      <span className="mt-1 text-xs text-cinza">ou clica para escolher (máx. {LIMITE_MB} MB)</span>
+      <input
+        id={id}
+        type="file"
+        accept={aceites(tipo)}
+        className="sr-only"
+        onChange={e => { onEscolher(e.target.files?.[0] ?? null); e.target.value = ''; }}
+      />
+    </label>
+  );
+}
+
+/** O ficheiro escolhido: nome e tamanho, ou porque foi recusado */
+function LinhaFicheiro({ ficheiro, erro, onTirar }) {
+  return (
+    <div className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm ${erro ? 'border-ecgm-r/40 bg-ecgm-r/5' : 'border-linha bg-papel'}`}>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-tinta">{ficheiro.name} · {tamanho(ficheiro.size)}</p>
+        {erro && <p className="mt-0.5 text-xs text-ecgm-r">{erro}</p>}
+      </div>
+      <button type="button" onClick={onTirar} aria-label="Tirar o ficheiro" className="text-lg leading-none text-cinza hover:text-tinta">×</button>
+    </div>
+  );
+}
+
 /**
- * Novo trabalho ou editar um (pessoal ou rejeitado).
- * Novo: "Guardar como pessoal" não avisa ninguém; "Enviar para aprovação"
- * avisa quem aprova no módulo (maquete B03).
+ * Novo trabalho ou editar um (pessoal ou rejeitado), como na maquete B03:
+ * tipo, ficheiro (arrastar ou escolher, até 50 MB), módulo e pré-visualização.
+ * "Guardar como pessoal" não avisa ninguém; "Enviar para aprovação" avisa
+ * quem aprova no módulo.
+ * Por fazer: a barra de progresso e a descrição (falta a coluna na base de dados).
  */
 export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, onGuardar, onFechar }) {
   const ids = useId();
   const [titulo, setTitulo] = useState(item?.titulo ?? '');
-  const [ficheiro, setFicheiro] = useState(null);
+  const [tipo, setTipo] = useState(TIPOS_FICHEIRO.some(x => x.tipo === item?.tipo) ? item.tipo : 'modelo3d');
+  const [escolhido, setEscolhido] = useState(null); // { ficheiro, erro, url (para a pré-visualização) }
   const [modulo, setModulo] = useState(modulosEnvio.length === 1 ? String(modulosEnvio[0].id_modulo) : '');
   const [aGuardar, setAGuardar] = useState(false);
   const [erro, setErro] = useState('');
 
-  const tipo = ficheiro ? tipoDoFicheiro(ficheiro.name) : null;
-  const erroFicheiro = ficheiro && !tipo ? 'Este formato não é aceite. Usa GLB, PNG, JPG, GIF, MP4, WEBM ou MOV.' : '';
-  const pronto = titulo.trim() && (item || ficheiro) && !erroFicheiro && !aGuardar;
+  // O endereço local da pré-visualização é libertado quando muda ou o formulário fecha
+  const urlLocal = escolhido?.url;
+  useEffect(() => () => { if (urlLocal) URL.revokeObjectURL(urlLocal); }, [urlLocal]);
+
+  function escolher(f) {
+    setErro('');
+    if (!f) { setEscolhido(null); return; }
+    const doFicheiro = tipoDoFicheiro(f.name);
+    if (doFicheiro) setTipo(doFicheiro); // largar um vídeo com "Modelo 3D" escolhido muda o tipo
+    const problema = erroDoFicheiro(f);
+    setEscolhido({ ficheiro: f, erro: problema, url: problema ? null : URL.createObjectURL(f) });
+  }
+
+  function mudarTipo(novoTipo) {
+    setTipo(novoTipo);
+    if (escolhido && tipoDoFicheiro(escolhido.ficheiro.name) !== novoTipo) setEscolhido(null);
+  }
+
+  const ficheiro = escolhido && !escolhido.erro ? escolhido.ficheiro : null;
+  const pronto = titulo.trim() && (item || ficheiro) && !escolhido?.erro && !aGuardar;
+  const previa = escolhido?.url ? { url: escolhido.url, tipo, titulo } : item;
 
   async function guardar(enviar) {
     if (!pronto) return;
@@ -76,50 +140,81 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, onGu
   }
 
   return (
-    <form onSubmit={e => { e.preventDefault(); guardar(!item && Boolean(modulo)); }} className="space-y-5">
-      <Campo rotulo="Título" htmlFor={`${ids}-titulo`}>
-        <input
-          id={`${ids}-titulo`}
-          value={titulo}
-          onChange={e => setTitulo(e.target.value)}
-          maxLength={120}
-          required
-          autoFocus
-          placeholder="Ex.: Personagem low-poly"
-          className={`${inputCls} h-10`}
-        />
-      </Campo>
-
-      <Campo
-        rotulo={item ? 'Trocar o ficheiro (opcional)' : 'Ficheiro'}
-        htmlFor={`${ids}-ficheiro`}
-        ajuda="Modelo 3D (GLB), imagem (PNG, JPG, GIF) ou vídeo (MP4, WEBM, MOV)."
-      >
-        <input
-          id={`${ids}-ficheiro`}
-          type="file"
-          accept={ACEITES}
-          required={!item}
-          onChange={e => { setFicheiro(e.target.files?.[0] ?? null); setErro(''); }}
-          className="w-full cursor-pointer text-sm text-tinta-2 file:mr-3 file:h-9 file:cursor-pointer file:rounded-lg file:border-0 file:bg-papel file:px-4 file:text-xs file:font-semibold file:text-tinta hover:file:bg-mosaico"
-        />
-        {ficheiro && !erroFicheiro && <p className="mt-1.5 text-xs text-cinza">{ficheiro.name} · {tamanho(ficheiro.size)}</p>}
-        {erroFicheiro && <p className="mt-1.5 text-xs text-ecgm-r">{erroFicheiro}</p>}
-      </Campo>
-
-      {!item && modulosEnvio.length > 0 && (
-        <Campo
-          rotulo={t.modulo.singular}
-          htmlFor={`${ids}-modulo`}
-          ajuda={`Só aparecem ${g(t.modulo, 'os', 'as')} ${minuscula(t.modulo.plural)} onde podes enviar ${minuscula(t.trabalho.plural)}.`}
-        >
-          <EscolhaModulo id={`${ids}-modulo`} valor={modulo} onChange={setModulo} modulos={modulosEnvio} termos={t} agrup={agrup} opcional />
+    <form
+      onSubmit={e => { e.preventDefault(); guardar(!item && Boolean(modulo)); }}
+      className="grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]"
+    >
+      <div className="space-y-5">
+        <Campo rotulo="Título" htmlFor={`${ids}-titulo`}>
+          <input
+            id={`${ids}-titulo`}
+            value={titulo}
+            onChange={e => setTitulo(e.target.value)}
+            maxLength={120}
+            required
+            autoFocus
+            placeholder="Ex.: Personagem low-poly"
+            className={`${inputCls} h-10`}
+          />
         </Campo>
-      )}
 
-      {erro && <p role="alert" className="rounded-lg border border-ecgm-r/30 bg-ecgm-r/5 px-3 py-2 text-sm text-ecgm-r">{erro}</p>}
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-cinza">Tipo</p>
+          <div role="radiogroup" aria-label="Tipo" className="flex flex-wrap gap-2">
+            {TIPOS_FICHEIRO.map(x => (
+              <button
+                key={x.tipo}
+                type="button"
+                role="radio"
+                aria-checked={tipo === x.tipo}
+                onClick={() => mudarTipo(x.tipo)}
+                className={`h-9 rounded-full border px-4 text-sm font-medium transition
+                            ${tipo === x.tipo ? 'border-tinta bg-tinta text-superficie' : 'border-linha-2 text-tinta-2 hover:border-tinta/40'}`}
+              >
+                {x.rotulo}
+              </button>
+            ))}
+          </div>
+        </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-linha pt-4">
+        <div className="space-y-2.5">
+          <p className="text-xs font-medium text-cinza">{item ? 'Trocar o ficheiro (opcional)' : 'Ficheiro'}</p>
+          <ZonaFicheiro id={`${ids}-ficheiro`} tipo={tipo} onEscolher={escolher} />
+          {escolhido && <LinhaFicheiro ficheiro={escolhido.ficheiro} erro={escolhido.erro} onTirar={() => escolher(null)} />}
+        </div>
+
+        {!item && modulosEnvio.length > 0 && (
+          <Campo
+            rotulo={t.modulo.singular}
+            htmlFor={`${ids}-modulo`}
+            ajuda={`Só aparecem ${g(t.modulo, 'os', 'as')} ${minuscula(t.modulo.plural)} onde podes enviar ${minuscula(t.trabalho.plural)}.`}
+          >
+            <EscolhaModulo id={`${ids}-modulo`} valor={modulo} onChange={setModulo} modulos={modulosEnvio} termos={t} agrup={agrup} opcional />
+          </Campo>
+        )}
+
+        {erro && <p role="alert" className="rounded-lg border border-ecgm-r/30 bg-ecgm-r/5 px-3 py-2 text-sm text-ecgm-r">{erro}</p>}
+      </div>
+
+      <div className="space-y-3">
+        <p className="text-xs font-medium text-cinza">Pré-visualização</p>
+        {previa?.url ? (
+          <Previsualizacao item={previa} />
+        ) : (
+          <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border border-dashed border-linha-2 bg-mosaico px-6 text-center text-sm text-cinza">
+            Escolhe um ficheiro para o veres aqui antes de enviar.
+          </div>
+        )}
+        {previa?.url && tipo === 'modelo3d' && <p className="text-xs text-cinza">Roda com o rato para rodar o modelo.</p>}
+        {!item && modulo && (
+          <p className="rounded-lg border border-linha bg-papel px-4 py-3 text-xs text-tinta-2">
+            Ao enviar, quem aprova {g(t.modulo, 'nesse', 'nessa')} {minuscula(t.modulo.singular)} recebe uma notificação,
+            e {oTermo(t.trabalho)} fica pendente até haver decisão.
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-linha pt-4 md:col-span-2">
         <button type="button" onClick={onFechar} className="mr-auto text-sm text-cinza hover:text-tinta">Cancelar</button>
         {item ? (
           <button type="submit" disabled={!pronto} className="botao-acao disabled:opacity-50">
@@ -138,12 +233,6 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, onGu
           </>
         )}
       </div>
-      {!item && modulo && (
-        <p className="text-xs text-cinza">
-          Ao enviar, quem aprova {g(t.modulo, 'nesse', 'nessa')} {minuscula(t.modulo.singular)} recebe uma notificação,
-          e {oTermo(t.trabalho)} fica pendente até haver decisão.
-        </p>
-      )}
     </form>
   );
 }

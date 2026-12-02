@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
 import {
   trabalhosDaEntidade, contarPorEstado, ordenar, acoesDoTrabalho, tipoDoFicheiro, ACEITES,
+  aceites, erroDoFicheiro, LIMITE_MB,
 } from '../src/lib/trabalhos.js';
 
 const ADMIN = u(1), PROF = u(2), ALUNA = u(3), COLEGA = u(4);
@@ -143,5 +144,21 @@ describe('Os meus trabalhos: a página', () => {
     assert.equal(tipoDoFicheiro('notas.pdf'), null);
     assert.equal(tipoDoFicheiro(''), null);
     assert.match(ACEITES, /\.glb,.*\.png,.*\.mp4/);
+    assert.equal(aceites('modelo3d'), '.glb', 'com o tipo escolhido, o campo só aceita esse tipo');
+    assert.equal(aceites('video_externo'), '.mp4,.webm,.mov');
+  });
+
+  it('o ficheiro é recusado antes de ser enviado (B03)', () => {
+    const MB = 1024 * 1024;
+    assert.equal(erroDoFicheiro(null), '', 'sem ficheiro não há erro');
+    assert.equal(erroDoFicheiro({ name: 'personagem.glb', size: 18 * MB }), '');
+    assert.equal(erroDoFicheiro({ name: 'no-limite.glb', size: LIMITE_MB * MB }), '', 'os 50 MB certos ainda passam');
+    assert.equal(LIMITE_MB, 50);
+    assert.equal(erroDoFicheiro({ name: 'modelo_final.glb', size: 84 * MB }),
+      'Ficheiro acima do limite de 50 MB. Reduz o modelo e tenta de novo.');
+    assert.match(erroDoFicheiro({ name: 'aula.mp4', size: 51 * MB }), /Reduz o vídeo/);
+    assert.match(erroDoFicheiro({ name: 'capa.png', size: 60 * MB }), /Reduz a imagem/);
+    assert.match(erroDoFicheiro({ name: 'notas.pdf', size: MB }), /não é aceite/, 'o formato vem antes do tamanho');
+    assert.equal(erroDoFicheiro({ name: 'vazio.glb', size: 0 }), 'O ficheiro está vazio.');
   });
 });
