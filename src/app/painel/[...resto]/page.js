@@ -21,7 +21,6 @@ const ANTIGAS = {
   criador:        ['/admin/video-creator', '/utilizador/video-creator'],
   entidade:       ['/admin/entidades', '/admin/entidades'],
   termos:         ['/admin/terminologia', '/admin/terminologia'],
-  perfil:         ['/utilizador/perfil', '/utilizador/perfil'],
 };
 
 export default function AindaNoPainelAntigo() {
