@@ -11,7 +11,7 @@ export default function SiteFooter() {
             ECGMedia3D
           </Link>
           <p className="mt-3 max-w-[36ch] text-[15px] text-tinta-2">
-            Plataforma de visualização 3D dos projetos dos alunos de Engenharia da Computação Gráfica e Multimédia.
+            Plataforma de visualização 3D dos projetos de Engenharia da Computação Gráfica e Multimédia.
           </p>
         </div>
         <div>

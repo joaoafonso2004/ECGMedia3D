@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'ECGMedia3D',
-  description: 'Plataforma de visualização 3D dos projetos dos alunos de Engenharia da Computação Gráfica e Multimédia',
+  description: 'Plataforma de visualização 3D dos projetos de Engenharia da Computação Gráfica e Multimédia',
 };
 
 /* ─── Fetch ─────────────────────────────────────────────────────── */
@@ -54,7 +54,7 @@ const PASSOS = [
   },
   {
     titulo: 'Publicar',
-    texto: 'O aluno submete o trabalho e o gestor do módulo aprova ou rejeita. Os dois recebem uma notificação em tempo real e só os trabalhos aprovados aparecem no site público.',
+    texto: 'O aluno submete o trabalho e o professor da disciplina aprova ou rejeita. Os dois recebem uma notificação em tempo real e só os trabalhos aprovados aparecem no site público.',
   },
 ];
 
@@ -89,10 +89,10 @@ export default async function HomePage() {
         <section className="max-w-3xl pt-12 md:pt-20">
           <p className="text-[13px] font-medium text-cinza">UNIPVC · Escola Superior de Tecnologia e Gestão</p>
           <h1 className="mt-4 text-[clamp(36px,4.6vw,70px)] font-semibold leading-[1.03] tracking-[-0.035em] text-balance">
-            Projetos dos alunos de Engenharia da Computação Gráfica e Multimédia
+            Projetos de Engenharia da Computação Gráfica e Multimédia
           </h1>
           <p className="mt-5 max-w-[54ch] text-[clamp(17px,1.25vw,19px)] text-tinta-2">
-            Modelos 3D, animações e trabalhos multimédia, organizados por instituição, programa e módulo.
+            Modelos 3D, animações e trabalhos multimédia de alunos e professores, organizados por disciplina e projeto.
           </p>
           <Form action="/pesquisa" role="search" className="mt-7 flex max-w-xl gap-2.5">
             <label htmlFor="inicio-pesquisa" className="sr-only">Pesquisar</label>
@@ -198,10 +198,9 @@ export default async function HomePage() {
         {/* ── Área reservada ─────────────────────────────────────── */}
         <section className="mt-16 flex flex-col items-start justify-between gap-6 rounded-2xl bg-tinta p-7 text-white md:mt-24 md:flex-row md:items-center md:p-11">
           <div>
-            <h2 className="text-[clamp(24px,2.4vw,34px)] font-semibold tracking-[-0.028em]">Área de alunos e gestores</h2>
+            <h2 className="text-[clamp(24px,2.4vw,34px)] font-semibold tracking-[-0.028em]">Área de alunos e professores</h2>
             <p className="mt-2 max-w-[60ch] text-white/70">
-              Os alunos entram com a conta criada pelo gestor do módulo, carregam o modelo GLB e pedem aprovação.
-              O projeto fica público depois de aprovado.
+              Os alunos submetem os trabalhos e os professores gerem as suas disciplinas e aprovam o que fica público.
             </p>
           </div>
           <Link href="/admin/login" className="botao">Entrar na plataforma</Link>
