@@ -468,7 +468,7 @@ export default function AdminVideosPage() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        showToast('Erro ao apagar ficheiro R2: ' + (json.error ?? res.statusText));
+        showToast('Erro ao apagar o ficheiro: ' + (json.error ?? res.statusText));
         setDeleting(false);
         return;
       }
@@ -661,7 +661,7 @@ export default function AdminVideosPage() {
       {confirmDelete !== null && (
         <Modal title="Confirmar eliminação" onClose={() => setConfirmDelete(null)}>
           <p className="text-sm text-tinta-2 mb-6">
-            Tens a certeza que queres eliminar este vídeo? O ficheiro no R2 será apagado permanentemente.
+            Tens a certeza que queres eliminar este vídeo? O ficheiro será apagado permanentemente.
           </p>
           <div className="flex gap-3">
             <button

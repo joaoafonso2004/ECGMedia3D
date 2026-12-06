@@ -72,7 +72,17 @@ async function buscar({ idEntidade, papel, superadmin }) {
     : { data: [] };
   const numeros = Object.fromEntries((membros ?? []).filter(m => m.identificador).map(m => [m.id_utilizador, m.identificador]));
 
-  return { modulos: modulos ?? [], ids, itens: r.data ?? [], numeros, semMigracao };
+  // A descrição de cada trabalho (sem a migração 20261206_armazenamento.sql, a coluna ainda não existe e fica sem ela)
+  const itens = r.data ?? [];
+  const { data: descricoes } = itens.length
+    ? await sb.from('media_items').select('id_media_items, descricao').in('id_media_items', itens.map(i => i.id_media_items))
+    : { data: [] };
+  const descricaoDe = new Map((descricoes ?? []).map(d => [d.id_media_items, d.descricao]));
+
+  return {
+    modulos: modulos ?? [], ids, numeros, semMigracao,
+    itens: itens.map(i => ({ ...i, descricao: descricaoDe.get(i.id_media_items) ?? null })),
+  };
 }
 
 /* ─── Página ──────────────────────────────────────────────────────── */

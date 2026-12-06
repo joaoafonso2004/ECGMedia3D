@@ -99,12 +99,11 @@ function GaleriaProjeto({ id_projetos }) {
 
   async function handleRemove(id, url) {
     if (url) {
-      const fileName = url.split('/').pop();
       try {
         await fetch('/api/delete-file', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileName })
+          body: JSON.stringify({ url })
         });
       } catch (err) {
         console.error('Erro ao comunicar com a API de eliminação:', err);
@@ -526,8 +525,8 @@ export default function ProjetosPage() {
           await fetch('/api/delete-file', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fileName })
-          }).catch(err => console.error('Erro ao limpar ficheiro no R2:', err));
+            body: JSON.stringify({ url })
+          }).catch(err => console.error('Erro ao limpar o ficheiro:', err));
         }
       }
 

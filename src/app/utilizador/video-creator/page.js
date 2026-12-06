@@ -576,7 +576,7 @@ export default function VideoCreatorPage() {
         outData = await ffmpeg.readFile('output.gif');
       }
 
-      /* ── Upload para R2 e registo na BD ── */
+      /* ── Envio para o armazenamento e registo na BD ── */
       setRecordStatus('saving');
 
       const mimeType       = formato === 'gif' ? 'image/gif' : `video/${formato}`;

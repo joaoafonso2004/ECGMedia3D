@@ -17,13 +17,18 @@ import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { ESTADOS, ORDENS, contarPorEstado, linkNoSite, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
+import { apagarFicheiro } from '@/lib/envio';
 import { Modal } from '@/components/tipos/ui';
 import { Capa, Estado, g, data, nomeEstado } from '@/components/painel/Trabalho';
 import { usePainel } from '../PainelContexto';
 import { DetalheTrabalho, FormTrabalho, tituloForm } from './pecas';
 
 const COLUNAS = 'id_media_items, titulo, tipo, url, status, id_modulo, created_at';
-const COLUNAS_DECISAO = ', motivo_rejeicao, decidido_em';
+/** Colunas de migrações que podem ainda não ter sido corridas: sem elas, a página funciona na mesma */
+const OPCIONAIS = [
+  { colunas: ', motivo_rejeicao, decidido_em', erro: /motivo_rejeicao|decidido_em/, falta: 'semMigracao' }, // 20261129_motivo_rejeicao.sql
+  { colunas: ', descricao', erro: /descricao/, falta: 'semDescricao' },                                    // 20261206_armazenamento.sql
+];
 const POR_PAGINA = 12;
 /** Notificações que mudam o estado de um trabalho meu */
 const AVISOS = ['conteudo_aprovado', 'conteudo_rejeitado', 'conteudo_removido'];
@@ -42,12 +47,17 @@ async function buscar({ idEntidade, idUtilizador, papel, superadmin }) {
     .eq('id_autor', idUtilizador).in('status', ESTADOS)
     .order('created_at', { ascending: false });
 
-  // Sem a migração 20261129_motivo_rejeicao.sql, as colunas da decisão ainda não existem
-  let semMigracao = false;
-  let r = await consulta(COLUNAS + COLUNAS_DECISAO);
-  if (r.error && /motivo_rejeicao|decidido_em/.test(r.error.message)) {
-    semMigracao = true;
-    r = await consulta(COLUNAS);
+  // Tira as colunas que ainda não existem, uma a uma, e lembra-se do que falta
+  let opcionais = OPCIONAIS;
+  const faltas = {};
+  let r;
+  for (;;) {
+    r = await consulta(COLUNAS + opcionais.map(o => o.colunas).join(''));
+    const mensagem = r.error?.message ?? '';
+    const falta = mensagem && opcionais.find(o => o.erro.test(mensagem));
+    if (!falta) break;
+    faltas[falta.falta] = true;
+    opcionais = opcionais.filter(o => o !== falta);
   }
   if (r.error) return { erro: r.error.message };
 
@@ -57,7 +67,8 @@ async function buscar({ idEntidade, idUtilizador, papel, superadmin }) {
     modulos: lista,
     itens: trabalhosDaEntidade(r.data ?? [], lista.map(m => m.id_modulo)),
     idsEnvio: modulosOndePode('submeter_trabalhos', papel, lista, superadmin),
-    semMigracao,
+    semMigracao: Boolean(faltas.semMigracao),
+    semDescricao: Boolean(faltas.semDescricao),
   };
 }
 
@@ -159,14 +170,18 @@ export default function PainelMeusTrabalhos() {
     }
     setAberto(null);
     setAviso({ texto: `${nome(item)} ${g(t.trabalho, 'foi apagado', 'foi apagada')}.` });
+    // Depois da linha: se o ficheiro falhar, só fica um ficheiro sem uso, e não um trabalho sem ficheiro
+    apagarFicheiro(item.url).catch(() => {});
     setDados(await pedido());
   }
 
   async function onGuardar(valores) {
     const sb = createSupabaseBrowser();
     if (form.item) {
+      const antigo = form.item.url;
       const ok = await alterar(form.item, valores, `${nome({ titulo: valores.titulo })}: alterações guardadas.`);
       if (!ok) throw new Error('Não foi possível guardar. Vê a mensagem por cima da lista.');
+      if (valores.url && antigo && valores.url !== antigo) apagarFicheiro(antigo).catch(() => {}); // o ficheiro trocado
       setForm(null);
       return;
     }
@@ -338,6 +353,7 @@ export default function PainelMeusTrabalhos() {
             termos={t}
             agrup={agrup}
             modulosEnvio={modulosEnvio}
+            semDescricao={dados?.semDescricao}
             onGuardar={onGuardar}
             onFechar={() => setForm(null)}
           />

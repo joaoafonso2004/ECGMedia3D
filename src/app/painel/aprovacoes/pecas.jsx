@@ -36,6 +36,7 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
           <Estado estado={item.status} t={t.trabalho} />
         </div>
         <p className="mt-1 text-sm text-cinza">{meta}</p>
+        {item.descricao && <p className="mt-3 whitespace-pre-line text-sm text-tinta-2">{item.descricao}</p>}
       </div>
 
       {item.status === 'rejeitado' && item.motivo_rejeicao && (

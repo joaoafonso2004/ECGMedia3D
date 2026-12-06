@@ -655,7 +655,7 @@ export default function ModelosPage() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        showToast('Erro ao apagar ficheiro R2: ' + (json.error ?? res.statusText));
+        showToast('Erro ao apagar o ficheiro: ' + (json.error ?? res.statusText));
         setDeleting(false);
         return;
       }
@@ -922,7 +922,7 @@ export default function ModelosPage() {
         <Modal title="Confirmar eliminação" onClose={() => setConfirmDelete(null)}>
           <p className="text-sm text-tinta-2 mb-6">
             Tens a certeza que queres eliminar este modelo?
-            O ficheiro no R2 não será eliminado automaticamente.
+            O ficheiro também é apagado.
           </p>
           <div className="flex gap-3">
             <button

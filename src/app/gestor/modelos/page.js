@@ -452,7 +452,7 @@ export default function GestorModelosPage() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        showToast('Erro ao apagar ficheiro R2: ' + (json.error ?? res.statusText));
+        showToast('Erro ao apagar o ficheiro: ' + (json.error ?? res.statusText));
         setDeleting(false);
         return;
       }
