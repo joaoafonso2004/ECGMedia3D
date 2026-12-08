@@ -3,7 +3,6 @@
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { MarcaRGB } from '@/components/SiteHeader';
 import BotaoTema from '@/components/BotaoTema';
-import { rotaDoPainel } from '@/lib/painel';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -128,31 +127,8 @@ export default function LoginPage() {
         return;
       }
 
-      const { data: tiposUtilizador, error: tipoError } = await supabase
-        .from('tipo_utilizador')
-        .select('role')
-        .eq('id_utilizador', authData.user.id);
-
-      if (tipoError) {
-        setError('Erro ao buscar permissões: ' + tipoError.message);
-        setLoading(false);
-        return;
-      }
-
-      if (!tiposUtilizador || tiposUtilizador.length === 0) {
-        setError('Esta conta ainda não tem permissões. Fala com o administrador.');
-        setLoading(false);
-        return;
-      }
-
-      const destino = rotaDoPainel(tiposUtilizador.map(t => t.role));
-      if (!destino) {
-        setError('Tipo de utilizador sem nível de acesso configurado.');
-        setLoading(false);
-        return;
-      }
-
-      router.push(destino);
+      // Todos entram no painel; o menu sai das funções de cada um em cada entidade
+      router.push('/painel');
       router.refresh();
     }
   }

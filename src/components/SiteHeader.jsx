@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Form from 'next/form';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { rotaDoPainel } from '@/lib/painel';
 import BotaoTema from './BotaoTema';
 
 const LINKS = [
@@ -42,15 +41,9 @@ function usePainel() {
     const supabase = createSupabaseBrowser();
     let ativo = true;
 
-    async function carregar(user) {
-      if (!user) { if (ativo) setPainel(null); return; }
-      const { data } = await supabase.from('tipo_utilizador').select('role').eq('id_utilizador', user.id);
-      if (ativo) setPainel(rotaDoPainel((data ?? []).map(t => t.role)));
-    }
-
-    // Fora do callback: chamar o Supabase dentro dele pode bloquear a sessão
+    // Todos entram no mesmo painel; o que lá aparece depende das funções de cada um
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_evento, sessao) => {
-      setTimeout(() => carregar(sessao?.user ?? null), 0);
+      setTimeout(() => { if (ativo) setPainel(sessao?.user ? '/painel' : null); }, 0);
     });
     return () => { ativo = false; subscription.unsubscribe(); };
   }, []);

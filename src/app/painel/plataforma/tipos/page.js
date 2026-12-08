@@ -77,7 +77,7 @@ export default function TiposPage() {
   useEffect(() => {
     const pedido = new URLSearchParams(window.location.search).get('novo');
     if (!pedido || estado !== 'pronto') return;
-    window.history.replaceState(null, '', '/admin/tipos');
+    window.history.replaceState(null, '', '/painel/plataforma/tipos');
     // eslint-disable-next-line react-hooks/set-state-in-effect -- abre o modal pedido no endereço, uma vez
     setNovo({ preset: presets.some(p => p.slug === pedido) ? pedido : 'vazio' });
   }, [estado, presets]);
@@ -130,7 +130,7 @@ export default function TiposPage() {
           {resumoTipos.map(t => (
             <li key={t.slug}>
               <Link
-                href={`/admin/tipos/${t.slug}`}
+                href={`/painel/plataforma/tipos/${t.slug}`}
                 className="flex h-full flex-col gap-3 rounded-xl border border-linha bg-superficie p-5 transition hover:border-linha-2 hover:shadow-sm"
               >
                 <div>
@@ -166,7 +166,7 @@ export default function TiposPage() {
               <Funcoes nomes={p.funcoes} />
               <div className="mt-auto flex gap-2 pt-1">
                 <button type="button" className="botao h-9 text-[13.5px]" onClick={() => setNovo({ preset: p.slug })}>Usar</button>
-                <Link href={`/admin/presets/${p.slug}`} className="botao h-9 text-[13.5px]">Editar</Link>
+                <Link href={`/painel/plataforma/presets/${p.slug}`} className="botao h-9 text-[13.5px]">Editar</Link>
               </div>
             </li>
           ))}
@@ -179,7 +179,7 @@ export default function TiposPage() {
           tipos={tipos}
           presetInicial={novo.preset}
           onClose={() => setNovo(null)}
-          onCriado={slug => router.push(`/admin/tipos/${slug}`)}
+          onCriado={slug => router.push(`/painel/plataforma/tipos/${slug}`)}
         />
       )}
     </div>

@@ -146,7 +146,7 @@ export default function EditarTipoPage() {
     const { data, error } = await createSupabaseBrowser()
       .from('tipos_entidade').delete().eq('id_tipo', tipo.id_tipo).select('id_tipo');
     if (error || !data?.length) { avisar(error?.message ?? 'Não foi possível apagar o tipo.', true); return; }
-    router.push('/admin/tipos');
+    router.push('/painel/plataforma/tipos');
   }
 
   /* ─── Estados da página ─────────────────────────────────────── */
@@ -163,7 +163,7 @@ export default function EditarTipoPage() {
         <Aviso tipo={estado === 'erro' ? 'erro' : 'info'}>
           {estado === 'erro' ? `Não foi possível carregar o tipo: ${erroCarga}` : `Não existe nenhum tipo de entidade «${slug}».`}
         </Aviso>
-        <Link href="/admin/tipos" className="botao">← Tipos de entidade</Link>
+        <Link href="/painel/plataforma/tipos" className="botao">← Tipos de entidade</Link>
       </div>
     );
   }
@@ -172,7 +172,7 @@ export default function EditarTipoPage() {
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       {aviso}
 
-      <Link href="/admin/tipos" className="text-sm text-cinza transition hover:text-tinta">← Tipos de entidade</Link>
+      <Link href="/painel/plataforma/tipos" className="text-sm text-cinza transition hover:text-tinta">← Tipos de entidade</Link>
 
       {/* Cabeçalho */}
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">

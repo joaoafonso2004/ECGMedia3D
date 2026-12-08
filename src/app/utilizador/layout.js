@@ -34,6 +34,7 @@ export default function UtilizadorLayout({ children }) {
   const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
 
+  // Basta ter sessão: o painel novo decide quem vê o criador de vídeo (usar_criador_video).
   // O nome no topo é atualizado pela PainelEstrutura (também quando o Perfil muda)
   useEffect(() => {
     async function checkRole() {
@@ -42,20 +43,6 @@ export default function UtilizadorLayout({ children }) {
 
       if (!authUser) {
         router.push('/admin/login');
-        return;
-      }
-
-      const { data: tiposUtilizador } = await supabase
-        .from('tipo_utilizador')
-        .select('role')
-        .eq('id_utilizador', authUser.id);
-
-      const isUtilizador = tiposUtilizador?.some(t => t.role === 'utilizador');
-
-      if (!isUtilizador) {
-        const isSuperAdmin = tiposUtilizador?.some(t => t.role === 'superadmin');
-        const isGestor = tiposUtilizador?.some(t => t.role === 'gestor' || t.role === 'gestor_disciplina');
-        router.push(isSuperAdmin || isGestor ? '/admin/dashboard' : '/admin/login');
         return;
       }
 

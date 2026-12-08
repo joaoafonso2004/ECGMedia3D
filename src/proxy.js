@@ -34,9 +34,9 @@ export async function proxy(request) {
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
-  // Redireciona para dashboard se já autenticado e tenta aceder ao login
+  // Quem já tem sessão e abre a entrada vai para o painel
   if (user && pathname === '/admin/login') {
-    return NextResponse.redirect(new URL('/admin/dashboard', request.url));
+    return NextResponse.redirect(new URL('/painel', request.url));
   }
 
   return response;

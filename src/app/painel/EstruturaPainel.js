@@ -21,9 +21,8 @@ const SELECT =
 const PLATAFORMA = [
   { divider: true },
   { secao: 'Plataforma' },
-  { label: 'Entidades', href: '/admin/entidades', icone: 'edificio' },
-  { label: 'Tipos de entidade', href: '/admin/tipos', icone: 'camadas' },
-  { label: 'Painel antigo', href: '/admin/dashboard', icone: 'grelha' },
+  { label: 'Entidades', href: '/painel/plataforma/entidades', icone: 'edificio' },
+  { label: 'Tipos de entidade', href: '/painel/plataforma/tipos', icone: 'camadas' },
 ];
 
 function SeletorEntidade() {

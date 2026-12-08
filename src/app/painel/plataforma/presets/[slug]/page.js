@@ -105,7 +105,7 @@ export default function EditarPresetPage() {
     if (!window.confirm(`Apagar o preset «${preset.nome}»?\n\nOs tipos já criados a partir dele ficam como estão. Não se pode desfazer.`)) return;
     const { data, error } = await createSupabaseBrowser().from('presets').delete().eq('slug', preset.slug).select('slug');
     if (error || !data?.length) { avisar(error?.message ?? 'Não foi possível apagar o preset.', true); return; }
-    router.push('/admin/tipos');
+    router.push('/painel/plataforma/tipos');
   }
 
   if (superadmin === null || (superadmin && estado === 'a-carregar')) {
@@ -120,7 +120,7 @@ export default function EditarPresetPage() {
         <Aviso tipo={estado === 'erro' ? 'erro' : 'info'}>
           {estado === 'erro' ? `Não foi possível carregar o preset: ${erroCarga}` : `Não existe nenhum preset «${slug}».`}
         </Aviso>
-        <Link href="/admin/tipos" className="botao">← Tipos de entidade</Link>
+        <Link href="/painel/plataforma/tipos" className="botao">← Tipos de entidade</Link>
       </div>
     );
   }
@@ -129,7 +129,7 @@ export default function EditarPresetPage() {
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       {aviso}
 
-      <Link href="/admin/tipos" className="text-sm text-cinza transition hover:text-tinta">← Tipos de entidade</Link>
+      <Link href="/painel/plataforma/tipos" className="text-sm text-cinza transition hover:text-tinta">← Tipos de entidade</Link>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -141,7 +141,7 @@ export default function EditarPresetPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/admin/tipos?novo=${preset.slug}`} className="botao">Criar um tipo com este preset</Link>
+          <Link href={`/painel/plataforma/tipos?novo=${preset.slug}`} className="botao">Criar um tipo com este preset</Link>
           {preset.slug !== 'vazio' && (
             <button type="button" className="botao hover:!border-ecgm-r hover:text-ecgm-r" onClick={apagar}>Apagar preset</button>
           )}
