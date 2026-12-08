@@ -97,3 +97,16 @@ export function ondeVale(atribuicao, { programas = [], modulos = [], entidade = 
 export function escolherEntidade(entidades = [], pedida = null) {
   return entidades.find(e => e.slug === pedida) ?? entidades[0] ?? null;
 }
+
+/**
+ * Para onde vai cada pessoa depois de entrar, pelos cargos antigos
+ * (tipo_utilizador.role). O aluno já só usa o painel novo. O superadmin e o
+ * professor continuam no antigo até as suas páginas passarem (blocos 2 e 3).
+ * null se a conta não tem nenhum cargo conhecido.
+ */
+export function rotaDoPainel(roles = []) {
+  if (roles.includes('superadmin')) return '/admin/dashboard';
+  if (roles.includes('gestor') || roles.includes('gestor_disciplina')) return '/gestor/dashboard';
+  if (roles.includes('utilizador')) return '/painel';
+  return null;
+}

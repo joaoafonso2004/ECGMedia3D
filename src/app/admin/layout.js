@@ -158,7 +158,7 @@ export default function AdminLayout({ children }) {
         setHasAccess(true);
         setLoading(false);
       } else {
-        router.push('/utilizador/dashboard');
+        router.push('/painel');
       }
     }
 

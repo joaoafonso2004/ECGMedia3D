@@ -3,10 +3,12 @@
 /**
  * Partes do menu que ainda não passaram para o painel novo: diz isso e
  * leva à página equivalente do painel antigo. Sai quando todas passarem.
+ * O criador de vídeo abre logo o antigo, porque só é refeito na Fase 3.
  */
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { MENU_PAINEL } from '@/lib/menuPainel';
 import { usePainel } from '../PainelContexto';
 
@@ -31,6 +33,14 @@ export default function AindaNoPainelAntigo() {
   const visivel = p.itens.find(i => i.href === pathname);
   const titulo = item ? item.rotulo(p.termos, p.funcaoBase) : 'Página';
   const antiga = item && ANTIGAS[item.id]?.[p.superadmin ? 0 : 1];
+  const atalho = item?.id === 'criador' && visivel && antiga;
+
+  const router = useRouter();
+  useEffect(() => {
+    if (atalho) router.replace(atalho);
+  }, [atalho, router]);
+
+  if (atalho) return <p className="p-4 text-sm text-cinza sm:p-8">A abrir o criador de vídeo…</p>;
 
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-8">

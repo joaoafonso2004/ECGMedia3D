@@ -108,7 +108,7 @@ export default function GestorLayout({ children }) {
         setHasAccess(true);
         setLoading(false);
       } else {
-        router.push('/utilizador/dashboard');
+        router.push('/painel');
       }
     }
 

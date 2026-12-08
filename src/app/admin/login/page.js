@@ -3,6 +3,7 @@
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { MarcaRGB } from '@/components/SiteHeader';
 import BotaoTema from '@/components/BotaoTema';
+import { rotaDoPainel } from '@/lib/painel';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -144,22 +145,14 @@ export default function LoginPage() {
         return;
       }
 
-      const isSuperAdmin = tiposUtilizador.some(t => t.role === 'superadmin');
-      const isGestor     = tiposUtilizador.some(t => t.role === 'gestor' || t.role === 'gestor_disciplina');
-      const isUtilizador = tiposUtilizador.some(t => t.role === 'utilizador');
-
-      if (isSuperAdmin) {
-        router.push('/admin/dashboard');
-      } else if (isGestor) {
-        router.push('/gestor/dashboard');
-      } else if (isUtilizador) {
-        router.push('/utilizador/dashboard');
-      } else {
+      const destino = rotaDoPainel(tiposUtilizador.map(t => t.role));
+      if (!destino) {
         setError('Tipo de utilizador sem nível de acesso configurado.');
         setLoading(false);
         return;
       }
 
+      router.push(destino);
       router.refresh();
     }
   }

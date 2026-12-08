@@ -13,13 +13,6 @@ function IconGrid() {
     </svg>
   );
 }
-function IconBook() {
-  return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-    </svg>
-  );
-}
 function IconVideo() {
   return (
     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -28,21 +21,11 @@ function IconVideo() {
     </svg>
   );
 }
-function IconPerson() {
-  return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 20.25a8.25 8.25 0 0115 0" />
-    </svg>
-  );
-}
-
 /* ─── Nav items ─────────────────────────────────────────────────── */
+// O resto da área do aluno já está no painel novo (next.config.mjs redireciona as páginas antigas)
 const NAV_ITEMS = [
-  { label: 'Dashboard',     href: '/utilizador/dashboard',     Icon: IconGrid },
-  { label: 'Biblioteca',    href: '/utilizador/biblioteca',    Icon: IconBook },
-  { label: 'Criador Video', href: '/utilizador/video-creator', Icon: IconVideo },
-  { label: 'Perfil',        href: '/utilizador/perfil',        Icon: IconPerson },
+  { label: 'Voltar ao painel', href: '/painel',                   Icon: IconGrid },
+  { label: 'Criador de vídeo', href: '/utilizador/video-creator', Icon: IconVideo },
 ];
 
 /* ─── Layout ────────────────────────────────────────────────────── */
@@ -90,7 +73,7 @@ export default function UtilizadorLayout({ children }) {
     <PainelEstrutura
       area="Área pessoal"
       itens={NAV_ITEMS}
-      hrefNotificacoes="/utilizador/notificacoes"
+      hrefNotificacoes="/painel/notificacoes"
       hrefSair="/"
     >
       {children}

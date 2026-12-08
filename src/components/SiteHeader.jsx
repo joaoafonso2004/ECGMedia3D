@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Form from 'next/form';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
+import { rotaDoPainel } from '@/lib/painel';
 import BotaoTema from './BotaoTema';
 
 const LINKS = [
@@ -31,14 +32,6 @@ function IconePesquisa({ tamanho = 18, className = '' }) {
       <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
     </svg>
   );
-}
-
-/* Painel de cada perfil (o mesmo destino do login) */
-function rotaDoPainel(roles) {
-  if (roles.includes('superadmin')) return '/admin/dashboard';
-  if (roles.includes('gestor') || roles.includes('gestor_disciplina')) return '/gestor/dashboard';
-  if (roles.includes('utilizador')) return '/utilizador/dashboard';
-  return null;
 }
 
 /* Com sessão iniciada devolve o link do painel; sem sessão, null */
