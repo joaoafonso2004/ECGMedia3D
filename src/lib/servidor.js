@@ -26,7 +26,7 @@ export async function sessaoDoPedido() {
 }
 
 /** Cliente com a chave de serviço (ignora o RLS): só para consultar, depois de saber quem pediu */
-function clienteServico() {
+export function clienteServico() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY,
