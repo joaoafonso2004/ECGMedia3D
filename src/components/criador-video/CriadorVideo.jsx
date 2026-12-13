@@ -1,105 +1,87 @@
 'use client';
 
 /**
- * Criador de vídeo do painel (/painel/criador): escolher um modelo 3D, a
- * animação, o fundo e o formato, ver como fica e gravar um MP4, WebM ou GIF.
- * O vídeo é gravado no browser e descarregado logo; guardá-lo nos trabalhos
- * da pessoa é um passo à parte. O assistente (opcional) preenche os campos
- * a partir de uma frase.
+ * Criador de vídeo do painel (/painel/criador): pôr numa cena modelos 3D,
+ * textos e formas, dar-lhes movimento, mexer a câmara, escolher o cenário e
+ * a música, ver como fica e gravar um MP4, WebM, GIF ou uma imagem. O vídeo é gravado no
+ * browser e descarregado logo; guardá-lo nos trabalhos da pessoa é um passo
+ * à parte. O assistente (opcional) monta a cena a partir de uma frase.
  *
- * As regras (formatos, limites, movimento) estão em lib/criadorVideo.js; a
- * cena em Cena.jsx; a gravação em exportar.js. Só de cliente: a página
- * carrega-o com next/dynamic e ssr: false.
+ * As regras da cena estão em lib/cenaVideo.js (e os pontos de partida em
+ * lib/cenasProntas.js); o desenho em Cena.jsx; a gravação em exportar.js. Só
+ * de cliente: a página carrega-o com next/dynamic e ssr: false.
  */
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePainel } from '@/app/painel/PainelContexto';
 import { Cabecalho, Pagina } from '@/components/painel/Pagina';
-import { Campo, inputCls } from '@/components/tipos/ui';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem } from '@/lib/modelos3d';
 import { osMeus } from '@/lib/terminologia';
-import { resumoDasMudancas } from '@/lib/assistente';
 import {
-  ANIMACOES, CONFIG_INICIAL, FICHEIROS, FORMATOS, LIMITES,
-  arrastar, nomeDoFicheiro, normalizarConfiguracao, tamanhoDaPrevia, tamanhoDeSaida,
-} from '@/lib/criadorVideo';
-import Cena from './Cena';
+  CENA_INICIAL, FORMAS, LIMITES, canaisDe, itemDaCena, mudarItem, mudarValores, normalizarCena, novoObjeto, proximoId, valoresDosPontos,
+} from '@/lib/cenaVideo';
+import { CENAS_PRONTAS, comCenaPronta, comMovimentoPronto } from '@/lib/cenasProntas';
+import { nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '@/lib/criadorVideo';
 import Assistente from './Assistente';
-import { GravacaoCancelada, descarregar, gravar } from './exportar';
+import Cena from './Cena';
+import LinhaDoTempo from './LinhaDoTempo';
+import PainelItem from './PainelItem';
+import { PainelCenario, PainelVideo } from './PainelCena';
+import { BotaoSinal, Fichas, Opcoes, Seccao } from './controlos';
+import { GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
+import { novoRelogio } from './relogio';
+import { Leitor, abrirSom, comVolume, useMusica } from './som';
+import { useHistorico } from './useHistorico';
 
-const ALTURA_MAXIMA = 620; // da pré-visualização, em píxeis
+const ALTURA_MAXIMA = 560; // da pré-visualização, em píxeis
 
-/* ─── Peças da página ──────────────────────────────────────────── */
-function Seccao({ titulo, children }) {
-  return (
-    <section className="space-y-3 rounded-xl border border-linha bg-superficie p-4">
-      <h2 className="text-[11px] font-semibold uppercase tracking-widest text-cinza">{titulo}</h2>
-      {children}
-    </section>
-  );
+const FERRAMENTAS = [
+  { valor: 'mover', rotulo: 'Mover' },
+  { valor: 'rodar', rotulo: 'Virar' },
+  { valor: 'tamanho', rotulo: 'Tamanho' },
+];
+const SEPARADORES = [
+  { valor: 'objetos', rotulo: 'Objetos' },
+  { valor: 'camara', rotulo: 'Câmara' },
+  { valor: 'cenario', rotulo: 'Cenário' },
+  { valor: 'video', rotulo: 'Vídeo' },
+];
+
+const semExtensao = nome => nome.replace(/\.glb$/i, '');
+
+/** O nome de um objeto, para as listas */
+function nomeDe(o) {
+  if (o.tipo === 'texto') return `«${o.texto}»`;
+  return o.nome || (o.tipo === 'forma' ? FORMAS.find(f => f.valor === o.forma)?.rotulo : 'Modelo 3D');
 }
 
-/** Botões lado a lado, um escolhido (MP4/WebM/GIF, Cor/Imagem/Vídeo) */
-function Opcoes({ valor, opcoes, onChange, rotulo, desativado }) {
-  return (
-    <div role="radiogroup" aria-label={rotulo} className="flex overflow-hidden rounded-lg border border-linha">
-      {opcoes.map(o => (
-        <button
-          key={o.valor}
-          type="button"
-          role="radio"
-          aria-checked={valor === o.valor}
-          disabled={desativado}
-          onClick={() => onChange(o.valor)}
-          className={`flex-1 py-2 text-xs font-medium transition disabled:opacity-50
-            ${valor === o.valor ? 'bg-acao/15 text-acao' : 'text-cinza hover:bg-papel hover:text-tinta-2'}`}
-        >
-          {o.rotulo}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Deslizador({ id, rotulo, valor, limites, passo, unidade, onChange, desativado }) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between text-xs">
-        <label htmlFor={id} className="font-medium text-cinza">{rotulo}</label>
-        <span className="tabular-nums text-tinta-2">{valor.toLocaleString('pt-PT', { maximumFractionDigits: 2 })}{unidade}</span>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={limites.min}
-        max={limites.max}
-        step={passo}
-        value={valor}
-        disabled={desativado}
-        onChange={e => onChange(Number(e.target.value))}
-        className="w-full accent-acao"
-      />
-    </div>
-  );
-}
-
-const ficheiroLocal = f => /\.glb$/i.test(f?.name ?? '');
-
-/* ─── O criador ───────────────────────────────────────────────── */
 export default function CriadorVideo() {
   const p = usePainel();
+  const { atual: cena, mudar, anular, refazer, comecar, podeAnular, podeRefazer } = useHistorico(CENA_INICIAL);
+  const [selecao, setSelecao] = useState('o1'); // o número de um objeto, ou 'camara'
+  const [separador, setSeparador] = useState('objetos');
+  const [ferramenta, setFerramenta] = useState('mover');
 
-  const [config, setConfig] = useState(CONFIG_INICIAL);
-  const mudar = (campo, valor) => setConfig(c => normalizarConfiguracao({ [campo]: valor }, c).configuracao);
+  const item = itemDaCena(cena, selecao);
+  const mudarEste = (mudanca, chave) => mudar(c => mudarItem(c, selecao, mudanca), chave ? `${selecao}-${chave}` : null);
 
-  /* Modelos: os da biblioteca que a pessoa pode ver, ou um GLB do computador */
-  const [modelos, setModelos] = useState(null);
-  const [escolha, setEscolha] = useState(null); // { origem: 'biblioteca', id } | { origem: 'local' }
-  const [local, setLocal] = useState(null);     // { url, nome } do GLB do computador
-  const [posicao, setPosicao] = useState({ x: 0, y: 0 });
+  function selecionar(id) {
+    setSelecao(id);
+    setSeparador(id === 'camara' ? 'camara' : 'objetos');
+  }
+  function escolherSeparador(s) {
+    setSeparador(s);
+    if (s === 'camara') setSelecao('camara');
+    else if (s === 'objetos' && selecao === 'camara') setSelecao(cena.objetos[0]?.id ?? null);
+  }
+
+  /* ─── Modelos: os da biblioteca que a pessoa pode ver, e GLB do computador ── */
+  const [biblioteca, setBiblioteca] = useState(null);
+  const [locais, setLocais] = useState({}); // chave → { url, nome }
+  const [aviso, setAviso] = useState(null);
 
   useEffect(() => {
     let ativo = true;
@@ -108,44 +90,78 @@ export default function CriadorVideo() {
       .eq('tipo', 'modelo3d').order('titulo')
       .then(({ data }) => {
         if (!ativo) return;
-        const lista = (data ?? []).filter(m => m.url);
-        setModelos(lista);
-        setEscolha(e => e ?? (lista[0] ? { origem: 'biblioteca', id: lista[0].id_media_items } : null));
+        const lista = (data ?? []).filter(m => m.url).map(m => {
+          const a = ajustesDoItem(m);
+          return { id: m.id_media_items, nome: m.titulo || `Modelo ${m.id_media_items}`, url: m.url, rotacao: [a.rotacaoX, a.rotacaoY, a.rotacaoZ] };
+        });
+        setBiblioteca(lista);
+        if (lista[0]) {
+          // Para não começar num ecrã vazio: o primeiro modelo, a rodar
+          const primeiro = novoObjeto({ tipo: 'modelo', fonte: { origem: 'biblioteca', id: lista[0].id }, nome: lista[0].nome });
+          comecar({ ...CENA_INICIAL, objetos: [comMovimentoPronto(primeiro, 'rotacao', CENA_INICIAL.duracao)] });
+        }
       });
     return () => { ativo = false; };
-  }, []);
+  }, [comecar]);
 
-  const doLocal = escolha?.origem === 'local';
-  const item = !doLocal && escolha ? modelos?.find(m => m.id_media_items === escolha.id) ?? null : null;
-  const url = doLocal ? local?.url ?? null : item?.url ?? null;
-  const nomeDoModelo = doLocal ? local?.nome?.replace(/\.glb$/i, '') : item?.titulo;
+  const modelos = useCallback(fonte => {
+    if (fonte?.origem === 'local') return locais[fonte.chave] ? { url: locais[fonte.chave].url, rotacao: [0, 0, 0] } : null;
+    return biblioteca?.find(m => m.id === fonte?.id) ?? null;
+  }, [biblioteca, locais]);
 
-  function escolherDaBiblioteca(id) {
-    setEscolha({ origem: 'biblioteca', id: Number(id) });
-    setPosicao({ x: 0, y: 0 });
+  /* O que já abriu: endereço → nomes das animações do ficheiro, ou 'erro' */
+  const [abertos, setAbertos] = useState({});
+  const onPronto = useCallback((url, clipes) => setAbertos(a => ({ ...a, [url]: clipes })), []);
+  const onErro = useCallback(url => url && setAbertos(a => ({ ...a, [url]: 'erro' })), []);
+  const urlsDaCena = cena.objetos.filter(o => o.tipo === 'modelo').map(o => modelos(o.fonte)?.url ?? null);
+  const aCarregar = biblioteca === null || urlsDaCena.some(u => u && !abertos[u]);
+  const comErro = cena.objetos.filter((o, i) => o.tipo === 'modelo' && (urlsDaCena[cena.objetos.slice(0, i).filter(x => x.tipo === 'modelo').length] === null
+    || abertos[modelos(o.fonte)?.url] === 'erro'));
+  const clipesDe = o => {
+    const c = o?.tipo === 'modelo' ? abertos[modelos(o.fonte)?.url] : null;
+    return Array.isArray(c) ? c : [];
+  };
+
+  function juntar(dados) {
+    if (cena.objetos.length >= LIMITES.objetos) return;
+    const id = proximoId(cena.objetos);
+    mudar(c => ({ ...c, objetos: [...c.objetos, novoObjeto(dados, id)] }));
+    selecionar(id);
   }
-
-  function escolherDoComputador(ficheiro) {
+  function juntarModelo() {
+    const usados = new Set(cena.objetos.map(o => o.fonte?.id));
+    const m = biblioteca?.find(x => !usados.has(x.id)) ?? biblioteca?.[0];
+    if (m) juntar({ tipo: 'modelo', fonte: { origem: 'biblioteca', id: m.id }, nome: m.nome, x: cena.objetos.length ? 3 : 0 });
+  }
+  function juntarDoComputador(ficheiro) {
     if (!ficheiro) return;
-    if (!ficheiroLocal(ficheiro)) {
-      setErroModelo('Escolhe um ficheiro .glb.');
+    if (!/\.glb$/i.test(ficheiro.name)) {
+      setAviso('Escolhe um ficheiro .glb.');
       return;
     }
-    if (local) URL.revokeObjectURL(local.url);
-    setLocal({ url: URL.createObjectURL(ficheiro), nome: ficheiro.name });
-    setEscolha({ origem: 'local' });
-    setPosicao({ x: 0, y: 0 });
-    setErroModelo(null);
+    const url = URL.createObjectURL(ficheiro);
+    const chave = ficheiro.name;
+    setLocais(l => ({ ...l, [chave]: { url, nome: ficheiro.name } }));
+    setAviso(null);
+    // Uma cena aberta de um ficheiro pode estar à espera deste modelo: nesse caso, ele volta ao lugar
+    if (!cena.objetos.some(o => o.fonte?.chave === chave && !locais[chave])) {
+      juntar({ tipo: 'modelo', fonte: { origem: 'local', chave }, nome: semExtensao(ficheiro.name) });
+    }
+  }
+  function duplicar() {
+    if (!item || selecao === 'camara' || cena.objetos.length >= LIMITES.objetos) return;
+    const id = proximoId(cena.objetos);
+    const lado = v => ({ ...v, x: Math.min(40, v.x + 2) });
+    mudar(c => ({ ...c, objetos: [...c.objetos, { ...lado(item), id, pontos: item.pontos.map(lado) }] }));
+    selecionar(id);
+  }
+  function tirar() {
+    if (!item || selecao === 'camara') return;
+    mudar(c => ({ ...c, objetos: c.objetos.filter(o => o.id !== selecao) }));
+    setSelecao(cena.objetos.find(o => o.id !== selecao)?.id ?? null);
   }
 
-  /* Estado do modelo na cena */
-  const [carregado, setCarregado] = useState(null);
-  const [falhou, setFalhou] = useState(null);
-  const [erroModelo, setErroModelo] = useState(null);
-  const onPronto = useCallback(u => setCarregado(u), []);
-  const onErro = useCallback(u => setFalhou(u), []);
-
-  /* Fundo: a cor, ou uma imagem ou um vídeo do computador */
+  /* ─── Fundo: a cor, ou uma imagem ou um vídeo do computador ──── */
   const [tipoFundo, setTipoFundo] = useState('cor');
   const [media, setMedia] = useState(null); // { tipo: 'imagem'|'video', elemento, url, nome }
 
@@ -154,47 +170,109 @@ export default function CriadorVideo() {
     if (m.tipo === 'video') { m.elemento.pause(); m.elemento.removeAttribute('src'); m.elemento.load(); }
     URL.revokeObjectURL(m.url);
   }
-
   function escolherFundo(ficheiro) {
     if (!ficheiro) return;
     const tipo = ficheiro.type.startsWith('video/') ? 'video' : ficheiro.type.startsWith('image/') ? 'imagem' : null;
     if (!tipo) return;
-    const urlMedia = URL.createObjectURL(ficheiro);
+    const url = URL.createObjectURL(ficheiro);
     const pronto = elemento => setMedia(antigo => {
       largarMedia(antigo);
-      return { tipo, elemento, url: urlMedia, nome: ficheiro.name };
+      return { tipo, elemento, url, nome: ficheiro.name };
     });
     if (tipo === 'imagem') {
       const img = new Image();
       img.onload = () => pronto(img);
-      img.src = urlMedia;
+      img.src = url;
     } else {
       const v = document.createElement('video');
       Object.assign(v, { muted: true, loop: true, playsInline: true });
       v.onloadeddata = () => { v.play().catch(() => {}); pronto(v); };
-      v.src = urlMedia;
+      v.src = url;
     }
     setTipoFundo(tipo);
   }
+  const mediaAtiva = media && media.tipo === tipoFundo ? media : null;
+  const imagemFundo = mediaAtiva?.tipo === 'imagem' ? mediaAtiva.elemento : null;
+  const videoFundo = mediaAtiva?.tipo === 'video' ? mediaAtiva.elemento : null;
+  const fundo = useMemo(() => ({ imagem: imagemFundo, video: videoFundo }), [imagemFundo, videoFundo]);
 
   // Ao sair da página: o vídeo de fundo para e os ficheiros do computador saem da memória
   const paraLargar = useRef({});
-  useEffect(() => { paraLargar.current = { media, local }; }, [media, local]);
+  useEffect(() => { paraLargar.current = { media, locais }; }, [media, locais]);
   useEffect(() => () => {
-    const { media: m, local: l } = paraLargar.current;
+    const { media: m, locais: l } = paraLargar.current;
     if (m?.tipo === 'video') m.elemento.pause();
     if (m) URL.revokeObjectURL(m.url);
-    if (l) URL.revokeObjectURL(l.url);
+    Object.values(l ?? {}).forEach(x => URL.revokeObjectURL(x.url));
   }, []);
 
-  const mediaAtiva = media && media.tipo === tipoFundo ? media : null;
-  const fundo = {
-    cor: config.corFundo,
-    imagem: mediaAtiva?.tipo === 'imagem' ? mediaAtiva.elemento : null,
-    video: mediaAtiva?.tipo === 'video' ? mediaAtiva.elemento : null,
-  };
+  /* ─── Tempo e música ─────────────────────────────────────────── */
+  const relogio = useRef(null);
+  relogio.current ??= novoRelogio(CENA_INICIAL.duracao);
+  const [aTocar, setATocar] = useState(true);
+  const [instante, setInstante] = useState(0); // o instante em que a pré-visualização está parada
 
-  /* Pré-visualização: do tamanho que cabe, com a forma do vídeo */
+  const [som, setSom] = useState(null); // { buffer, nome } do ficheiro de som
+  const [erroSom, setErroSom] = useState(null);
+  const musica = useMusica(cena.musica, som?.buffer ?? null, cena.duracao);
+  const leitor = useRef(null);
+  const aOuvir = useRef({});
+  useEffect(() => { aOuvir.current = { musica, volume: cena.volume, aTocar }; }, [musica, cena.volume, aTocar]);
+
+  const acertarSom = useCallback(() => {
+    const { musica: m, volume, aTocar: toca } = aOuvir.current;
+    if (m && toca && relogio.current.fixo === null) {
+      leitor.current ??= new Leitor();
+      leitor.current.tocar(m.buffer, relogio.current.t, volume);
+    } else {
+      leitor.current?.parar();
+    }
+  }, []);
+  useEffect(() => { acertarSom(); }, [acertarSom, musica, cena.volume, aTocar]);
+  useEffect(() => {
+    const r = relogio.current;
+    const aoVoltar = (_, voltou) => { if (voltou) acertarSom(); };
+    r.ouvintes.add(aoVoltar);
+    return () => {
+      r.ouvintes.delete(aoVoltar);
+      leitor.current?.fechar();
+      leitor.current = null;
+    };
+  }, [acertarSom]);
+
+  function tocar(sim) {
+    relogio.current.aTocar = sim;
+    setInstante(relogio.current.t);
+    setATocar(sim);
+  }
+  function ir(t) {
+    relogio.current.t = Math.min(t, cena.duracao);
+    relogio.current.aTocar = false;
+    setInstante(relogio.current.t);
+    setATocar(false);
+  }
+  /** Para a pré-visualização onde está e devolve esse instante */
+  function parar() {
+    if (aTocar) tocar(false);
+    return relogio.current.t;
+  }
+  useEffect(() => {
+    const r = relogio.current;
+    r.duracao = cena.duracao;
+    if (r.t > cena.duracao) r.t = cena.duracao;
+  }, [cena.duracao]);
+
+  async function escolherSom(ficheiro) {
+    if (!ficheiro) return;
+    try {
+      setSom({ buffer: await abrirSom(ficheiro), nome: ficheiro.name });
+      setErroSom(null);
+    } catch {
+      setErroSom('Não foi possível abrir este ficheiro de som.');
+    }
+  }
+
+  /* ─── Pré-visualização: do tamanho que cabe, com a forma do vídeo ── */
   const caixa = useRef(null);
   const [espaco, setEspaco] = useState({ largura: 0, altura: ALTURA_MAXIMA });
   useEffect(() => {
@@ -202,64 +280,91 @@ export default function CriadorVideo() {
     if (!el) return undefined;
     const obs = new ResizeObserver(([e]) => setEspaco({
       largura: e.contentRect.width,
-      altura: Math.max(300, Math.min(ALTURA_MAXIMA, window.innerHeight - 260)),
+      altura: Math.max(280, Math.min(ALTURA_MAXIMA, window.innerHeight - 330)),
     }));
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
-  const previa = tamanhoDaPrevia(config.formato, espaco.largura, espaco.altura);
+  const previa = tamanhoDaPrevia(cena.formato, espaco.largura, espaco.altura);
 
-  const ajustes = useMemo(() => {
-    const doItem = ajustesDoItem(item ?? {});
-    return {
-      animacao: config.animacao, velocidade: config.velocidade, escala: config.escala,
-      rotacaoX: doItem.rotacaoX, rotacaoY: doItem.rotacaoY, rotacaoZ: doItem.rotacaoZ,
-      posicaoX: posicao.x, posicaoY: posicao.y,
-    };
-  }, [config.animacao, config.velocidade, config.escala, item, posicao]);
-
-  /* Arrastar o modelo na pré-visualização */
+  /* Arrastar na pré-visualização: um objeto mexe-se; o fundo dá a volta com a câmara */
+  const agarrado = useRef(null); // o que a Cena disse que está debaixo do rato
   const arrasto = useRef(null);
+  const onAgarrar = useCallback(info => { agarrado.current = info; }, []);
+
   function onPointerDown(e) {
-    if (aGravar || !url) return;
+    const info = agarrado.current;
+    agarrado.current = null;
+    if (aGravar || e.button > 0) return;
+    const id = info?.id ?? 'camara';
+    const alvo = itemDaCena(cena, id);
+    if (!alvo) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    arrasto.current = { x: e.clientX, y: e.clientY, inicio: posicao };
+    if (info) selecionar(id);
+    const t = alvo.pontos.length ? parar() : relogio.current.t;
+    arrasto.current = { x: e.clientX, y: e.clientY, id, info, t, v: valoresDosPontos(alvo, canaisDe(alvo), t), chave: `arrasto-${e.timeStamp}` };
   }
   function onPointerMove(e) {
     const a = arrasto.current;
-    if (a) setPosicao(arrastar(a.inicio, e.clientX - a.x, e.clientY - a.y, previa.altura));
+    if (!a) return;
+    const dx = e.clientX - a.x;
+    const dy = e.clientY - a.y;
+    if (!a.andou && Math.abs(dx) + Math.abs(dy) < 4) return;
+    a.andou = true;
+    const { v, info } = a;
+    let valores;
+    if (!info) valores = { angulo: v.angulo - dx * 0.4, altura: v.altura + dy * 0.3 };
+    else if (ferramenta === 'rodar') valores = { ry: v.ry + dx * 0.6, rx: v.rx + dy * 0.6 };
+    else if (ferramenta === 'tamanho') valores = { escala: v.escala * Math.exp((dx - dy) * 0.005) };
+    else {
+      const anda = i => (dx * info.direita[i] - dy * info.cima[i]) * info.unidades;
+      valores = { x: v.x + anda(0), y: v.y + anda(1), z: v.z + anda(2) };
+    }
+    mudar(c => mudarItem(c, a.id, o => mudarValores(o, a.t, valores)), a.chave);
   }
   const onPointerUp = () => { arrasto.current = null; };
 
-  /* Gravar e descarregar; guardar nos trabalhos é à parte */
-  const relogio = useRef({ fixo: null });
-  const cena = useRef(null);
-  const onCriada = useCallback(get => { cena.current = get; }, []);
+  /* ─── Gravar e descarregar; guardar nos trabalhos é à parte ──── */
+  const canvas = useRef(null);
+  const onCriada = useCallback(get => { canvas.current = get; }, []);
   const controlo = useRef(null);
   const [gravacao, setGravacao] = useState({ estado: 'parado' });
   const aGravar = gravacao.estado === 'a-gravar';
+  const principal = cena.objetos.find(o => o.tipo === 'modelo');
+  const sugestaoTitulo = principal?.nome ? `Vídeo de ${principal.nome}` : 'Vídeo';
 
   async function onGravar() {
-    if (!cena.current || !url || aGravar) return;
-    const cfg = normalizarConfiguracao(config).configuracao;
+    if (!canvas.current || aGravar) return;
     const c = new AbortController();
     controlo.current = c;
+    leitor.current?.parar();
     setGravacao({ estado: 'a-gravar', progresso: 0 });
     try {
       const blob = await gravar({
-        get: cena.current, relogio, video: fundo.video, config: cfg, sinal: c.signal,
+        get: canvas.current, relogio, video: videoFundo, som: musica && comVolume(musica.buffer, cena.volume), config: cena, sinal: c.signal,
         onProgresso: progresso => setGravacao({ estado: 'a-gravar', progresso }),
       });
-      const titulo = cfg.titulo || (nomeDoModelo ? `Vídeo de ${nomeDoModelo}` : 'Vídeo');
-      const nome = nomeDoFicheiro(titulo, cfg.ficheiro);
+      const titulo = cena.titulo.trim() || sugestaoTitulo;
+      const nome = nomeDoFicheiro(titulo, cena.ficheiro);
       descarregar(blob, nome);
-      setGravacao({ estado: 'feito', blob, nome, titulo, ficheiro: cfg.ficheiro });
+      setGravacao({ estado: 'feito', blob, nome, titulo, ficheiro: cena.ficheiro });
     } catch (e) {
       setGravacao(e instanceof GravacaoCancelada
         ? { estado: 'parado' }
         : { estado: 'erro', mensagem: e?.message || 'Não foi possível gravar o vídeo.' });
     } finally {
       controlo.current = null;
+      acertarSom();
+    }
+  }
+
+  async function onFotografar() {
+    if (!canvas.current || aGravar) return;
+    try {
+      const blob = await fotografar({ get: canvas.current, relogio, video: videoFundo, config: cena, t: relogio.current.t });
+      descarregar(blob, nomeDoFicheiro(cena.titulo.trim() || sugestaoTitulo.replace('Vídeo', 'Imagem'), 'png'));
+    } catch (e) {
+      setGravacao({ estado: 'erro', mensagem: e?.message || 'Não foi possível guardar a imagem.' });
     }
   }
 
@@ -285,46 +390,101 @@ export default function CriadorVideo() {
     }
   }
 
-  /* Assistente: aplica a resposta e guarda o que estava, para desfazer */
-  const [anterior, setAnterior] = useState(null);
-  function aplicarAssistente({ campos = {}, modelo = null }) {
-    const { validos } = normalizarConfiguracao(campos, config);
-    const doModelo = modelo ? modelos?.find(m => m.titulo === modelo) ?? null : null;
-    const mudou = resumoDasMudancas(validos, doModelo?.titulo ?? null);
-    if (!mudou.length) return mudou;
-    setAnterior({ config, escolha, posicao });
-    setConfig(c => ({ ...c, ...validos }));
-    if (doModelo) {
-      setEscolha({ origem: 'biblioteca', id: doModelo.id_media_items });
-      setPosicao({ x: 0, y: 0 });
-    }
-    return mudou;
+  /* ─── Guardar e abrir a cena (um ficheiro .json no computador) ── */
+  function guardarCena() {
+    const blob = new Blob([JSON.stringify(cena, null, 1)], { type: 'application/json' });
+    descarregar(blob, nomeDoFicheiro(cena.titulo.trim() || sugestaoTitulo.replace('Vídeo', 'Cena'), 'json'));
   }
-  function desfazer() {
-    if (!anterior) return;
-    setConfig(anterior.config);
-    setEscolha(anterior.escolha);
-    setPosicao(anterior.posicao);
+  async function abrirCena(ficheiro) {
+    if (!ficheiro) return;
+    const lida = normalizarCena(await ficheiro.text().then(JSON.parse).catch(() => null));
+    if (!lida) {
+      setAviso('Este ficheiro não é uma cena do criador de vídeo.');
+      return;
+    }
+    const faltam = lida.objetos.filter(o => o.fonte?.origem === 'local' && !locais[o.fonte.chave]).map(o => o.fonte.chave);
+    setAviso(faltam.length ? `Esta cena usa ficheiros do teu computador. Escolhe outra vez: ${[...new Set(faltam)].join(', ')}.` : null);
+    mudar(lida);
+    setSelecao(lida.objetos[0]?.id ?? 'camara');
+  }
+
+  /* ─── Assistente: aplica a cena nova e guarda a que estava ───── */
+  const [anterior, setAnterior] = useState(null);
+  function aplicarAssistente(nova) {
+    setAnterior(cena);
+    mudar(nova);
+    if (!itemDaCena(nova, selecao)) setSelecao(nova.objetos[0]?.id ?? 'camara');
+    relogio.current.t = 0;
+    tocar(true);
+  }
+  function desfazerAssistente() {
+    if (anterior) mudar(anterior);
     setAnterior(null);
   }
 
-  const saida = tamanhoDeSaida(config.formato, config.ficheiro);
+  /* ─── Teclas, quando não se está a escrever ──────────────────── */
+  const teclas = useRef(null);
+  useEffect(() => {
+    teclas.current = e => {
+      if (aGravar || e.target.closest?.('input, textarea, select, button, summary, [role="dialog"]')) return;
+      const comando = e.ctrlKey || e.metaKey;
+      const tecla = e.key.toLowerCase();
+      if (comando && tecla === 'z' && !e.shiftKey) anular();
+      else if (comando && (tecla === 'y' || (tecla === 'z' && e.shiftKey))) refazer();
+      else if (comando && tecla === 'd') duplicar();
+      else if (!comando && e.key === ' ') tocar(!aTocar);
+      else if (!comando && (e.key === 'Delete' || e.key === 'Backspace')) tirar();
+      else return;
+      e.preventDefault();
+    };
+  });
+  useEffect(() => {
+    const ouvir = e => teclas.current?.(e);
+    window.addEventListener('keydown', ouvir);
+    return () => window.removeEventListener('keydown', ouvir);
+  }, []);
+
+  const saida = tamanhoDeSaida(cena.formato, cena.ficheiro, cena.resolucao);
   const temTrabalhos = p.itens.some(i => i.id === 'meus_trabalhos');
-  const aCarregar = url && carregado !== url && falhou !== url;
+  const opcoesModelos = (biblioteca ?? []).map(m => ({ valor: m.id, rotulo: m.nome }));
+  const painelItem = item && (
+    <PainelItem
+      key={selecao}
+      item={item}
+      nome={selecao === 'camara' ? 'Câmara' : nomeDe(item)}
+      modelos={opcoesModelos}
+      clipes={clipesDe(item)}
+      duracao={cena.duracao}
+      instante={instante}
+      aTocar={aTocar}
+      onInstante={parar}
+      chao={{ tipo: cena.ambiente.chao, altura: cena.ambiente.alturaChao }}
+      onMudar={mudarEste}
+      onDuplicar={duplicar}
+      onTirar={tirar}
+      desativado={aGravar}
+    />
+  );
 
   return (
-    <Pagina largura="max-w-7xl">
-      <Cabecalho
-        titulo="Criador de vídeo"
-        descricao="Escolhe um modelo 3D, a animação, o fundo e o formato, vê como fica e grava o vídeo."
-      />
+    <Pagina largura="max-w-[96rem]">
+      <Cabecalho titulo="Criador de vídeo" descricao="Junta modelos 3D, textos e formas, dá-lhes movimento, mexe a câmara e grava o vídeo.">
+        <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={anular} disabled={!podeAnular || aGravar} title="Ctrl + Z">Anular</button>
+        <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={refazer} disabled={!podeRefazer || aGravar} title="Ctrl + Y">Refazer</button>
+        <button type="button" className="botao h-9 px-3 text-[13px]" onClick={guardarCena} disabled={aGravar} title="Guarda a cena num ficheiro, para continuares depois">Guardar cena</button>
+        <label className="botao h-9 cursor-pointer px-3 text-[13px] focus-within:outline-2 focus-within:outline-acao">
+          Abrir cena
+          <input type="file" accept=".json,application/json" className="sr-only" disabled={aGravar}
+            onChange={e => { abrirCena(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+      </Cabecalho>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {/* Pré-visualização e gravação */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        {/* Pré-visualização, linha do tempo e gravação */}
         <div ref={caixa} className="min-w-0">
-          <div className="lg:sticky lg:top-6">
+          <div className="space-y-3 lg:sticky lg:top-4">
             <div
-              className={`relative mx-auto overflow-hidden rounded-xl border border-linha bg-mosaico ${url && !aGravar ? 'cursor-grab active:cursor-grabbing' : ''}`}
+              className={`relative mx-auto overflow-hidden rounded-xl border border-linha bg-mosaico ${aGravar ? '' : 'cursor-grab active:cursor-grabbing'}`}
               style={{ width: previa.largura, height: previa.altura, touchAction: 'none' }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -332,17 +492,15 @@ export default function CriadorVideo() {
               onPointerCancel={onPointerUp}
             >
               {previa.largura > 0 && (
-                <Cena url={url} fundo={fundo} ajustes={ajustes} relogio={relogio}
-                  onCriada={onCriada} onPronto={onPronto} onErro={onErro} />
+                <Cena cena={cena} fundo={fundo} modelos={modelos} som={musica?.forca ?? null} relogio={relogio} selecao={selecao}
+                  onAgarrar={onAgarrar} onCriada={onCriada} onPronto={onPronto} onErro={onErro} />
               )}
-              {(!url || aCarregar || falhou === url) && (
-                <div className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center">
-                  <p className="rounded-lg bg-black/55 px-3 py-2 text-sm text-white">
-                    {!url
-                      ? (modelos && !modelos.length ? 'Ainda não há modelos 3D na biblioteca. Escolhe um GLB do teu computador.' : 'Escolhe um modelo 3D.')
-                      : falhou === url ? 'Não foi possível abrir este modelo 3D.' : 'A carregar o modelo 3D…'}
-                  </p>
-                </div>
+              {(aCarregar || comErro.length > 0 || !cena.objetos.length) && !aGravar && (
+                <p className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit max-w-[90%] rounded-lg bg-black/60 px-3 py-2 text-center text-sm text-white">
+                  {aCarregar ? 'A carregar os modelos 3D…'
+                    : comErro.length ? `Não foi possível abrir: ${comErro.map(nomeDe).join(', ')}.`
+                      : 'A cena está vazia. Junta um modelo, um texto ou uma forma.'}
+                </p>
               )}
               {aGravar && (
                 <div className="absolute inset-0 grid place-items-center bg-black/30">
@@ -353,33 +511,46 @@ export default function CriadorVideo() {
               )}
             </div>
 
-            <div className="mx-auto mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-cinza" style={{ maxWidth: Math.max(previa.largura, 320) }}>
-              <span>Arrasta o modelo para o mudar de sítio.</span>
-              {(posicao.x !== 0 || posicao.y !== 0) && (
-                <button type="button" className="underline hover:text-tinta" onClick={() => setPosicao({ x: 0, y: 0 })} disabled={aGravar}>
-                  Pôr ao centro
-                </button>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="w-64 max-w-full"><Opcoes rotulo="O que fazer ao arrastar um objeto" valor={ferramenta} opcoes={FERRAMENTAS} onChange={setFerramenta} desativado={aGravar} /></div>
+              <p className="text-xs text-cinza">Arrasta um objeto para o mudar; arrasta o fundo para dar a volta com a câmara.</p>
             </div>
 
+            <LinhaDoTempo
+              cena={cena}
+              nomes={Object.fromEntries(cena.objetos.map(o => [o.id, nomeDe(o)]))}
+              selecao={selecao}
+              onSelecionar={selecionar}
+              relogio={relogio}
+              aTocar={aTocar}
+              onTocar={tocar}
+              instante={instante}
+              onIr={ir}
+              onMudar={mudar}
+              desativado={aGravar}
+            />
+
             {/* Gravar */}
-            <div className="mx-auto mt-4 rounded-xl border border-linha bg-superficie p-4" style={{ maxWidth: Math.max(previa.largura, 320) }}>
-              <p className="text-sm text-tinta-2">
-                {config.ficheiro.toUpperCase()} · {saida.largura} × {saida.altura} · {config.duracao} s
-              </p>
-              {aGravar ? (
-                <div className="mt-3 flex items-center gap-3">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-mosaico" role="progressbar"
-                    aria-label="Progresso da gravação" aria-valuenow={Math.round(gravacao.progresso * 100)} aria-valuemin={0} aria-valuemax={100}>
-                    <div className="h-full bg-acao transition-[width]" style={{ width: `${Math.round(gravacao.progresso * 100)}%` }} />
-                  </div>
+            <div className="rounded-xl border border-linha bg-superficie p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="min-w-0 flex-1 text-sm text-tinta-2">
+                  {cena.ficheiro.toUpperCase()} · {saida.largura} × {saida.altura} · {cena.duracao.toLocaleString('pt-PT')} s
+                  {cena.ficheiro !== 'gif' && ` · ${cena.fps} imagens/s`}{musica && cena.ficheiro !== 'gif' && ' · com música'}
+                </p>
+                {aGravar ? (
                   <button type="button" className="botao h-9 text-[13.5px]" onClick={() => controlo.current?.abort()}>Cancelar</button>
+                ) : (
+                  <>
+                    <button type="button" className="botao disabled:opacity-50" onClick={onFotografar} disabled={aCarregar} title="Guarda a imagem deste instante (PNG)">Só uma imagem</button>
+                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || !cena.objetos.length}>Gravar e descarregar</button>
+                  </>
+                )}
+              </div>
+              {aGravar && (
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-mosaico" role="progressbar"
+                  aria-label="Progresso da gravação" aria-valuenow={Math.round(gravacao.progresso * 100)} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full bg-acao transition-[width]" style={{ width: `${Math.round(gravacao.progresso * 100)}%` }} />
                 </div>
-              ) : (
-                <button type="button" className="botao-acao mt-3 w-full justify-center disabled:opacity-50"
-                  onClick={onGravar} disabled={!url || falhou === url || aCarregar}>
-                  Gravar e descarregar
-                </button>
               )}
 
               <div aria-live="polite">
@@ -405,86 +576,77 @@ export default function CriadorVideo() {
         </div>
 
         {/* Campos */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
+          {aviso && (
+            <p role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-ecgm-r/40 bg-superficie p-3 text-sm text-tinta-2">
+              {aviso}
+              <button type="button" aria-label="Fechar aviso" onClick={() => setAviso(null)} className="text-cinza hover:text-tinta">×</button>
+            </p>
+          )}
+
           <Assistente
-            titulosModelos={(modelos ?? []).map(m => m.titulo).filter(Boolean)}
-            onResposta={aplicarAssistente}
+            cena={cena}
+            biblioteca={biblioteca ?? []}
+            onCena={aplicarAssistente}
             podeDesfazer={Boolean(anterior)}
-            onDesfazer={desfazer}
+            onDesfazer={desfazerAssistente}
             desativado={aGravar}
           />
 
-          <Seccao titulo="Modelo 3D">
-            <Campo rotulo="Da biblioteca" htmlFor="criador-modelo">
-              <select id="criador-modelo" className={inputCls} disabled={aGravar || !modelos?.length}
-                value={!doLocal && escolha ? escolha.id : ''}
-                onChange={e => escolherDaBiblioteca(e.target.value)}>
-                {doLocal && <option value="">{local?.nome}</option>}
-                {!modelos && <option value="">A carregar…</option>}
-                {modelos?.map(m => <option key={m.id_media_items} value={m.id_media_items}>{m.titulo || `Modelo ${m.id_media_items}`}</option>)}
-              </select>
-            </Campo>
-            <Campo rotulo="Ou do teu computador (.glb)" htmlFor="criador-glb">
-              <input id="criador-glb" type="file" accept=".glb,model/gltf-binary" disabled={aGravar}
-                onChange={e => { escolherDoComputador(e.target.files?.[0]); e.target.value = ''; }}
-                className="block w-full text-sm text-tinta-2 file:mr-3 file:rounded-lg file:border file:border-linha-2 file:bg-superficie file:px-3 file:py-1.5 file:text-sm file:text-tinta hover:file:border-tinta" />
-            </Campo>
-            {erroModelo && <p className="text-xs text-ecgm-r">{erroModelo}</p>}
-          </Seccao>
+          <Opcoes rotulo="Partes do criador" valor={separador} opcoes={SEPARADORES} onChange={escolherSeparador} />
 
-          <Seccao titulo="Animação">
-            <select aria-label="Animação" className={inputCls} value={config.animacao} disabled={aGravar}
-              onChange={e => mudar('animacao', e.target.value)}>
-              {ANIMACOES.map(a => <option key={a.valor} value={a.valor}>{a.rotulo}</option>)}
-            </select>
-            {config.animacao === 'modelo' && <p className="text-xs text-cinza">Só mexe se o ficheiro trouxer uma animação.</p>}
-            <Deslizador id="criador-velocidade" rotulo="Velocidade" valor={config.velocidade} limites={LIMITES.velocidade} passo={0.05}
-              unidade="×" onChange={v => mudar('velocidade', v)} desativado={aGravar || config.animacao === 'nenhuma'} />
-            <Deslizador id="criador-escala" rotulo="Tamanho do modelo" valor={config.escala} limites={LIMITES.escala} passo={0.1}
-              unidade="×" onChange={v => mudar('escala', v)} desativado={aGravar} />
-          </Seccao>
+          {separador === 'objetos' && (
+            <>
+              <Seccao titulo="Cenas prontas">
+                <Fichas rotulo="Cenas prontas" opcoes={CENAS_PRONTAS} desativado={aGravar || aCarregar}
+                  onChange={v => {
+                    const nova = comCenaPronta(cena, v, { selecao, biblioteca: biblioteca ?? [] });
+                    mudar(nova);
+                    setSelecao(nova.objetos[0]?.id ?? 'camara');
+                    relogio.current.t = 0;
+                    tocar(true);
+                  }} />
+                <p className="text-xs text-cinza">Usam o modelo escolhido e trocam o que está na cena. O Anular traz tudo de volta.</p>
+              </Seccao>
 
-          <Seccao titulo="Fundo">
-            <Opcoes rotulo="Tipo de fundo" valor={tipoFundo} desativado={aGravar} onChange={setTipoFundo}
-              opcoes={[{ valor: 'cor', rotulo: 'Cor' }, { valor: 'imagem', rotulo: 'Imagem' }, { valor: 'video', rotulo: 'Vídeo' }]} />
-            {tipoFundo === 'cor' ? (
-              <div className="flex items-center gap-3">
-                <input type="color" aria-label="Cor do fundo" value={config.corFundo} disabled={aGravar}
-                  onChange={e => mudar('corFundo', e.target.value)} className="h-9 w-14 cursor-pointer rounded border border-linha bg-papel" />
-                <span className="font-mono text-xs text-cinza">{config.corFundo}</span>
-              </div>
-            ) : (
-              <Campo rotulo={tipoFundo === 'imagem' ? 'Imagem (JPG, PNG)' : 'Vídeo (MP4, WebM)'} htmlFor="criador-fundo"
-                ajuda={mediaAtiva ? `${mediaAtiva.nome} · preenche o vídeo todo; o que sobra é cortado.` : 'Enquanto não escolheres, fica a cor.'}>
-                <input id="criador-fundo" type="file" disabled={aGravar}
-                  accept={tipoFundo === 'imagem' ? 'image/png,image/jpeg,image/webp' : 'video/mp4,video/webm'}
-                  onChange={e => { escolherFundo(e.target.files?.[0]); e.target.value = ''; }}
-                  className="block w-full text-sm text-tinta-2 file:mr-3 file:rounded-lg file:border file:border-linha-2 file:bg-superficie file:px-3 file:py-1.5 file:text-sm file:text-tinta hover:file:border-tinta" />
-              </Campo>
-            )}
-          </Seccao>
-
-          <Seccao titulo="Vídeo">
-            <Campo rotulo="Formato" htmlFor="criador-formato">
-              <select id="criador-formato" className={inputCls} value={config.formato} disabled={aGravar}
-                onChange={e => mudar('formato', e.target.value)}>
-                {FORMATOS.map(f => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
-              </select>
-            </Campo>
-            <Deslizador id="criador-duracao" rotulo="Duração" valor={config.duracao} limites={LIMITES.duracao} passo={1}
-              unidade=" s" onChange={v => mudar('duracao', v)} desativado={aGravar} />
-            <div>
-              <p className="mb-1.5 text-xs font-medium text-cinza">Ficheiro</p>
-              <Opcoes rotulo="Tipo de ficheiro" valor={config.ficheiro} desativado={aGravar} onChange={v => mudar('ficheiro', v)}
-                opcoes={FICHEIROS.map(f => ({ valor: f.valor, rotulo: f.rotulo }))} />
-              {config.ficheiro === 'gif' && <p className="mt-1.5 text-xs text-cinza">O GIF sai mais pequeno ({saida.largura} píxeis de largura) e sem tantas cores.</p>}
-            </div>
-            <Campo rotulo="Título (opcional)" htmlFor="criador-titulo" ajuda="Dá o nome ao ficheiro e ao trabalho guardado.">
-              <input id="criador-titulo" className={inputCls} value={config.titulo} maxLength={LIMITES.titulo} disabled={aGravar}
-                onChange={e => setConfig(c => ({ ...c, titulo: e.target.value.slice(0, LIMITES.titulo) }))}
-                placeholder={nomeDoModelo ? `Vídeo de ${nomeDoModelo}` : 'Vídeo'} />
-            </Campo>
-          </Seccao>
+              <Seccao titulo={`Na cena (${cena.objetos.length} de ${LIMITES.objetos})`}>
+                {cena.objetos.length > 0 && (
+                  <ul className="max-h-44 space-y-0.5 overflow-y-auto">
+                    {cena.objetos.map(o => (
+                      <li key={o.id}>
+                        <button type="button" onClick={() => selecionar(o.id)} aria-pressed={o.id === selecao}
+                          className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition
+                            ${o.id === selecao ? 'bg-acao/15 font-medium text-acao' : 'text-tinta-2 hover:bg-mosaico'}`}>
+                          <span aria-hidden className="w-5 shrink-0 text-center text-[10px] font-bold opacity-70">{{ modelo: '3D', texto: 'T', forma: '◆' }[o.tipo]}</span>
+                          <span className="truncate">{nomeDe(o)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {[['+ Modelo', juntarModelo, !biblioteca?.length], ['+ Texto', () => juntar({ tipo: 'texto', y: cena.objetos.length ? 3.4 : 0 })],
+                    ['+ Forma', () => juntar({ tipo: 'forma', escala: 0.4, x: cena.objetos.length ? -3 : 0 })]].map(([rotulo, f, nao]) => (
+                      <button key={rotulo} type="button" className="botao h-8 px-3 text-xs disabled:opacity-40" onClick={f}
+                        disabled={aGravar || nao || cena.objetos.length >= LIMITES.objetos}>{rotulo}</button>
+                  ))}
+                  <label className="botao h-8 cursor-pointer px-3 text-xs focus-within:outline-2 focus-within:outline-acao" title="Um modelo 3D .glb do teu computador">
+                    + Ficheiro .glb
+                    <input type="file" accept=".glb,model/gltf-binary" className="sr-only" disabled={aGravar || cena.objetos.length >= LIMITES.objetos}
+                      onChange={e => { juntarDoComputador(e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
+                </div>
+              </Seccao>
+              {selecao !== 'camara' && painelItem}
+            </>
+          )}
+          {separador === 'camara' && painelItem}
+          {separador === 'cenario' && (
+            <PainelCenario cena={cena} onMudar={mudar} tipoFundo={tipoFundo} onTipoFundo={setTipoFundo} media={mediaAtiva} onFicheiroFundo={escolherFundo} desativado={aGravar} />
+          )}
+          {separador === 'video' && (
+            <PainelVideo cena={cena} onMudar={mudar} saida={saida} sugestaoTitulo={sugestaoTitulo} nomeDoSom={som?.nome} onFicheiroSom={escolherSom} erroSom={erroSom} desativado={aGravar} />
+          )}
         </div>
       </div>
     </Pagina>

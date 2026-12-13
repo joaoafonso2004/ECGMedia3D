@@ -2,25 +2,28 @@
 
 /**
  * Caixa do assistente no criador de vídeo: a pessoa escreve o que quer e o
- * assistente preenche os campos (rota /api/assistente-video). Mostra o que
- * mudou e deixa desfazer. Não aparece se o servidor não tiver o assistente
+ * assistente monta a cena (rota /api/assistente-video). Mostra o que mudou e
+ * deixa desfazer. Não aparece se o servidor não tiver o assistente
  * configurado.
  */
 
 import { useEffect, useState } from 'react';
-import { MAX_PEDIDO } from '@/lib/assistente';
+import { MAX_PEDIDO, aplicarMudancas, resumoDasMudancas } from '@/lib/assistente';
 import { inputCls } from '@/components/tipos/ui';
 
-const NOMES = {
-  formato: 'o formato', animacao: 'a animação', velocidade: 'a velocidade', duracao: 'a duração',
-  escala: 'a escala', corFundo: 'a cor do fundo', ficheiro: 'o tipo de ficheiro', titulo: 'o título', modelo: 'o modelo',
-};
+const EXEMPLOS = [
+  'Cinco cópias do modelo a saltar em onda, com confetes e a câmara a dar a volta',
+  'O modelo cai do céu, abre-se em peças e aparece o título IPVC em letras de metal',
+  'Formato TikTok, 10 segundos, o modelo em raio-X a dançar com uma batida',
+];
 
 /**
- * onResposta({ campos, modelo, ignorados }) aplica a resposta e devolve a lista do que mudou.
- * podeDesfazer / onDesfazer: voltar ao que estava antes da última resposta.
+ * cena:       a cena neste momento, para pedidos como "mais devagar"
+ * biblioteca: [{ id, nome }] dos modelos que se podem usar
+ * onCena(nova): aplica a cena montada
+ * podeDesfazer / onDesfazer: voltar ao que estava antes da última resposta
  */
-export default function Assistente({ titulosModelos, onResposta, podeDesfazer, onDesfazer, desativado }) {
+export default function Assistente({ cena, biblioteca, onCena, podeDesfazer, onDesfazer, desativado }) {
   const [disponivel, setDisponivel] = useState(false);
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState({});
@@ -44,28 +47,28 @@ export default function Assistente({ titulosModelos, onResposta, podeDesfazer, o
       const r = await fetch('/api/assistente-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pedido: texto, modelos: titulosModelos }),
+        body: JSON.stringify({ pedido: texto, modelos: biblioteca.map(m => m.nome), atual: cena }),
       });
       const corpo = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setEstado({ erro: corpo.erro ?? 'O assistente falhou. Preenche os campos à mão.' });
+        setEstado({ erro: corpo.erro ?? 'O assistente falhou. Monta a cena à mão.' });
         return;
       }
-      const mudou = onResposta(corpo);
-      setEstado({ mudou, ignorados: corpo.ignorados ?? [] });
+      const { cena: nova, ignorados } = aplicarMudancas(cena, corpo.mudancas, biblioteca);
+      const mudou = resumoDasMudancas(cena, nova);
+      if (mudou.length) onCena(nova);
+      setEstado({ mudou, ignorados, falta: corpo.falta ?? null });
     } catch {
-      setEstado({ erro: 'Sem ligação ao assistente. Preenche os campos à mão.' });
+      setEstado({ erro: 'Sem ligação ao assistente. Monta a cena à mão.' });
     }
   }
-
-  const ignorados = (estado.ignorados ?? []).map(c => NOMES[c]).filter(Boolean);
 
   return (
     <form onSubmit={enviar} className="rounded-xl border border-linha bg-superficie p-4">
       <label htmlFor="assistente-pedido" className="text-[11px] font-semibold uppercase tracking-widest text-cinza">
         Assistente
       </label>
-      <p className="mt-1 text-xs text-cinza">Escreve o vídeo que queres e os campos são preenchidos. Confirma na pré-visualização antes de gravar.</p>
+      <p className="mt-1 text-xs text-cinza">Escreve o vídeo que imaginas e a cena é montada. Depois podes continuar a pedir, ou mudar à mão.</p>
       <textarea
         id="assistente-pedido"
         value={texto}
@@ -79,9 +82,20 @@ export default function Assistente({ titulosModelos, onResposta, podeDesfazer, o
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="text-xs text-cinza/80">{texto.length}/{MAX_PEDIDO}</span>
         <button type="submit" className="botao-acao disabled:opacity-50" disabled={desativado || estado.aPensar || !texto.trim()}>
-          {estado.aPensar ? 'A preencher…' : 'Preencher campos'}
+          {estado.aPensar ? 'A montar…' : 'Montar a cena'}
         </button>
       </div>
+
+      {!texto && !estado.mudou && (
+        <div className="mt-3 space-y-1.5">
+          {EXEMPLOS.map(e => (
+            <button key={e} type="button" onClick={() => setTexto(e)} disabled={desativado}
+              className="block w-full rounded-lg bg-papel px-2.5 py-1.5 text-left text-xs text-tinta-2 transition hover:bg-mosaico hover:text-tinta">
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div aria-live="polite">
         {estado.erro && <p className="mt-3 text-sm text-ecgm-r">{estado.erro}</p>}
@@ -89,16 +103,19 @@ export default function Assistente({ titulosModelos, onResposta, podeDesfazer, o
           <div className="mt-3 rounded-lg border border-linha bg-papel px-3 py-2.5 text-sm">
             {estado.mudou.length ? (
               <>
-                <p className="font-medium text-tinta">Mudou:</p>
+                <p className="font-medium text-tinta">Ficou assim:</p>
                 <ul className="mt-1 list-inside list-disc text-tinta-2">
                   {estado.mudou.map(m => <li key={m}>{m}</li>)}
                 </ul>
               </>
             ) : (
-              <p className="text-tinta-2">Não ficou nada para mudar. Diz, por exemplo, o formato, a animação ou a duração.</p>
+              <p className="text-tinta-2">Não ficou nada para mudar. Diz, por exemplo, que modelo queres, o que ele faz e como é o fundo.</p>
             )}
-            {ignorados.length > 0 && (
-              <p className="mt-1.5 text-xs text-cinza">Ficou como estava: {ignorados.join(', ')} (o valor pedido não existe no criador).</p>
+            {estado.falta && (
+              <p className="mt-1.5 text-tinta-2"><span className="font-medium text-tinta">O criador não consegue fazer:</span> {estado.falta}.</p>
+            )}
+            {estado.ignorados.length > 0 && (
+              <p className="mt-1.5 text-tinta-2">Não encontrei na biblioteca: {estado.ignorados.join(', ')}.</p>
             )}
             {podeDesfazer && (
               <button type="button" onClick={() => { onDesfazer(); setEstado({}); }} className="botao mt-2 h-8 text-[13px]">

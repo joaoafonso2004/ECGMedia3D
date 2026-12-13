@@ -1,60 +1,15 @@
 /**
- * Regras do criador de vídeo (src/lib/criadorVideo.js): o movimento do
- * modelo, os tamanhos do vídeo e da pré-visualização, o fundo e a validação
- * dos campos.
+ * Regras do ficheiro de vídeo do criador (src/lib/criadorVideo.js): os
+ * tamanhos do vídeo e da pré-visualização, o fundo e o nome do ficheiro. A
+ * cena (objetos, movimento, câmara) testa-se em cena_video.test.mjs.
  *
  *   npm test
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  ANIMACOES, CONFIG_INICIAL, FORMATOS, LIMITES, LIMITE_POSICAO, Z_FIM, Z_INICIO,
-  arrastar, coberturaDaTextura, tamanhoDoModelo, unidadesPorPixel, nomeDoFicheiro, normalizarConfiguracao, tamanhoDaPrevia, tamanhoDeSaida, transformar,
-} from '../src/lib/criadorVideo.js';
+import { FORMATOS, RESOLUCOES, aspetoDe, coberturaDaTextura, nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '../src/lib/criadorVideo.js';
 
 const perto = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
-
-describe('Criador de vídeo: o movimento do modelo', () => {
-  it('a entrada com zoom começa ao longe e pequena e chega à escala escolhida', () => {
-    const inicio = transformar(0, { animacao: 'zoom', escala: 2 });
-    assert.deepEqual(inicio.posicao, [0, 0, Z_INICIO]);
-    perto(inicio.escala, 0.3);
-    const chegada = transformar(1.32, { animacao: 'zoom', escala: 2 });
-    assert.deepEqual(chegada.posicao, [0, 0, Z_FIM]);
-    perto(chegada.escala, 2);
-  });
-
-  it('a velocidade acelera ou abranda o mesmo movimento', () => {
-    perto(transformar(2, { animacao: 'rotacao', escala: 1, velocidade: 0.5 }).rotacaoY,
-      transformar(1, { animacao: 'rotacao', escala: 1 }).rotacaoY);
-  });
-
-  it('arrastar o modelo segue o rato e não o deixa sair para longe', () => {
-    const u = unidadesPorPixel(500);
-    assert.ok(u > 0);
-    const p = arrastar({ x: 0, y: 0 }, 100, 50, 500);
-    perto(p.x, 100 * u);
-    perto(p.y, -50 * u, 'para baixo no ecrã é para baixo na cena');
-    assert.deepEqual(arrastar({ x: 0, y: 0 }, 1e6, -1e6, 500), { x: LIMITE_POSICAO, y: LIMITE_POSICAO });
-    assert.equal(unidadesPorPixel(0), 0);
-  });
-
-  it('o modelo cabe na largura também no vídeo vertical', () => {
-    const horizontal = tamanhoDoModelo(16 / 9);
-    const vertical = tamanhoDoModelo(9 / 16);
-    perto(horizontal, tamanhoDoModelo(1), 'no horizontal manda a altura');
-    perto(vertical, horizontal * (9 / 16));
-    const larguraVisivel = unidadesPorPixel(1) * (9 / 16); // a largura da cena no vertical, com 1 píxel de altura
-    assert.ok(vertical < larguraVisivel, 'cabe na largura');
-  });
-
-  it('flutuar sobe e desce, pulsar muda pouco a escala, parado fica parado', () => {
-    assert.ok(Math.abs(transformar(1, { animacao: 'flutuar', escala: 1 }).posicao[1]) > 0.1);
-    const pulso = transformar(0.7, { animacao: 'pulsar', escala: 1 }).escala;
-    assert.ok(pulso > 0.9 && pulso < 1.1 && pulso !== 1);
-    assert.deepEqual(transformar(3, { animacao: 'nenhuma', escala: 1.5 }), { posicao: [0, 0, Z_FIM], escala: 1.5, rotacaoY: 0 });
-  });
-});
 
 describe('Criador de vídeo: tamanhos', () => {
   it('cada formato sai em alta definição, com medidas pares', () => {
@@ -63,6 +18,18 @@ describe('Criador de vídeo: tamanhos', () => {
       assert.equal(largura % 2, 0);
       assert.equal(altura % 2, 0);
       assert.equal(Math.min(largura, altura), 1080, f.valor);
+    }
+  });
+
+  it('a qualidade muda os píxeis, e a forma fica quase igual', () => {
+    assert.deepEqual(tamanhoDeSaida('16:9', 'mp4', 2160), { largura: 3840, altura: 2160 });
+    assert.deepEqual(tamanhoDeSaida('9:16', 'webm', 720), { largura: 720, altura: 1280 });
+    for (const f of FORMATOS) {
+      for (const r of RESOLUCOES) {
+        const { largura, altura } = tamanhoDeSaida(f.valor, 'mp4', r.valor);
+        assert.equal(largura % 2 + altura % 2, 0);
+        assert.ok(Math.abs(largura / altura - aspetoDe(f.valor)) < 0.01, f.valor);
+      }
     }
   });
 
@@ -92,43 +59,5 @@ describe('Criador de vídeo: tamanhos', () => {
   it('o nome do ficheiro vem do título, sem acentos nem símbolos', () => {
     assert.equal(nomeDoFicheiro('Cadeira à volta!', 'mp4'), 'cadeira-a-volta-media3d.mp4');
     assert.equal(nomeDoFicheiro('', 'gif'), 'video-media3d.gif');
-  });
-});
-
-describe('Criador de vídeo: validar os campos', () => {
-  it('aceita os valores certos e junta-os aos atuais', () => {
-    const { configuracao, validos, ignorados } = normalizarConfiguracao(
-      { formato: '9:16', animacao: 'rotacao', duracao: 8, corFundo: '#111', ficheiro: 'GIF' });
-    assert.deepEqual(validos, { formato: '9:16', animacao: 'rotacao', duracao: 8, corFundo: '#111111', ficheiro: 'gif' });
-    assert.deepEqual(ignorados, []);
-    assert.equal(configuracao.escala, CONFIG_INICIAL.escala);
-  });
-
-  it('os números ficam dentro dos limites', () => {
-    const { validos } = normalizarConfiguracao({ duracao: 90, velocidade: 0.01, escala: '1,25' });
-    assert.equal(validos.duracao, LIMITES.duracao.max);
-    assert.equal(validos.velocidade, LIMITES.velocidade.min);
-    assert.equal(validos.escala, 1.3);
-  });
-
-  it('o que não existe fica de fora e diz-se o quê', () => {
-    const { validos, ignorados } = normalizarConfiguracao(
-      { formato: '21:9', animacao: 'explodir', corFundo: 'escuro', duracao: 'muito', outro: 1 });
-    assert.deepEqual(validos, {});
-    assert.deepEqual(ignorados.sort(), ['animacao', 'corFundo', 'duracao', 'formato']);
-  });
-
-  it('o título fica limpo e curto', () => {
-    assert.equal(normalizarConfiguracao({ titulo: `  ${'x'.repeat(200)} ` }).validos.titulo.length, LIMITES.titulo);
-  });
-
-  it('sem nada (ou com lixo), fica tudo como estava', () => {
-    for (const lixo of [null, undefined, 'texto', 42, ['formato']]) {
-      assert.deepEqual(normalizarConfiguracao(lixo), { configuracao: CONFIG_INICIAL, validos: {}, ignorados: [] });
-    }
-  });
-
-  it('cada animação tem nome', () => {
-    assert.ok(ANIMACOES.every(a => a.valor && a.rotulo));
   });
 });

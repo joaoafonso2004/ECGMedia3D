@@ -1,19 +1,21 @@
 /**
  * Gravar o vídeo do criador, no próprio browser e sem enviar nada:
  *   - MP4 (H.264) e WebM (VP9) com o codificador de vídeo do browser
- *     (WebCodecs), através do Mediabunny;
- *   - GIF com o gifenc (uma paleta de 256 cores por imagem).
+ *     (WebCodecs), através do Mediabunny, com a música se houver;
+ *   - GIF com o gifenc (uma paleta de 256 cores por imagem);
+ *   - PNG: a imagem de um só instante.
  *
  * A cena é desenhada uma imagem de cada vez, no tamanho final do vídeo
- * (1920 × 1080, por exemplo), com o relógio parado no instante dessa
- * imagem. Por isso o vídeo sai sempre certo, mesmo num computador lento.
+ * (até 3840 × 2160), com o relógio parado no instante dessa imagem. Por isso
+ * o vídeo sai sempre certo, mesmo num computador lento.
  */
 
 import {
-  BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, getFirstEncodableVideoCodec,
+  AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat,
+  getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from 'mediabunny';
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
-import { FICHEIROS, FPS, FPS_GIF, tamanhoDeSaida } from '@/lib/criadorVideo';
+import { FICHEIROS, FPS_GIF, tamanhoDeSaida } from '@/lib/criadorVideo';
 
 export class GravacaoCancelada extends Error {
   constructor() {
@@ -23,9 +25,7 @@ export class GravacaoCancelada extends Error {
 }
 
 const CODECS = { mp4: ['avc', 'hevc'], webm: ['vp9', 'vp8', 'av1'] };
-
-/** Se este browser consegue gravar vídeo (WebCodecs); o GIF funciona sempre */
-export const gravaVideo = () => typeof window !== 'undefined' && 'VideoEncoder' in window;
+const CODECS_SOM = { mp4: ['aac', 'opus'], webm: ['opus', 'vorbis'] };
 
 /** Põe o vídeo de fundo no instante certo (e espera que lá chegue) */
 async function posicionarVideo(video, segundos) {
@@ -41,46 +41,80 @@ async function posicionarVideo(video, segundos) {
   });
 }
 
-/** Desenha a imagem do instante `t` (em segundos) */
-async function desenhar(get, relogio, video, t) {
+/** Põe o desenho com estes píxeis, sem mexer no tamanho com que aparece na página */
+function acertarTamanho({ gl, camera }, largura, altura) {
+  if (gl.domElement.width === largura && gl.domElement.height === altura && gl.getPixelRatio() === 1) return;
+  gl.setPixelRatio(1);
+  gl.setSize(largura, altura, false);
+  camera.aspect = largura / altura;
+  camera.updateProjectionMatrix();
+}
+
+/**
+ * Desenha a imagem do instante `t` (em segundos). Acerta sempre o tamanho: se a
+ * página mudar de largura a meio da gravação (a janela, a barra de
+ * deslocamento), o desenho voltaria ao tamanho do ecrã.
+ */
+async function desenhar({ get, relogio, video, largura, altura }, t) {
   relogio.current.fixo = t;
   await posicionarVideo(video, t);
+  acertarTamanho(get(), largura, altura);
   get().advance(t);
 }
 
-async function gravarVideo({ get, relogio, video, config, largura, altura, onProgresso, sinal }) {
-  const codec = await getFirstEncodableVideoCodec(CODECS[config.ficheiro], { width: largura, height: altura });
+/** A faixa de som, ou null se não houver música ou o browser não a conseguir gravar */
+async function faixaDeSom(som, ficheiro) {
+  if (!som) return null;
+  const codec = await getFirstEncodableAudioCodec(CODECS_SOM[ficheiro], {
+    numberOfChannels: som.numberOfChannels, sampleRate: som.sampleRate,
+  });
+  return codec ? new AudioBufferSource({ codec, quality: QUALITY_HIGH }) : null;
+}
+
+async function gravarVideo(args) {
+  const { get, som, config, largura, altura, onProgresso, sinal } = args;
+  const { fps, duracao, ficheiro } = config;
+  const codec = await getFirstEncodableVideoCodec(CODECS[ficheiro], { width: largura, height: altura });
   if (!codec) {
-    throw new Error(config.ficheiro === 'mp4'
-      ? 'Este browser não consegue gravar MP4. Escolhe WebM ou GIF, ou abre o criador no Chrome ou no Edge.'
-      : 'Este browser não consegue gravar WebM. Escolhe MP4 ou GIF.');
+    throw new Error(altura > 1080 && largura > 1080
+      ? 'Este computador não consegue gravar com tanta qualidade. Escolhe 1080p.'
+      : ficheiro === 'mp4'
+        ? 'Este browser não consegue gravar MP4. Escolhe WebM ou GIF, ou abre o criador no Chrome ou no Edge.'
+        : 'Este browser não consegue gravar WebM. Escolhe MP4 ou GIF.');
   }
   const output = new Output({
-    format: config.ficheiro === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(),
+    format: ficheiro === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(),
     target: new BufferTarget(),
   });
-  const fonte = new CanvasSource(get().gl.domElement, { codec, quality: QUALITY_HIGH, keyFrameInterval: 2 });
-  output.addVideoTrack(fonte, { frameRate: FPS });
+  const imagens = new CanvasSource(get().gl.domElement, { codec, quality: QUALITY_HIGH, keyFrameInterval: 2 });
+  output.addVideoTrack(imagens, { frameRate: fps });
+  const musica = await faixaDeSom(som, ficheiro);
+  if (musica) output.addAudioTrack(musica);
   await output.start();
 
-  const total = Math.max(1, Math.round(config.duracao * FPS));
+  const total = Math.max(1, Math.round(duracao * fps));
   try {
+    // O som entra ao mesmo tempo que as imagens: o ficheiro é escrito pela ordem do tempo
+    const somPronto = musica ? musica.add(som).then(() => musica.close()) : Promise.resolve();
+    somPronto.catch(() => {}); // o erro trata-se abaixo, no await
     for (let i = 0; i < total; i++) {
       if (sinal?.aborted) throw new GravacaoCancelada();
-      const t = i / FPS;
-      await desenhar(get, relogio, video, t);
-      await fonte.add(t, 1 / FPS);
+      const t = i / fps;
+      await desenhar(args, t);
+      await imagens.add(t, 1 / fps);
       onProgresso?.((i + 1) / total);
     }
+    await somPronto;
     await output.finalize();
   } catch (e) {
     await output.cancel().catch(() => {});
     throw e;
   }
-  return new Blob([output.target.buffer], { type: FICHEIROS.find(f => f.valor === config.ficheiro).mime });
+  return new Blob([output.target.buffer], { type: FICHEIROS.find(f => f.valor === ficheiro).mime });
 }
 
-async function gravarGif({ get, relogio, video, config, largura, altura, onProgresso, sinal }) {
+async function gravarGif(args) {
+  const { get, config, largura, altura, onProgresso, sinal } = args;
   const tela = document.createElement('canvas');
   tela.width = largura;
   tela.height = altura;
@@ -91,7 +125,7 @@ async function gravarGif({ get, relogio, video, config, largura, altura, onProgr
   for (let i = 0; i < total; i++) {
     if (sinal?.aborted) throw new GravacaoCancelada();
     const t = i / FPS_GIF;
-    await desenhar(get, relogio, video, t);
+    await desenhar(args, t);
     contexto.drawImage(get().gl.domElement, 0, 0, largura, altura);
     const { data } = contexto.getImageData(0, 0, largura, altura);
     const paleta = quantize(data, 256);
@@ -103,40 +137,51 @@ async function gravarGif({ get, relogio, video, config, largura, altura, onProgr
   return new Blob([gif.bytes()], { type: 'image/gif' });
 }
 
-/**
- * Grava o vídeo e devolve o ficheiro (Blob).
- *   get     — o acesso ao estado do canvas (Cena, onCriada)
- *   relogio — o mesmo ref que a Cena lê
- *   video   — o vídeo de fundo, se houver
- *   config  — formato, duração e ficheiro (lib/criadorVideo)
- *   sinal   — AbortSignal para cancelar
- */
-export async function gravar({ get, relogio, video = null, config, onProgresso, sinal }) {
-  const { largura, altura } = tamanhoDeSaida(config.formato, config.ficheiro);
-  const estado = get();
-  const { gl, camera } = estado;
-  const antes = { dpr: gl.getPixelRatio(), largura: estado.size.width, altura: estado.size.height, aspeto: camera.aspect };
-
-  // Para o desenho contínuo da pré-visualização e desenha no tamanho final
-  estado.setFrameloop('never');
-  gl.setPixelRatio(1);
-  gl.setSize(largura, altura, false);
-  camera.aspect = largura / altura;
-  camera.updateProjectionMatrix();
-
-  const args = { get, relogio, video, config, largura, altura, onProgresso, sinal };
+/** Para o desenho contínuo, faz o trabalho no tamanho final e deixa a pré-visualização como estava */
+async function noTamanhoFinal({ get, relogio, video, largura, altura }, trabalho) {
+  const { gl } = get();
+  const densidade = gl.getPixelRatio();
+  get().setFrameloop('never');
+  acertarTamanho(get(), largura, altura);
   try {
-    return config.ficheiro === 'gif' ? await gravarGif(args) : await gravarVideo(args);
+    return await trabalho();
   } finally {
     relogio.current.fixo = null;
-    gl.setPixelRatio(antes.dpr);
-    gl.setSize(antes.largura, antes.altura, false);
-    camera.aspect = antes.aspeto;
+    const { size, camera } = get(); // o tamanho de agora, que pode ter mudado entretanto
+    gl.setPixelRatio(densidade);
+    gl.setSize(size.width, size.height, false);
+    camera.aspect = size.width / size.height;
     camera.updateProjectionMatrix();
     get().setFrameloop('always');
     get().invalidate();
     video?.play().catch(() => {});
   }
+}
+
+/**
+ * Grava o vídeo e devolve o ficheiro (Blob).
+ *   get     — o acesso ao estado do canvas (Cena, onCriada)
+ *   relogio — o mesmo ref que a Cena lê
+ *   video   — o vídeo de fundo, se houver
+ *   som     — a música (AudioBuffer), se houver
+ *   config  — formato, resolução, imagens por segundo, duração e ficheiro
+ *   sinal   — AbortSignal para cancelar
+ */
+export function gravar({ get, relogio, video = null, som = null, config, onProgresso, sinal }) {
+  const tamanho = tamanhoDeSaida(config.formato, config.ficheiro, config.resolucao);
+  const args = { get, relogio, video, som, config, ...tamanho, onProgresso, sinal };
+  return noTamanhoFinal(args, () => (config.ficheiro === 'gif' ? gravarGif(args) : gravarVideo(args)));
+}
+
+/** A imagem (PNG) do instante t, com a qualidade do vídeo */
+export function fotografar({ get, relogio, video = null, config, t }) {
+  const args = { get, relogio, video, ...tamanhoDeSaida(config.formato, 'mp4', config.resolucao) };
+  return noTamanhoFinal(args, async () => {
+    await desenhar(args, t);
+    return new Promise((resolve, reject) => {
+      get().gl.domElement.toBlob(b => (b ? resolve(b) : reject(new Error('Não foi possível guardar a imagem.'))), 'image/png');
+    });
+  });
 }
 
 /** Descarrega o ficheiro no computador da pessoa */

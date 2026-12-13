@@ -1,7 +1,7 @@
 /**
- * Assistente do criador de vídeo: a pessoa escreve o que quer ("a cadeira a
- * rodar devagar, formato TikTok, 8 segundos, fundo escuro") e recebe os
- * campos preenchidos, que confirma antes de exportar.
+ * Assistente do criador de vídeo: a pessoa escreve o que quer ("três cadeiras
+ * a dançar com confetes e a câmara a dar a volta") e recebe a cena montada,
+ * que confirma antes de gravar e pode desfazer.
  *
  * O pedido vai para um serviço externo de conversa por texto, no formato
  * mais comum destes serviços (POST <url>/chat/completions). O endereço, a chave e o modelo
@@ -9,18 +9,25 @@
  * ASSISTENTE_MODELO), nunca no browser. Sem eles, o assistente não aparece e
  * o criador funciona na mesma.
  *
- * A resposta nunca é usada diretamente: passa por normalizarConfiguracao,
- * que só deixa entrar os campos e os valores que o criador aceita.
+ * A resposta é uma lista de mudanças em JSON. Nunca é usada diretamente:
+ * aplicarMudancas passa tudo pelas regras de lib/cenaVideo.js, que só deixam
+ * entrar o que existe no criador, dentro dos limites.
  * Usado pela rota /api/assistente-video; testes em tests/assistente.test.mjs.
  */
 
+import { FICHEIROS, FORMATOS, FPS_POSSIVEIS, RESOLUCOES, aspetoDe } from './criadorVideo.js';
 import {
-  ANIMACOES, FICHEIROS, FORMATOS, LIMITES, normalizarConfiguracao,
-} from './criadorVideo.js';
+  CAMARA_INICIAL, CANAIS, CANAIS_CAMARA, CENA_INICIAL, CHAOS, FORMAS, LIMITES, LUZES, MATERIAIS, MOVIMENTOS, MOVIMENTOS_CAMARA, MUSICAS,
+  PARTICULAS, TRANSICOES, comChao, normalizarAmbiente, normalizarCamara, normalizarCena, normalizarObjeto, normalizarVideo, novoObjeto,
+  proximoId, tamanhoDoModelo,
+} from './cenaVideo.js';
+import { CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto } from './cenasProntas.js';
 
-export const MAX_PEDIDO = 300;       // caracteres do pedido
+export const MAX_PEDIDO = 600;       // caracteres do pedido
+const MAX_ESPERA = 20;                // segundos que se espera por vez no serviço
 export const MAX_MODELOS = 60;       // títulos de modelos enviados com o pedido
 export const MAX_TITULO_MODELO = 120;
+export const MAX_FALTA = 160;        // caracteres do aviso do que não dá para fazer
 export const LIMITE_PEDIDOS = { pedidos: 20, janelaMs: 60 * 60 * 1000 }; // por pessoa, por hora
 
 /** Erro já escrito para a pessoa ler, com o estado HTTP a devolver */
@@ -40,24 +47,80 @@ export function ligacaoDoAmbiente(env = process.env) {
   return url && chave && modelo ? { url: url.replace(/\/+$/, ''), chave, modelo } : null;
 }
 
-/** As instruções do assistente: os campos, os valores aceites e os modelos da biblioteca */
+/** As instruções do assistente: o que há no criador e como se pede. Curtas, porque contam para o limite do serviço. */
 export function instrucoes(modelos = []) {
-  const lista = (itens, f) => itens.map(f).join(', ');
-  const titulos = modelos.length ? modelos.map(m => `"${m}"`).join(', ') : '(nenhum)';
+  const valores = lista => lista.map(i => i.valor ?? i.tipo).join('|');
+  const com = (lista, f) => lista.map(i => `${i.valor ?? i.tipo} (${f(i)})`).join(', ');
   return [
-    'Ajudas a configurar um vídeo curto com um modelo 3D animado.',
-    'Lê o pedido e responde só com um objeto JSON, apenas com os campos que o pedido indicar (deixa de fora os outros):',
-    `- "formato": um de ${lista(FORMATOS, f => `"${f.valor}" (${f.rotulo.split(' · ')[1]})`)};`,
-    `- "animacao": um de ${lista(ANIMACOES, a => `"${a.valor}" (${a.rotulo.toLowerCase()})`)};`,
-    `- "velocidade": número de ${LIMITES.velocidade.min} a ${LIMITES.velocidade.max}, em que 1 é normal, "devagar" é cerca de 0.5 e "rápido" é cerca de 2;`,
-    `- "duracao": segundos, de ${LIMITES.duracao.min} a ${LIMITES.duracao.max};`,
-    `- "escala": tamanho do modelo, de ${LIMITES.escala.min} a ${LIMITES.escala.max}, em que 1 é normal;`,
-    '- "corFundo": cor do fundo em hexadecimal, por exemplo "#111111" para escuro, "#f6f5f2" para claro, "#12616d" para azul-petróleo;',
-    `- "ficheiro": um de ${lista(FICHEIROS, f => `"${f.valor}"`)};`,
-    `- "titulo": um título curto (até ${LIMITES.titulo} caracteres), só se o pedido der um nome ao vídeo;`,
-    `- "modelo": o título exato de um destes modelos, só se o pedido falar de um deles: ${titulos}.`,
-    'Não inventes campos nem valores fora destas listas. Responde só com o JSON, sem texto à volta.',
+    'Montas cenas 3D animadas para um vídeo curto. Lê o pedido e responde só com um objeto JSON com as mudanças a fazer na cena. O que o pedido não fala fica de fora.',
+    'Espaço: x para a direita, y para cima, z para a câmara; o centro é 0,0,0. Vê-se y de -5 a 5 e, em 16:9, x de -8 a 8 (em 9:16, só de -2.8 a 2.8). Um modelo no tamanho 1 tem uns 6 de lado (em 9:16, 3.4): para vários ao mesmo tempo, usa escala 0.3 a 0.5 e afasta-os. Ângulos em graus, tempo em segundos.',
+    'Campos da resposta, todos opcionais menos "falta":',
+    '- "novo": true se o pedido descreve um vídeo de raiz (a cena começa vazia); fica de fora se só muda ou acrescenta alguma coisa à cena atual.',
+    `- "video": {"formato": ${valores(FORMATOS)} (TikTok e Reels são 9:16), "duracao": 1 a ${LIMITES.duracao.max}, "musica": ${valores(MUSICAS.filter(m => m.valor !== 'ficheiro'))}, "ciclo": true para repetir sem se notar, "ficheiro": ${valores(FICHEIROS)}, "resolucao": ${valores(RESOLUCOES)} (4K é 2160), "fps": ${FPS_POSSIVEIS.join('|')}, "titulo": nome do vídeo, só se o pedido o disser}`,
+    `- "ambiente": {"cor": "#rrggbb", "cor2": segunda cor, em baixo (null tira), "luz": ${valores(LUZES)}, "intensidade": 0 a 3, "chao": ${valores(CHAOS)}, "particulas": ${valores(PARTICULAS)}}`,
+    `- "camara": {"pronto": ${valores(MOVIMENTOS_PRONTOS_CAMARA)}, "angulo": à volta, "altura": -85 a 85 (graus, 90 é de cima), "distancia": 1 normal, 0.5 perto, 2 longe, "movimentos": [${valores(MOVIMENTOS_CAMARA)}], "pontos", "formulas"}`,
+    `- "objetos": lista. Um que já existe leva "id" e só o que muda; um novo leva um destes: "modelo": título exato da biblioteca, "texto": até ${LIMITES.texto} caracteres, em 3D, "forma": ${valores(FORMAS)}. E ainda:`,
+    `  "pronto": ${com(MOVIMENTOS_PRONTOS, m => m.rotulo.toLowerCase())};`,
+    `  "movimentos": lista de {"tipo", "velocidade": 1 normal (negativa anda ao contrário), "forca": 1 normal, "eixo": x|y|z, "inicio", "fim"}, todos ao mesmo tempo. Tipos: ${com(MOVIMENTOS, m => m.ajuda.replace(/\.$/, '').toLowerCase())}. Num objeto que já existe, a lista substitui a que lá está;`,
+    `  "pontos": lista de {"t", e os valores nesse instante, "transicao": ${valores(TRANSICOES)}}, para ir de um sítio ao outro;`,
+    '  "formulas": {"x": "3*cos(2*t)"}: contas com t (segundos), p (0 a 1 ao longo do vídeo) e som (força da música, 0 a 1); sin, cos, abs, mod, min, max, smooth(a,b,t). Somam-se ao valor; em escala e opacidade multiplicam;',
+    `  valores fixos: ${Object.keys(CANAIS).join(', ')} (rx, ry, rz viram; explodir separa as peças: 0 juntas, 1 separadas; opacidade de 0 a 1); "entra" e "sai": segundos em que aparece e desaparece; "aspeto": {"material": ${valores(MATERIAIS)}, "cor"};`,
+    '  "copias": quantas cópias lado a lado, "espaco": distância entre elas (nas fórmulas, i é o número da cópia: 0, 1, 2…; para n cópias em círculo, com "espaco": 0, "x": "5*cos(t+i*6.28/n)" e "z": "5*sin(t+i*6.28/n)").',
+    '- "tirar": ["o2"], os objetos a tirar.',
+    `- "base": ${com(CENAS_PRONTAS, c => c.ajuda.replace(/\.$/, '').toLowerCase())}: uma cena inteira já feita, com "modelo" ao lado. Usa-a se o pedido for parecido; podes juntar o resto dos campos.`,
+    '- "falta": texto vazio se deu para fazer tudo; senão, em poucas palavras e em português de Portugal, o que o criador não faz (vozes, pessoas a falar, modelos que não estão na biblioteca, perguntas sem ligação ao vídeo). Faz na mesma o resto.',
+    'Com chão, os objetos novos pousam nele sozinhos (o chão está em y -3; em 9:16, -1.7): não lhes dês y. Com um texto por cima de um modelo, dá ao modelo escala 0.75 e, sem chão, y -0.8.',
+    `Modelos da biblioteca: ${modelos.length ? modelos.map(m => `"${m}"`).join(', ') : '(nenhum)'}. "a cadeira" chega para escolher um título; se houver vários parecidos, escolhe o primeiro. Se o pedido só disser "o modelo", usa o que está na cena.`,
+    'Exemplos (com a cadeira como o1):',
+    'mais devagar e com fundo azul → {"objetos": [{"id": "o1", "movimentos": [{"tipo": "rodar", "velocidade": 0.5}]}], "ambiente": {"cor": "#1d4ed8"}, "falta": ""}',
+    'três cópias da cadeira a saltar em onda, formato TikTok, com a câmara a dar a volta → {"novo": true, "video": {"formato": "9:16", "duracao": 8}, "ambiente": {"chao": "espelho"}, "camara": {"pronto": "volta", "distancia": 1.4}, "objetos": [{"modelo": "Cadeira", "copias": 3, "espaco": 2, "escala": 0.45, "formulas": {"y": "2*abs(sin(3*t-i*0.7))"}}], "falta": ""}',
+    'a cadeira cai do céu, depois abre-se em peças, e aparece o nome IPVC no fim → {"novo": true, "video": {"duracao": 8}, "ambiente": {"chao": "sombra"}, "objetos": [{"modelo": "Cadeira", "escala": 0.8, "pronto": "queda", "movimentos": [{"tipo": "explodir", "inicio": 2.5, "fim": 6}]}, {"texto": "IPVC", "y": 3.4, "entra": 5.5, "pontos": [{"t": 5.5, "escala": 0}, {"t": 6.3, "escala": 1, "transicao": "mola"}]}], "falta": ""}',
+    'Não inventes campos nem valores fora destas listas. Responde sempre com um objeto JSON, sem texto à volta.',
   ].join('\n');
+}
+
+/* ─── A cena de agora, para pedidos como "mais devagar" ────────── */
+
+const MAX_ESTADO = 2600; // caracteres
+
+/** Só o que é diferente do normal, para ocupar pouco */
+const diferente = (item, base, campos) => Object.fromEntries(campos.filter(c => item[c] !== base[c]).map(c => [c, item[c]]));
+
+function movimentacao(item, canais, comPontos) {
+  const r = {};
+  if (item.movimentos.length) {
+    r.movimentos = item.movimentos.map(m => ({
+      tipo: m.tipo, ...(m.eixo ? { eixo: m.eixo } : {}), velocidade: m.velocidade * m.sentido,
+      ...diferente(m, { forca: 1, inicio: 0, fim: null }, ['forca', 'inicio', 'fim']),
+    }));
+  }
+  if (item.pontos.length && comPontos) {
+    r.pontos = item.pontos.map((ponto, i) => ({
+      t: ponto.t, ...diferente(ponto, i ? item.pontos[i - 1] : {}, Object.keys(canais)), transicao: ponto.transicao,
+    }));
+  }
+  if (Object.keys(item.formulas).length) r.formulas = item.formulas;
+  return r;
+}
+
+/** A cena em texto, para o serviço saber de onde parte; null se não vier uma cena (vem do browser, por isso é validada) */
+export function estadoAtual(atual) {
+  const cena = normalizarCena(atual);
+  if (!cena) return null;
+  const descrever = comPontos => JSON.stringify({
+    video: { formato: cena.formato, duracao: cena.duracao, ...diferente(cena, CENA_INICIAL, ['musica', 'ciclo', 'ficheiro', 'fps', 'resolucao']) },
+    ambiente: diferente(cena.ambiente, CENA_INICIAL.ambiente, Object.keys(cena.ambiente)),
+    camara: { ...diferente(cena.camara, CAMARA_INICIAL, Object.keys(CANAIS_CAMARA)), ...movimentacao(cena.camara, CANAIS_CAMARA, comPontos) },
+    objetos: cena.objetos.map(o => ({
+      id: o.id,
+      ...(o.tipo === 'modelo' ? { modelo: o.nome } : { [o.tipo]: o[o.tipo] }),
+      ...diferente(o, { ...novoObjeto({ tipo: o.tipo }) }, [...Object.keys(CANAIS), 'entra', 'sai']),
+      ...(o.aspeto.material === 'original' ? {} : { aspeto: o.aspeto }),
+      ...movimentacao(o, CANAIS, comPontos),
+    })),
+  });
+  const inteiro = descrever(true);
+  return `A cena está agora assim: ${(inteiro.length <= MAX_ESTADO ? inteiro : descrever(false)).slice(0, MAX_ESTADO)}`;
 }
 
 /** O objeto JSON da resposta, mesmo que venha entre ``` ou com texto à volta; null se não houver */
@@ -76,22 +139,125 @@ export function extrairJson(texto) {
 // Para comparar títulos sem ligar a maiúsculas, acentos e espaços
 const simples = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/**
- * A resposta do assistente, já validada: { campos, modelo, ignorados }.
- *   campos    — só os campos do criador que vieram e servem;
- *   modelo    — o título (como está na biblioteca) do modelo pedido, ou null;
- *   ignorados — o que veio mas não serve.
- */
-export function lerResposta(texto, { modelos = [] } = {}) {
+/** A resposta do serviço: { mudancas, falta }. `falta` é o que o pedido queria e o criador não faz, ou null. */
+export function lerResposta(texto) {
   const bruto = extrairJson(texto);
-  if (!bruto) throw new ErroAssistente('O assistente não percebeu o pedido. Escreve-o de outra maneira ou preenche os campos à mão.');
-  const { validos, ignorados } = normalizarConfiguracao(bruto);
-  let modelo = null;
-  if (typeof bruto.modelo === 'string' && bruto.modelo.trim()) {
-    modelo = modelos.find(m => simples(m) === simples(bruto.modelo)) ?? null;
-    if (!modelo) ignorados.push('modelo');
+  if (!bruto) throw new ErroAssistente('O assistente não percebeu o pedido. Escreve-o de outra maneira ou monta a cena à mão.');
+  const { falta, ...mudancas } = bruto;
+  const aviso = typeof falta === 'string' ? falta.trim().replace(/[.\s]+$/, '').slice(0, MAX_FALTA) : '';
+  return { mudancas, falta: aviso || null };
+}
+
+/* ─── Aplicar as mudanças à cena ───────────────────────────────── */
+
+const lista = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object');
+
+/** O modelo com esse título; se não houver um igual, o primeiro que o tenha lá dentro */
+function procurarModelo(titulo, biblioteca) {
+  const t = simples(titulo);
+  if (!t) return null;
+  return biblioteca.find(m => simples(m.nome) === t) ?? biblioteca.find(m => simples(m.nome).includes(t)) ?? null;
+}
+
+/** Junta a um objeto (ou à câmara) os valores, o movimento pronto e os outros movimentos que vierem */
+function comPedido(item, pedido, normalizar, duracao) {
+  const { movimentos, pontos, formulas, pronto, ...valores } = pedido;
+  let o = normalizar(valores, item);
+  if (typeof pronto === 'string') o = comMovimentoPronto(o, pronto, duracao);
+  // Com um movimento pronto, os outros juntam-se a ele; sem ele, trocam os que lá estão
+  const pedidos = Array.isArray(movimentos) ? movimentos.map(m => (typeof m === 'string' ? { tipo: m } : m)) : movimentos;
+  const juntos = Array.isArray(pedidos) && pronto ? [...o.movimentos, ...pedidos] : pedidos;
+  return normalizar({ movimentos: juntos, pontos, formulas }, o);
+}
+
+/** As cópias de um objeto novo: lado a lado, e com o número de cada uma no lugar do i das fórmulas */
+function copiasDe(pedido) {
+  const { copias, espaco, ...um } = pedido;
+  const quantas = Math.min(LIMITES.objetos, Math.max(1, Math.round(Number(copias)) || 1));
+  if (quantas === 1) return [um];
+  const distancia = espaco == null || !Number.isFinite(Number(espaco)) ? 3 : Number(espaco);
+  return Array.from({ length: quantas }, (_, i) => ({
+    ...um,
+    x: (Number(um.x) || 0) + (i - (quantas - 1) / 2) * distancia,
+    ...(um.formulas && typeof um.formulas === 'object'
+      ? { formulas: Object.fromEntries(Object.entries(um.formulas).map(([c, f]) => [c, String(f).replace(/\bi\b/g, i)])) } : {}),
+  }));
+}
+
+/** O último instante de que as mudanças falam (um ponto, o fim de um movimento, uma entrada) */
+function ultimoInstante(m) {
+  const tempos = [m.camara, ...lista(m.objetos)].filter(Boolean).flatMap(item => [
+    item.entra, item.sai, ...lista(item.pontos).map(p => p.t), ...lista(item.movimentos).flatMap(x => [x.inicio, x.fim]),
+  ]);
+  return Math.max(0, ...tempos.map(Number).filter(Number.isFinite));
+}
+
+/**
+ * Aplica as mudanças pedidas à cena: { cena, ignorados }.
+ *   biblioteca — [{ id, nome }] dos modelos que a pessoa pode usar
+ *   ignorados  — o que foi pedido mas não existe (modelos, sobretudo), para lhe dizer
+ * O que não fizer sentido fica de fora; a cena que sai é sempre válida.
+ */
+export function aplicarMudancas(cena, mudancas, biblioteca = []) {
+  const ignorados = [];
+  const m = mudancas && typeof mudancas === 'object' ? mudancas : {};
+  const modelo = titulo => {
+    const achado = procurarModelo(titulo, biblioteca);
+    if (!achado) ignorados.push(`o modelo «${String(titulo).slice(0, 60)}»`);
+    return achado && { fonte: { origem: 'biblioteca', id: achado.id }, nome: achado.nome };
+  };
+
+  let c = { ...cena, ...normalizarVideo(m.video) };
+  // O que acontece mais tarde também tem de caber no vídeo, com um segundo para se ver
+  const ultimo = ultimoInstante(m);
+  if (ultimo >= c.duracao) c = { ...c, ...normalizarVideo({ duracao: Math.ceil(ultimo + 1) }) };
+  const comBase = CENAS_PRONTAS.some(x => x.valor === m.base);
+  // Uma cena pronta já traz os modelos; dos pedidos, só se lhe juntam textos, formas e mudanças
+  const pedidos = lista(m.objetos).filter(o => !comBase || o.id || !o.modelo);
+
+  if (comBase) {
+    const titulo = m.modelo ?? lista(m.objetos).find(o => o.modelo)?.modelo;
+    const principal = titulo ? modelo(titulo) : null;
+    const deInicio = principal ? { ...c, objetos: [novoObjeto({ tipo: 'modelo', ...principal }), ...(m.novo ? [] : c.objetos.slice(1))] } : c;
+    c = comCenaPronta(deInicio, m.base, { selecao: 'o1', biblioteca });
+    if (m.video?.duracao) c = { ...c, ...normalizarVideo({ duracao: m.video.duracao }) };
+  } else if (m.novo === true && pedidos.some(o => !o.id)) {
+    c = { ...c, objetos: [], camara: CAMARA_INICIAL, ambiente: CENA_INICIAL.ambiente };
   }
-  return { campos: validos, modelo, ignorados };
+
+  if (Array.isArray(m.tirar)) c = { ...c, objetos: c.objetos.filter(o => !m.tirar.includes(o.id)) };
+  if (m.ambiente && typeof m.ambiente === 'object') {
+    const { chao, ...resto } = m.ambiente;
+    c = { ...c, ambiente: normalizarAmbiente(resto, c.ambiente) };
+    if (CHAOS.some(x => x.valor === chao)) c = comChao(c, chao);
+  }
+
+  const lado = tamanhoDoModelo(aspetoDe(c.formato));
+  for (const pedido of pedidos) {
+    const atual = c.objetos.find(o => o.id === pedido.id);
+    const { modelo: titulo, ...resto } = pedido;
+    const doModelo = titulo ? modelo(titulo) : null;
+    if (titulo && !doModelo) continue;
+    if (atual) {
+      const novo = comPedido(atual, { ...resto, ...(atual.tipo === 'modelo' ? doModelo : null) }, normalizarObjeto, c.duracao);
+      c = { ...c, objetos: c.objetos.map(o => (o === atual ? novo : o)) };
+      continue;
+    }
+    const tipo = doModelo ? 'modelo' : typeof pedido.texto === 'string' ? 'texto' : typeof pedido.forma === 'string' ? 'forma' : null;
+    if (!tipo) continue;
+    for (const um of copiasDe(resto)) {
+      if (c.objetos.length >= LIMITES.objetos) break;
+      // Onde fica, se o pedido não disser: pousado no chão; um texto, por cima dos modelos e à frente deles, para não ficar tapado
+      const sitio = tipo === 'texto'
+        ? (c.objetos.length || pedidos.some(o => o.modelo) ? { y: lado * 0.57, z: lado * 0.3 } : {})
+        : c.ambiente.chao === 'nenhum' ? {} : { assente: true, y: c.ambiente.alturaChao };
+      const base = novoObjeto({ tipo, ...doModelo, ...sitio }, proximoId([...cena.objetos, ...c.objetos]));
+      c = { ...c, objetos: [...c.objetos, comPedido(base, um, normalizarObjeto, c.duracao)] };
+    }
+  }
+
+  if (m.camara && typeof m.camara === 'object') c = { ...c, camara: comPedido(c.camara, m.camara, normalizarCamara, c.duracao) };
+  return { cena: c, ignorados: [...new Set(ignorados)] };
 }
 
 /** O pedido e os títulos dos modelos, limpos; lança ErroAssistente(400) se o pedido não servir */
@@ -107,43 +273,60 @@ export function validarPedido(pedido, modelos = []) {
 }
 
 /**
- * Pede a configuração ao serviço externo e devolve-a validada (lerResposta).
- * `fetchFn` deixa os testes trocarem a rede por uma resposta inventada.
+ * Faz o pedido ao serviço externo e devolve { mudancas, falta } (lerResposta).
+ * `atual` é a cena neste momento (estadoAtual).
+ * `fetchFn` deixa os testes trocarem a rede por uma resposta inventada, e `dormir` a espera.
  */
-export async function pedirConfiguracao({ pedido, modelos = [], ligacao, fetchFn = fetch, tempoMs = 20000 }) {
+export async function pedirMudancas({
+  pedido, modelos = [], atual = null, ligacao, fetchFn = fetch, tempoMs = 40000, dormir = ms => new Promise(r => setTimeout(r, ms)),
+}) {
   const { texto, titulos } = validarPedido(pedido, modelos);
   if (!ligacao) throw new ErroAssistente('O assistente não está configurado neste servidor.', 503);
 
+  const estado = estadoAtual(atual);
+  const signal = AbortSignal.timeout(tempoMs); // o mesmo para todas as tentativas
+  const pedir = extra => fetchFn(`${ligacao.url}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ligacao.chave}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: ligacao.modelo,
+      temperature: 0.3,
+      max_tokens: 1800, // com folga para uma cena cheia; alguns serviços contam isto tudo para o limite por minuto
+      messages: [
+        { role: 'system', content: [instrucoes(titulos), estado].filter(Boolean).join('\n') },
+        { role: 'user', content: texto },
+      ],
+      ...extra,
+    }),
+    signal,
+  });
+
   let resposta;
   try {
-    resposta = await fetchFn(`${ligacao.url}/chat/completions`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${ligacao.chave}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: ligacao.modelo,
-        temperature: 0.2,
-        max_tokens: 1200, // com folga: alguns serviços contam aqui mais do que o texto da resposta
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: instrucoes(titulos) },
-          { role: 'user', content: texto },
-        ],
-      }),
-      signal: AbortSignal.timeout(tempoMs),
-    });
+    const extras = { response_format: { type: 'json_object' }, reasoning_effort: 'low' };
+    resposta = await pedir(extras);
+    // 429: já houve muitos pedidos neste minuto. Se o serviço disser que falta pouco, espera-se e repete-se
+    const falta = Number(resposta.headers?.get('retry-after'));
+    if (resposta.status === 429 && falta > 0 && falta <= MAX_ESPERA) {
+      await dormir(falta * 1000 + 250);
+      resposta = await pedir(extras);
+    }
+    // 400: o serviço recusou a própria resposta por não ser JSON certo (ou não conhece os
+    // extras). Pede-se outra vez sem eles; o extrairJson trata do resto.
+    if (resposta.status === 400) resposta = await pedir({});
   } catch {
-    throw new ErroAssistente('O assistente demorou demasiado a responder. Tenta outra vez ou preenche os campos à mão.', 504);
+    throw new ErroAssistente('O assistente demorou demasiado a responder. Tenta outra vez ou monta a cena à mão.', 504);
   }
 
   if (resposta.status === 429) {
     throw new ErroAssistente('O assistente está com muitos pedidos. Espera um minuto e tenta outra vez.', 503);
   }
   if (!resposta.ok) {
-    throw new ErroAssistente(`O assistente não respondeu (erro ${resposta.status}). Tenta outra vez ou preenche os campos à mão.`, 502);
+    throw new ErroAssistente(`O assistente não respondeu (erro ${resposta.status}). Tenta outra vez ou monta a cena à mão.`, 502);
   }
 
   const dados = await resposta.json().catch(() => null);
-  return lerResposta(dados?.choices?.[0]?.message?.content, { modelos: titulos });
+  return lerResposta(dados?.choices?.[0]?.message?.content);
 }
 
 /**
@@ -169,18 +352,61 @@ export function criarLimite({ pedidos, janelaMs } = LIMITE_PEDIDOS) {
 /* ─── O que mudou, para mostrar à pessoa ───────────────────────── */
 
 const decimal = n => n.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
+const rotulo = (opcoes, valor) => opcoes.find(o => (o.valor ?? o.tipo) === valor)?.rotulo ?? valor;
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const nomeDe = o => (o.tipo === 'texto' ? `«${o.texto}»` : o.nome || rotulo(FORMAS, o.forma) || 'Modelo 3D');
 
-/** Frases curtas com o que o assistente preencheu ("Formato 9:16", "Duração 8 s"…) */
-export function resumoDasMudancas(campos = {}, modelo = null) {
+function contar(nomes) {
+  const quantos = new Map();
+  nomes.forEach(n => quantos.set(n, (quantos.get(n) ?? 0) + 1));
+  return [...quantos].map(([n, q]) => (q > 1 ? `${q} × ${n}` : n)).join(', ');
+}
+
+/** O movimento em poucas palavras: "Rodar, Flutuar", "3 pontos", "fórmulas" */
+function movimentoDe(item, movimentos) {
+  return [
+    ...item.movimentos.map(m => rotulo(movimentos, m.tipo).toLowerCase()),
+    item.pontos.length > 1 ? `${item.pontos.length} pontos no tempo` : null,
+    Object.keys(item.formulas).length ? 'uma fórmula' : null,
+  ].filter(Boolean).join(', ') || 'parado';
+}
+const mexeu = (a, b) => !igual([a.movimentos, a.pontos, a.formulas], [b.movimentos, b.pontos, b.formulas]);
+
+/** Frases curtas com as diferenças entre a cena de antes e a de agora ("Formato 9:16", "Juntou 3 × Cadeira"…) */
+export function resumoDasMudancas(antes, agora) {
   const r = [];
-  if (modelo) r.push(`Modelo: ${modelo}`);
-  if (campos.formato) r.push(`Formato ${campos.formato}`);
-  if (campos.animacao) r.push(`Animação: ${ANIMACOES.find(a => a.valor === campos.animacao)?.rotulo ?? campos.animacao}`);
-  if (campos.velocidade !== undefined) r.push(`Velocidade ${decimal(campos.velocidade)}×`);
-  if (campos.duracao !== undefined) r.push(`Duração ${campos.duracao} s`);
-  if (campos.escala !== undefined) r.push(`Escala ${decimal(campos.escala)}×`);
-  if (campos.corFundo) r.push(`Fundo ${campos.corFundo}`);
-  if (campos.ficheiro) r.push(`Ficheiro ${campos.ficheiro.toUpperCase()}`);
-  if (campos.titulo) r.push(`Título «${campos.titulo}»`);
+  const deAntes = new Map(antes.objetos.map(o => [o.id, o]));
+  const novos = agora.objetos.filter(o => !deAntes.has(o.id) || deAntes.get(o.id).tipo !== o.tipo);
+  const tirados = antes.objetos.filter(o => !agora.objetos.some(x => x.id === o.id));
+  if (novos.length) r.push(`Juntou ${contar(novos.map(nomeDe))}`);
+  if (tirados.length) r.push(`Tirou ${contar(tirados.map(nomeDe))}`);
+  for (const o of agora.objetos) {
+    const a = deAntes.get(o.id);
+    if (!a || a.tipo !== o.tipo || igual(a, o)) continue;
+    const partes = [];
+    if (nomeDe(a) !== nomeDe(o)) partes.push(`era ${nomeDe(a)}`);
+    if (mexeu(a, o)) partes.push(movimentoDe(o, MOVIMENTOS));
+    if (['x', 'y', 'z', 'rx', 'ry', 'rz'].some(c => a[c] !== o[c])) partes.push('outra posição');
+    if (a.escala !== o.escala) partes.push(`tamanho ${decimal(o.escala)}×`);
+    if (!igual(a.aspeto, o.aspeto)) partes.push(`${rotulo(MATERIAIS, o.aspeto.material).toLowerCase()}${o.aspeto.material === 'original' ? '' : ` ${o.aspeto.cor}`}`);
+    if (a.entra !== o.entra || a.sai !== o.sai) partes.push('outro tempo');
+    r.push(`${nomeDe(o)}: ${partes.join(', ') || 'mudou'}`);
+  }
+  if (!igual(antes.camara, agora.camara)) r.push(`Câmara: ${mexeu(antes.camara, agora.camara) ? movimentoDe(agora.camara, MOVIMENTOS_CAMARA) : 'outra posição'}`);
+
+  const [x, y] = [antes.ambiente, agora.ambiente];
+  if (x.cor !== y.cor || x.cor2 !== y.cor2) r.push(`Fundo ${y.cor}${y.cor2 ? ` e ${y.cor2}` : ''}`);
+  if (x.luz !== y.luz || x.intensidade !== y.intensidade) r.push(`Luz: ${rotulo(LUZES, y.luz).toLowerCase()}`);
+  if (x.chao !== y.chao) r.push(`Chão: ${rotulo(CHAOS, y.chao).toLowerCase()}`);
+  if (x.particulas !== y.particulas) r.push(`No ar: ${rotulo(PARTICULAS, y.particulas).toLowerCase()}`);
+
+  if (antes.formato !== agora.formato) r.push(`Formato ${agora.formato}`);
+  if (antes.duracao !== agora.duracao) r.push(`Duração ${decimal(agora.duracao)} s`);
+  if (antes.musica !== agora.musica) r.push(`Música: ${rotulo(MUSICAS, agora.musica).toLowerCase()}`);
+  if (antes.ciclo !== agora.ciclo) r.push(agora.ciclo ? 'Ciclo perfeito' : 'Sem ciclo perfeito');
+  if (antes.ficheiro !== agora.ficheiro) r.push(`Ficheiro ${agora.ficheiro.toUpperCase()}`);
+  if (antes.resolucao !== agora.resolucao) r.push(`Qualidade ${agora.resolucao}p`);
+  if (antes.fps !== agora.fps) r.push(`${agora.fps} imagens por segundo`);
+  if (antes.titulo !== agora.titulo) r.push(`Título «${agora.titulo}»`);
   return r;
 }
