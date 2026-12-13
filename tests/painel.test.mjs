@@ -6,7 +6,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { entidadeDe, idsDasEntidades, papelNaEntidade, ondeVale, escolherEntidade } from '../src/lib/painel.js';
+import { entidadeDe, idsDasEntidades, papelNaEntidade, ondeVale, escolherEntidade, chaveDaPagina } from '../src/lib/painel.js';
 import { CHAVES_PERMISSOES } from '../src/lib/permissoes.js';
 
 // Duas entidades: a escola (1) com o curso 10 = {módulos 100, 101}; o hospital (2) com o departamento 20 = {200}
@@ -82,5 +82,25 @@ describe('Painel único', () => {
     assert.equal(escolherEntidade(entidades, 'hospital-horizonte').id_entidade, 2);
     assert.equal(escolherEntidade(entidades, 'nao-existe').id_entidade, 1, 'uma que não pode ver → a primeira');
     assert.equal(escolherEntidade([], 'ipvc'), null);
+  });
+});
+
+describe('Painel único: mudar de entidade', () => {
+  it('as páginas da entidade abrem do zero noutra entidade (o formulário não fica com os dados da anterior)', () => {
+    for (const pagina of ['/painel/entidade', '/painel/termos', '/painel/membros', '/painel']) {
+      assert.notEqual(chaveDaPagina(pagina, 1), chaveDaPagina(pagina, 2));
+      assert.equal(chaveDaPagina(pagina, 1), chaveDaPagina(pagina, 1));
+    }
+  });
+
+  it('as páginas da Plataforma não dependem da entidade: ficam como estão', () => {
+    for (const pagina of ['/painel/plataforma/tipos/escola', '/painel/plataforma/presets/vazio', '/painel/plataforma/entidades']) {
+      assert.equal(chaveDaPagina(pagina, 1), chaveDaPagina(pagina, 2));
+    }
+  });
+
+  it('sem entidade escolhida também tem chave', () => {
+    assert.equal(chaveDaPagina('/painel', null), 'entidade-nenhuma');
+    assert.equal(chaveDaPagina(null, undefined), 'entidade-nenhuma');
   });
 });

@@ -266,7 +266,8 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
             Escolhe um ficheiro para o veres aqui antes de enviar.
           </div>
         )}
-        {previa?.url && tipo === 'modelo3d' && <p className="text-xs text-cinza">Roda com o rato para rodar o modelo.</p>}
+        {/* O tipo da pré-visualização, e não o botão escolhido: ao editar, o ficheiro antigo fica até se escolher outro */}
+        {previa?.url && previa.tipo === 'modelo3d' && <p className="text-xs text-cinza">Roda com o rato para rodar o modelo.</p>}
         {!item && modulo && (
           <p className="rounded-lg border border-linha bg-papel px-4 py-3 text-xs text-tinta-2">
             Ao enviar, quem aprova {g(t.modulo, 'nesse', 'nessa')} {minuscula(t.modulo.singular)} recebe uma notificação,

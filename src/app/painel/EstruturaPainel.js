@@ -7,10 +7,11 @@
  * Plataforma. Os dados vêm do contexto (usePainel).
  */
 
-import { useEffect, useId } from 'react';
-import { useRouter } from 'next/navigation';
+import { Fragment, useEffect, useId } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import PainelEstrutura, { PainelAviso } from '@/components/painel/PainelEstrutura';
 import { minuscula } from '@/lib/terminologia';
+import { chaveDaPagina } from '@/lib/painel';
 import { usePainel } from './PainelContexto';
 
 const SELECT =
@@ -70,6 +71,7 @@ function SeletorVerComo() {
 export default function EstruturaPainel({ children }) {
   const p = usePainel();
   const router = useRouter();
+  const caminho = usePathname();
 
   useEffect(() => {
     if (p.semSessao) router.replace('/admin/login');
@@ -110,7 +112,8 @@ export default function EstruturaPainel({ children }) {
           </button>
         </div>
       )}
-      {children}
+      {/* Outra entidade: a página abre do zero (chaveDaPagina) */}
+      <Fragment key={chaveDaPagina(caminho, p.entidade?.id_entidade)}>{children}</Fragment>
     </PainelEstrutura>
   );
 }

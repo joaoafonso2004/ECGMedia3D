@@ -16,7 +16,7 @@ import {
   NOMES_DAS_CHAVES, chavesEditaveis, erroDoTermo, linhasParaGuardar, origemDoTermo, termoDe, termosAtuais, termosHerdados,
 } from '@/lib/termosDoPainel';
 import { inputCls, useAviso, useAvisoSaida } from '@/components/tipos/ui';
-import { Cabecalho, Escolha, EstadoDados, Pagina, Restrito, semErro, useDados } from '@/components/painel/Pagina';
+import { Cabecalho, Confirmar, Escolha, EstadoDados, Pagina, Restrito, semErro, useDados } from '@/components/painel/Pagina';
 import { usePainel } from '../PainelContexto';
 
 const COLUNAS = 'tipo_entidade, id_entidade, idioma, chave, singular, plural, genero';
@@ -43,6 +43,7 @@ function Termos() {
   const [edicoes, setEdicoes] = useState({});
   const [aGuardar, setAGuardar] = useState(false);
   const [erro, setErro] = useState('');
+  const [sairSemGuardar, setSairSemGuardar] = useState(null); // a mudança de idioma ou de alvo à espera de confirmação
   const [aviso, avisar] = useAviso();
 
   const ctx = { alvo, entidade: p.entidade, idioma };
@@ -67,12 +68,12 @@ function Termos() {
     setErro('');
   };
 
+  /** Mudar de idioma ou de alvo deita fora as alterações: com alterações, pede confirmação (Confirmar) */
   function mudarAlvo(fn) {
     return v => {
-      if (sujo && !window.confirm('Há alterações por guardar. Sair sem guardar?')) return;
-      setEdicoes({});
-      setErro('');
-      fn(v);
+      const mudar = () => { setEdicoes({}); setErro(''); fn(v); };
+      if (sujo) setSairSemGuardar(() => mudar);
+      else mudar();
     };
   }
 
@@ -191,6 +192,12 @@ function Termos() {
           <button type="button" onClick={guardar} disabled={!sujo || aGuardar} className="botao-acao disabled:opacity-60">{aGuardar ? 'A guardar…' : 'Guardar'}</button>
         </div>
       </EstadoDados>
+
+      {sairSemGuardar && (
+        <Confirmar titulo="Sair sem guardar" botao="Sair sem guardar" onConfirmar={sairSemGuardar} onClose={() => setSairSemGuardar(null)}>
+          <p>Há alterações por guardar nestes termos. Se mudares agora, perdem-se.</p>
+        </Confirmar>
+      )}
     </Pagina>
   );
 }

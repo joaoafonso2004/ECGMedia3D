@@ -14,6 +14,7 @@ import EditorTipo from '@/components/tipos/EditorTipo';
 import {
   Campo, inputCls, Modal, Aviso, BarraGuardar, useSuperadmin, useAviso, useAvisoSaida,
 } from '@/components/tipos/ui';
+import { Confirmar } from '@/components/painel/Pagina';
 
 const COLUNAS_TERMOS = 'tipo_entidade, id_entidade, idioma, chave, singular, plural, genero';
 
@@ -39,6 +40,7 @@ export default function EditarTipoPage() {
   const [aGuardar, setAGuardar] = useState(false);
   const [erroGuardar, setErroGuardar] = useState('');
   const [modalPreset, setModalPreset] = useState(false);
+  const [aApagar, setAApagar] = useState(false);
 
   // Lê tudo o que a página precisa (sem mexer no estado)
   const buscar = useCallback(async () => {
@@ -141,11 +143,11 @@ export default function EditarTipoPage() {
     setMostrarErros(false);
   }
 
+  /** Depois da confirmação (Confirmar): um erro fica na janela */
   async function apagarTipo() {
-    if (!window.confirm(`Apagar o tipo «${tipo.nome}»?\n\nOs termos e as funções deste tipo também são apagados. Não se pode desfazer.`)) return;
     const { data, error } = await createSupabaseBrowser()
       .from('tipos_entidade').delete().eq('id_tipo', tipo.id_tipo).select('id_tipo');
-    if (error || !data?.length) { avisar(error?.message ?? 'Não foi possível apagar o tipo.', true); return; }
+    if (error || !data?.length) throw new Error(error?.message ?? 'Não foi possível apagar o tipo.');
     router.push('/painel/plataforma/tipos');
   }
 
@@ -189,7 +191,7 @@ export default function EditarTipoPage() {
           <button
             type="button"
             className="botao hover:!border-ecgm-r hover:text-ecgm-r disabled:cursor-not-allowed disabled:opacity-40"
-            onClick={apagarTipo}
+            onClick={() => setAApagar(true)}
             disabled={entidades.length > 0}
             title={entidades.length > 0 ? 'Há entidades com este tipo: muda-lhes o tipo antes de o apagar.' : undefined}
           >
@@ -249,6 +251,12 @@ export default function EditarTipoPage() {
           onGuardado={nomePreset => { setModalPreset(false); avisar(`Preset «${nomePreset}» guardado.`); carregar(); }}
         />
       )}
+      {aApagar && (
+        <Confirmar titulo="Apagar tipo" onConfirmar={apagarTipo} onClose={() => setAApagar(false)}>
+          <p>Apagar o tipo <b>{tipo.nome}</b>?</p>
+          <p>Os termos e as funções deste tipo também são apagados. Não se pode desfazer.</p>
+        </Confirmar>
+      )}
     </div>
   );
 }
@@ -270,7 +278,7 @@ function ModalGuardarPreset({ nomeInicial, descricaoInicial, presets, dados, suj
     if (!nome.trim()) { setErro('Indica o nome do preset.'); return; }
     if (!slugTipoValido(slug)) { setErro('O identificador só pode ter minúsculas, números e hífenes.'); return; }
     if (errosDados.length) { setErro(`Os dados do tipo têm erros: ${errosDados[0].mensagem}`); return; }
-    if (existente && !window.confirm(`Substituir o preset «${existente.nome}»?\n\nOs tipos já criados a partir dele não mudam.`)) return;
+    // Se o preset já existe, o aviso por baixo do identificador e o botão «Substituir preset» já o dizem
     setAGuardar(true);
     const { error } = await createSupabaseBrowser().rpc('guardar_preset', {
       p_slug: slug, p_nome: nome.trim(), p_descricao: descricao.trim() || null, p_dados: dadosParaGuardar(dados),
@@ -299,7 +307,7 @@ function ModalGuardarPreset({ nomeInicial, descricaoInicial, presets, dados, suj
         <Campo
           rotulo="Identificador"
           htmlFor="preset-slug"
-          ajuda={existente ? `Já existe um preset com este identificador («${existente.nome}»): vai ser substituído.` : 'Só minúsculas, números e hífenes.'}
+          ajuda={existente ? `Já existe um preset com este identificador («${existente.nome}»): vai ser substituído. Os tipos já criados a partir dele não mudam.` : 'Só minúsculas, números e hífenes.'}
         >
           <input
             id="preset-slug"

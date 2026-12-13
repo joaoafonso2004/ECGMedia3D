@@ -97,3 +97,14 @@ export function ondeVale(atribuicao, { programas = [], modulos = [], entidade = 
 export function escolherEntidade(entidades = [], pedida = null) {
   return entidades.find(e => e.slug === pedida) ?? entidades[0] ?? null;
 }
+
+/**
+ * A chave da página do painel: muda quando se escolhe outra entidade, e a
+ * página volta a abrir do zero. Assim um formulário nunca guarda na entidade
+ * nova os dados que mostrava da anterior (o nome da entidade, os termos por
+ * guardar…). A Plataforma (tipos, presets, entidades) não depende da entidade
+ * escolhida e fica como está, sem perder o que se está a editar.
+ */
+export function chaveDaPagina(caminho, idEntidade) {
+  return caminho?.startsWith('/painel/plataforma') ? 'plataforma' : `entidade-${idEntidade ?? 'nenhuma'}`;
+}

@@ -134,7 +134,11 @@ function DadosPessoais({ p }) {
       }
       let emailPendente = conta.emailPendente;
       if (email.toLowerCase() !== conta.email.toLowerCase()) {
-        const { data, error } = await sb.auth.updateUser({ email });
+        // O link de confirmação volta por /auth/callback e abre o Perfil, que acerta o email na tabela
+        const { data, error } = await sb.auth.updateUser(
+          { email },
+          { emailRedirectTo: `${window.location.origin}/auth/callback?next=/painel/perfil` },
+        );
         if (error) throw new Error(`Não foi possível mudar o email: ${error.message}`);
         emailPendente = data?.user?.new_email ?? email;
       }

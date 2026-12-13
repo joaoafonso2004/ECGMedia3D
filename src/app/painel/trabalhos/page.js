@@ -19,6 +19,7 @@ import { ESTADOS, ORDENS, contarPorEstado, linkNoSite, ordenar, trabalhosDaEntid
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { apagarFicheiro } from '@/lib/envio';
 import { Modal } from '@/components/tipos/ui';
+import { Confirmar } from '@/components/painel/Pagina';
 import { Capa, Estado, g, data, nomeEstado } from '@/components/painel/Trabalho';
 import { usePainel } from '../PainelContexto';
 import { DetalheTrabalho, FormTrabalho, tituloForm } from './pecas';
@@ -86,6 +87,7 @@ export default function PainelMeusTrabalhos() {
   const [aberto, setAberto] = useState(null);     // id do trabalho no detalhe
   const [form, setForm] = useState(null);         // { item } (editar) ou { item: null } (novo)
   const [aTratar, setATratar] = useState(false);
+  const [confirmar, setConfirmar] = useState(null); // { acao: 'apagar' | 'retirar', item }
   const [aviso, setAviso] = useState(null);
 
   const idEntidade = p.entidade?.id_entidade;
@@ -151,23 +153,20 @@ export default function PainelMeusTrabalhos() {
     `${nome(item)} ${g(t.trabalho, 'foi enviado', 'foi enviada')} para aprovação em ${moduloDe(idModulo)?.nome ?? minuscula(t.modulo.singular)}.`);
   const onCancelar = item => alterar(item, { status: 'pessoal' },
     `${nome(item)} já não está à espera de aprovação: voltou a ser pessoal.`);
-  const onRetirar = item => {
-    if (!window.confirm(`Retirar ${nome(item)} ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}? `
-      + `Deixa de ser públic${g(t.trabalho, 'o', 'a')} e volta a ser pessoal.`)) return;
-    alterar(item, { status: 'pessoal' }, `${nome(item)} saiu ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}.`);
-  };
+  // Retirar e apagar pedem confirmação na janela do site (Confirmar), como nas outras páginas do painel
+  const onRetirar = item => setConfirmar({ acao: 'retirar', item });
+  const onApagar = item => setConfirmar({ acao: 'apagar', item });
 
-  async function onApagar(item) {
-    if (!window.confirm(`Apagar ${nome(item)}? Não se pode desfazer.`)) return;
-    setATratar(true);
+  async function retirar(item) {
+    const ok = await alterar(item, { status: 'pessoal' }, `${nome(item)} saiu ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}.`);
+    if (!ok) throw new Error('Não foi possível retirar. Vê a mensagem por cima da lista.');
+  }
+
+  async function apagar(item) {
     setAviso(null);
     const { data: linhas, error } = await createSupabaseBrowser()
       .from('media_items').delete().eq('id_media_items', item.id_media_items).select('id_media_items');
-    setATratar(false);
-    if (error || !linhas?.length) {
-      setAviso({ erro: true, texto: error?.message ?? 'Não foi possível apagar.' });
-      return;
-    }
+    if (error || !linhas?.length) throw new Error(error?.message ?? 'Não foi possível apagar.');
     setAberto(null);
     setAviso({ texto: `${nome(item)} ${g(t.trabalho, 'foi apagado', 'foi apagada')}.` });
     // Depois da linha: se o ficheiro falhar, só fica um ficheiro sem uso, e não um trabalho sem ficheiro
@@ -325,7 +324,8 @@ export default function PainelMeusTrabalhos() {
         </>
       )}
 
-      {selecionado && !form && (
+      {/* Enquanto a confirmação está aberta, o detalhe sai (volta se se cancelar): uma janela de cada vez */}
+      {selecionado && !form && !confirmar && (
         <Modal titulo={t.trabalho.singular} onClose={() => setAberto(null)} largura="max-w-2xl">
           <DetalheTrabalho
             key={selecionado.id_media_items + selecionado.status}
@@ -358,6 +358,28 @@ export default function PainelMeusTrabalhos() {
             onFechar={() => setForm(null)}
           />
         </Modal>
+      )}
+
+      {confirmar?.acao === 'retirar' && (
+        <Confirmar
+          titulo={`Retirar ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}`}
+          botao="Retirar"
+          onConfirmar={() => retirar(confirmar.item)}
+          onClose={() => setConfirmar(null)}
+        >
+          <p>Retirar <b>{confirmar.item.titulo || 'Sem título'}</b> {g(t.biblioteca, 'do', 'da')} {minuscula(t.biblioteca.singular)}?</p>
+          <p>Deixa de ser públic{g(t.trabalho, 'o', 'a')} e volta a ser pessoal. Podes enviá-l{g(t.trabalho, 'o', 'a')} de novo para aprovação.</p>
+        </Confirmar>
+      )}
+      {confirmar?.acao === 'apagar' && (
+        <Confirmar
+          titulo={`Apagar ${minuscula(t.trabalho.singular)}`}
+          onConfirmar={() => apagar(confirmar.item)}
+          onClose={() => setConfirmar(null)}
+        >
+          <p>Apagar <b>{confirmar.item.titulo || 'Sem título'}</b>?</p>
+          <p>O ficheiro também se apaga. Não se pode desfazer.</p>
+        </Confirmar>
       )}
     </div>
   );

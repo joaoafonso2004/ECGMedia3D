@@ -19,6 +19,7 @@ import { modulosOndePode } from '@/lib/painel';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { usePainel } from '../PainelContexto';
 import { Estado, Miniatura, g, data } from '@/components/painel/Trabalho';
+import { Confirmar } from '@/components/painel/Pagina';
 import { Detalhe } from './pecas';
 
 const COLUNAS = 'id_media_items, titulo, tipo, url, status, id_modulo, created_at, id_autor, autor:id_autor (nome)';
@@ -98,6 +99,7 @@ export default function PainelAprovacoes() {
   const [filtroModulo, setFiltroModulo] = useState('');
   const [aberto, setAberto] = useState(null);
   const [aTratar, setATratar] = useState(false);
+  const [retirar, setRetirar] = useState(null); // o trabalho aprovado à espera de confirmação para sair
   const [aviso, setAviso] = useState(null);
   const [novos, setNovos] = useState([]);
 
@@ -148,11 +150,12 @@ export default function PainelAprovacoes() {
     setATratar(false);
     if (error || !linhas?.length) {
       setAviso({ erro: true, texto: error?.message ?? 'Não foi possível guardar: talvez já não possas decidir este pedido.' });
-      return;
+      return false;
     }
     setAviso({ texto });
     setAberto(null);
     setDados(await pedido());
+    return true;
   }
 
   const nome = item => `«${item.titulo || 'Sem título'}»`;
@@ -161,11 +164,12 @@ export default function PainelAprovacoes() {
   const onRejeitar = (item, motivo) => decidir(item,
     dados?.semMigracao ? { status: 'rejeitado' } : { status: 'rejeitado', motivo_rejeicao: motivo },
     `${nome(item)} ${g(t.trabalho, 'foi rejeitado', 'foi rejeitada')}. ${item.autor?.nome ?? 'O autor'} recebe o motivo.`);
-  const onRetirar = item => {
-    if (!window.confirm(`Retirar ${nome(item)} ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}? `
-      + `Volta para quem ${g(t.trabalho, 'o', 'a')} enviou.`)) return;
-    decidir(item, { status: 'pessoal' }, `${nome(item)} saiu ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}.`);
-  };
+  // Retirar pede confirmação na janela do site (Confirmar), como nas outras páginas do painel
+  const onRetirar = item => setRetirar(item);
+  async function confirmarRetirar(item) {
+    const ok = await decidir(item, { status: 'pessoal' }, `${nome(item)} saiu ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}.`);
+    if (!ok) throw new Error('Não foi possível retirar. Vê a mensagem por cima da lista.');
+  }
 
   const trabalhos = minuscula(t.trabalho.plural);
   const SEPARADORES = [
@@ -314,6 +318,18 @@ export default function PainelAprovacoes() {
             <Link href={`/${p.entidade.slug}`} className="text-acao hover:underline">Ver no site</Link>
           </p>
         </>
+      )}
+
+      {retirar && (
+        <Confirmar
+          titulo={`Retirar ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}`}
+          botao="Retirar"
+          onConfirmar={() => confirmarRetirar(retirar)}
+          onClose={() => setRetirar(null)}
+        >
+          <p>Retirar <b>{retirar.titulo || 'Sem título'}</b> {g(t.biblioteca, 'do', 'da')} {minuscula(t.biblioteca.singular)}?</p>
+          <p>Deixa de ser públic{g(t.trabalho, 'o', 'a')} e volta para quem {g(t.trabalho, 'o', 'a')} enviou, que recebe uma notificação.</p>
+        </Confirmar>
       )}
     </div>
   );

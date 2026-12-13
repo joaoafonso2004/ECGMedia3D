@@ -5,7 +5,7 @@ import { MarcaRGB } from '@/components/SiteHeader';
 import BotaoTema from '@/components/BotaoTema';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { use, useState } from 'react';
 
 const CAMPO =
   'h-11 w-full rounded-[10px] border border-linha-2 bg-superficie px-3.5 text-[15px] text-tinta ' +
@@ -13,7 +13,13 @@ const CAMPO =
 
 const ROTULO = 'mb-1.5 block text-[13px] font-medium text-tinta-2';
 
-export default function LoginPage() {
+// /auth/callback manda para aqui quando o link do email já não serve
+const AVISOS_DO_LINK = {
+  link: 'O link do email expirou ou já foi usado. Entra com o email e a palavra-passe.',
+};
+
+export default function LoginPage({ searchParams }) {
+  const { erro } = use(searchParams);
   const router = useRouter();
   const [isRegister, setIsRegister] = useState(false);
   const [nome, setNome] = useState('');
@@ -22,7 +28,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(AVISOS_DO_LINK[erro] ?? '');
   const [success, setSuccess] = useState('');
 
   function mudarModo(registo) {
@@ -52,6 +58,9 @@ export default function LoginPage() {
         password: password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
+          // O nome vai com a conta: se o Supabase pedir confirmação por email,
+          // o perfil só se cria depois, em /auth/callback, com este nome
+          data: { nome: nome.trim() },
         }
       });
 
@@ -64,6 +73,14 @@ export default function LoginPage() {
       const authUser = signUpData?.user;
       if (!authUser) {
         setError('Ocorreu um erro ao criar as credenciais.');
+        setLoading(false);
+        return;
+      }
+
+      // Sem sessão: o Supabase pede confirmação por email. O perfil cria-se
+      // quando a pessoa abrir o link (/auth/callback).
+      if (!signUpData.session) {
+        setSuccess('Conta criada. Enviámos um email de confirmação: abre o link para entrar.');
         setLoading(false);
         return;
       }
@@ -83,26 +100,10 @@ export default function LoginPage() {
         return;
       }
 
-      const { error: roleError } = await supabase
-        .from('tipo_utilizador')
-        .insert([{
-          id_utilizador: authUser.id,
-          role: 'utilizador',
-          id_modulo: null
-        }]);
-
-      if (roleError) {
-        setError('Conta criada, mas falhou ao atribuir permissões: ' + roleError.message);
-        setLoading(false);
-        return;
-      }
-
-      setSuccess('Conta criada. Enviámos um email de confirmação: confirma-o e depois entra.');
-
-      setTimeout(() => {
-        router.push('/');
-        router.refresh();
-      }, 2000);
+      // As funções em cada entidade dão-se no painel (Membros); quem se regista começa sem nenhuma
+      setSuccess('Conta criada. A abrir o painel…');
+      router.push('/painel');
+      router.refresh();
 
     } else {
       /* ─── FLUXO DE LOGIN ───────────────────────────────────────────── */

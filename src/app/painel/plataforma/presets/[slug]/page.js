@@ -12,6 +12,7 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { dadosDoPreset, dadosParaGuardar, validarDados, mesmosDados } from '@/lib/tipos';
 import EditorTipo from '@/components/tipos/EditorTipo';
 import { Campo, inputCls, Aviso, BarraGuardar, useSuperadmin, useAviso, useAvisoSaida } from '@/components/tipos/ui';
+import { Confirmar } from '@/components/painel/Pagina';
 
 export default function EditarPresetPage() {
   const { slug } = useParams();
@@ -31,6 +32,7 @@ export default function EditarPresetPage() {
   const [mostrarErros, setMostrarErros] = useState(false);
   const [aGuardar, setAGuardar] = useState(false);
   const [erroGuardar, setErroGuardar] = useState('');
+  const [aApagar, setAApagar] = useState(false);
 
   const buscar = useCallback(async () => {
     const sb = createSupabaseBrowser();
@@ -101,10 +103,10 @@ export default function EditarPresetPage() {
     setMostrarErros(false);
   }
 
+  /** Depois da confirmação (Confirmar): um erro fica na janela */
   async function apagar() {
-    if (!window.confirm(`Apagar o preset «${preset.nome}»?\n\nOs tipos já criados a partir dele ficam como estão. Não se pode desfazer.`)) return;
     const { data, error } = await createSupabaseBrowser().from('presets').delete().eq('slug', preset.slug).select('slug');
-    if (error || !data?.length) { avisar(error?.message ?? 'Não foi possível apagar o preset.', true); return; }
+    if (error || !data?.length) throw new Error(error?.message ?? 'Não foi possível apagar o preset.');
     router.push('/painel/plataforma/tipos');
   }
 
@@ -143,7 +145,7 @@ export default function EditarPresetPage() {
         <div className="flex flex-wrap gap-2">
           <Link href={`/painel/plataforma/tipos?novo=${preset.slug}`} className="botao">Criar um tipo com este preset</Link>
           {preset.slug !== 'vazio' && (
-            <button type="button" className="botao hover:!border-ecgm-r hover:text-ecgm-r" onClick={apagar}>Apagar preset</button>
+            <button type="button" className="botao hover:!border-ecgm-r hover:text-ecgm-r" onClick={() => setAApagar(true)}>Apagar preset</button>
           )}
         </div>
       </div>
@@ -178,6 +180,13 @@ export default function EditarPresetPage() {
       </div>
 
       <BarraGuardar sujo={sujo} aGuardar={aGuardar} onGuardar={guardar} onDescartar={descartar} erro={erroGuardar} />
+
+      {aApagar && (
+        <Confirmar titulo="Apagar preset" onConfirmar={apagar} onClose={() => setAApagar(false)}>
+          <p>Apagar o preset <b>{preset.nome}</b>?</p>
+          <p>Os tipos já criados a partir dele ficam como estão. Não se pode desfazer.</p>
+        </Confirmar>
+      )}
     </div>
   );
 }

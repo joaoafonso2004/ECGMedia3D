@@ -7,8 +7,8 @@
 export const PAGINAS_DO_ALUNO = [
   { source: '/utilizador',                destination: '/painel' },
   { source: '/utilizador/dashboard',      destination: '/painel' },
-  // As notificações de aprovação e de rejeição apontam para aqui
-  { source: '/utilizador/biblioteca',     destination: '/painel/trabalhos' },
+  // As notificações de aprovação e de rejeição apontavam para aqui (até à migração 20261213_links_do_painel.sql)
+  { source: '/utilizador/biblioteca',    destination: '/painel/trabalhos' },
   { source: '/utilizador/biblioteca/:id', destination: '/painel/biblioteca' },
   { source: '/utilizador/notificacoes',   destination: '/painel/notificacoes' },
   { source: '/utilizador/perfil',         destination: '/painel/perfil' },
@@ -18,7 +18,9 @@ export const PAGINAS_DO_ALUNO = [
  * Páginas antigas do administrador (/admin) e do gestor (/gestor), que
  * passaram para o painel único. Ficam só a entrada (/admin/login) e o
  * criador de vídeo (/admin/video-creator), até ser refeito (Fase 3).
- * As notificações de trabalhos por aprovar apontam para /gestor/aprovacoes.
+ * As notificações de trabalhos por aprovar apontavam para /gestor/aprovacoes
+ * (até à migração 20261213_links_do_painel.sql); os links guardados noutros
+ * sítios continuam a funcionar.
  */
 export const PAGINAS_DA_GESTAO = [
   { source: '/admin',                 destination: '/painel' },
