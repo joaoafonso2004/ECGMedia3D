@@ -57,7 +57,7 @@ Os gestores, administradores e alunos recebem avisos no painel (ícone do sino) 
 - Quando um gestor decide um pedido, o aviso desse pedido fica marcado como lido para os outros gestores da disciplina.
 - Quando chega uma notificação aparece um aviso no canto do ecrã, o número no título do separador muda e a página de Aprovações atualiza-se sozinha.
 - Se a ligação em tempo real falhar (rede instável, portátil suspenso), o sino passa a consultar a cada 30 segundos e volta ao tempo real quando a ligação regressa.
-- O histórico completo está em `/admin/notificacoes`, `/gestor/notificacoes` e `/utilizador/notificacoes`.
+- O histórico completo está em `/painel/notificacoes`.
 
 ## Testes
 

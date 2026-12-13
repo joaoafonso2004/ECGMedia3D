@@ -105,14 +105,14 @@ export function AnimatedModel({
       : escala
   ), [escala, fw, fh, caixaRodada, scaleInfo.autoScale, animacaoTipo, offsetY, posicaoX]);
 
-  // Valor acessível em useFrame sem stale closure
-  const autoScaleRef = useRef(scaleInfo.autoScale);
-  autoScaleRef.current = scaleInfo.autoScale;
+  // O useFrame vê sempre os valores do último render (não precisa de uma ref)
+  const autoScale = scaleInfo.autoScale;
 
   // Repositiciona câmara conforme o modo de animação
   useEffect(() => {
     if (animacaoTipo === 'breakout') {
       camera.position.set(0, 0.5, 12);
+      // eslint-disable-next-line react-hooks/immutability -- a câmara do three.js altera-se diretamente
       camera.fov = 50;
     } else {
       camera.position.set(0, 1, 0);
@@ -145,7 +145,7 @@ export function AnimatedModel({
     switch (animacaoTipo) {
       case 'breakout': {
         const c = (t % BCYCLE_SEC) / BCYCLE_SEC;
-        const effScale = escalaFinal * autoScaleRef.current;
+        const effScale = escalaFinal * autoScale;
         let posZ, sc;
         if (c < 0.45) {
           const p = eio(c / 0.45);
@@ -167,7 +167,7 @@ export function AnimatedModel({
       }
       case 'zoom': {
         const c = (t % CYCLE_SEC) / CYCLE_SEC;
-        const effScale = escalaFinal * autoScaleRef.current;
+        const effScale = escalaFinal * autoScale;
         let posZ, sc, rotY;
         if (c < T_IN) {
           const p = eio(c / T_IN);
@@ -191,23 +191,23 @@ export function AnimatedModel({
       }
       case 'rotation':
         groupRef.current.position.set(posicaoX, offsetY, Z_END);
-        groupRef.current.scale.setScalar(escalaFinal * autoScaleRef.current);
+        groupRef.current.scale.setScalar(escalaFinal * autoScale);
         groupRef.current.rotation.y += delta * 1.5;
         camera.lookAt(0, 0, Z_END);
         break;
       case 'float':
         groupRef.current.position.set(posicaoX, offsetY + Math.sin(t * 1.5) * 0.5, Z_END);
-        groupRef.current.scale.setScalar(escalaFinal * autoScaleRef.current);
+        groupRef.current.scale.setScalar(escalaFinal * autoScale);
         camera.lookAt(0, 0, Z_END);
         break;
       case 'pulse':
         groupRef.current.position.set(posicaoX, offsetY, Z_END);
-        groupRef.current.scale.setScalar((escalaFinal + Math.sin(t * 2) * 0.1) * autoScaleRef.current);
+        groupRef.current.scale.setScalar((escalaFinal + Math.sin(t * 2) * 0.1) * autoScale);
         camera.lookAt(0, 0, Z_END);
         break;
       default: /* null, 'none', 'custom' */
         groupRef.current.position.set(posicaoX, offsetY, Z_END);
-        groupRef.current.scale.setScalar(escalaFinal * autoScaleRef.current);
+        groupRef.current.scale.setScalar(escalaFinal * autoScale);
         groupRef.current.rotation.y = 0;
         camera.lookAt(0, 0, Z_END);
         break;
@@ -219,7 +219,7 @@ export function AnimatedModel({
               : Z_END;
   const initS = (animacaoTipo === 'zoom' || animacaoTipo === 'breakout')
               ? S_START
-              : escalaFinal * autoScaleRef.current;
+              : escalaFinal * autoScale;
 
   return (
     <group ref={groupRef} position={[posicaoX, offsetY, initZ]} scale={[initS, initS, initS]}>

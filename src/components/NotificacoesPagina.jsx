@@ -15,7 +15,7 @@ import {
 import { IconTipoNotificacao } from './NotificacoesSino';
 
 /**
- * Histórico completo de notificações (usado em /admin, /gestor e /utilizador).
+ * Histórico completo de notificações (a página /painel/notificacoes).
  */
 export default function NotificacoesPagina({ accent = '#12616d' }) {
   const router = useRouter();
