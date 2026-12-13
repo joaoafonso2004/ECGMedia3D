@@ -125,7 +125,7 @@ function formatarTamanho(bytes) {
 
 function Botao({ onClick, ativo, children, rotulo, escuro }) {
   const cores = escuro
-    ? (ativo ? 'border-white bg-white text-tinta' : 'border-white/20 bg-white/10 text-white hover:border-white/50')
+    ? (ativo ? 'border-white bg-white text-[#0b0904]' : 'border-white/20 bg-white/10 text-white hover:border-white/50')
     : (ativo ? 'border-tinta bg-tinta text-papel' : 'border-linha-2 bg-superficie text-tinta hover:border-tinta');
   return (
     <button
@@ -242,7 +242,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = 'Model
   return (
     <div
       ref={caixaRef}
-      className={`overflow-hidden ${cheio ? `fixed inset-0 z-[200] ${escuro ? 'bg-tinta' : 'bg-papel'}` : `relative ${fundo} ${className}`}`}
+      className={`overflow-hidden ${cheio ? `fixed inset-0 z-[200] ${escuro ? 'bg-[#0b0904]' : 'bg-papel'}` : `relative ${fundo} ${className}`}`}
     >
       {!pedido ? (
         /* Poupança de dados: só carrega quando a pessoa pede */

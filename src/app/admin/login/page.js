@@ -168,7 +168,7 @@ export default function LoginPage({ searchParams }) {
                 onClick={() => mudarModo(registo)}
                 aria-pressed={isRegister === registo}
                 className="h-9 rounded-[7px] text-[14.5px] font-medium text-tinta-2 transition-colors hover:text-tinta
-                           aria-pressed:bg-tinta aria-pressed:text-white"
+                           aria-pressed:bg-tinta aria-pressed:text-papel"
               >
                 {rotulo}
               </button>

@@ -236,10 +236,10 @@ export default async function PesquisaPage({ searchParams }) {
                     scroll={false}
                     aria-current={ativo ? 'page' : undefined}
                     className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[14.5px] font-medium transition-colors
-                      ${ativo ? 'border-tinta bg-tinta text-white' : 'border-linha-2 bg-superficie text-tinta-2 hover:border-tinta hover:text-tinta'}`}
+                      ${ativo ? 'border-tinta bg-tinta text-papel' : 'border-linha-2 bg-superficie text-tinta-2 hover:border-tinta hover:text-tinta'}`}
                   >
                     {f.titulo}
-                    <span className={ativo ? 'text-white/60' : 'text-cinza'}>{f.n}</span>
+                    <span className={ativo ? 'text-papel/60' : 'text-cinza'}>{f.n}</span>
                   </Link>
                 );
               })}

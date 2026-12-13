@@ -196,10 +196,10 @@ export default async function HomePage() {
         </section>
 
         {/* ── Área reservada ─────────────────────────────────────── */}
-        <section className="mt-16 flex flex-col items-start justify-between gap-6 rounded-2xl bg-tinta p-7 text-white md:mt-24 md:flex-row md:items-center md:p-11">
+        <section className="mt-16 flex flex-col items-start justify-between gap-6 rounded-2xl bg-tinta p-7 text-papel md:mt-24 md:flex-row md:items-center md:p-11">
           <div>
             <h2 className="text-[clamp(24px,2.4vw,34px)] font-semibold tracking-[-0.028em]">Área de alunos e professores</h2>
-            <p className="mt-2 max-w-[60ch] text-white/70">
+            <p className="mt-2 max-w-[60ch] text-papel/70">
               Os alunos submetem os trabalhos e os professores gerem as suas disciplinas e aprovam o que fica público.
             </p>
           </div>

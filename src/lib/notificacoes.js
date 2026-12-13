@@ -13,7 +13,7 @@ export const TIPOS_NOTIFICACAO = {
   submissao_pendente: { label: 'Pedido de aprovação', cor: 'text-yellow-400', fundo: 'bg-yellow-500/10' },
   conteudo_aprovado:  { label: 'Aprovado',            cor: 'text-green-400',  fundo: 'bg-green-500/10'  },
   conteudo_rejeitado: { label: 'Não aprovado',        cor: 'text-red-400',    fundo: 'bg-red-500/10'    },
-  conteudo_removido:  { label: 'Removido',            cor: 'text-white/60',   fundo: 'bg-white/5'       },
+  conteudo_removido:  { label: 'Removido',            cor: 'text-cinza',      fundo: 'bg-mosaico'       },
 };
 
 const CAMPOS = 'id_notificacao, tipo, titulo, mensagem, link, id_media_items, lida, created_at';
