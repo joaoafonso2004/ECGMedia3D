@@ -1,0 +1,70 @@
+{
+  "comum": {
+    "idioma": "Idioma",
+    "tema": {
+      "mudar": "Mudar entre modo claro e modo escuro",
+      "titulo": "Modo claro / escuro"
+    },
+    "menu": "Menu",
+    "pesquisar": "Pesquisar"
+  },
+  "site": {
+    "meta": {
+      "geral": "Plataforma de projetos do curso ECGM com visualização 3D",
+      "inicio": "Plataforma de visualização 3D dos projetos de Engenharia da Computação Gráfica e Multimédia"
+    },
+    "cabecalho": {
+      "principal": "Principal",
+      "inicio": "Início",
+      "instituicoes": "Instituições",
+      "comoFunciona": "Como funciona",
+      "procurar": "Pesquisar projetos, autores…",
+      "painel": "Painel",
+      "entrar": "Entrar"
+    },
+    "rodape": {
+      "descricao": "Plataforma de visualização 3D dos projetos de Engenharia da Computação Gráfica e Multimédia.",
+      "explorar": "Explorar",
+      "instituicoes": "Instituições",
+      "comoFunciona": "Como funciona",
+      "plataforma": "Plataforma",
+      "entrar": "Entrar",
+      "universidade": "Universidade Politécnica de Viana do Castelo"
+    },
+    "inicio": {
+      "escola": "UNIPVC · Escola Superior de Tecnologia e Gestão",
+      "titulo": "Projetos de Engenharia da Computação Gráfica e Multimédia",
+      "descricao": "Modelos 3D, animações e trabalhos multimédia de alunos e professores, organizados por disciplina e projeto.",
+      "procurar": "Projetos, disciplinas ou autores",
+      "pesquisar": "Pesquisar",
+      "atalhos": "Ou veja as <instituicoes>instituições</instituicoes> e <como>como funciona</como> a plataforma.",
+      "numeros": "Números da plataforma",
+      "instituicoes": {
+        "titulo": "Instituições",
+        "descricao": "Escolha uma entidade para ver os seus programas.",
+        "erro": "Não foi possível carregar as instituições.",
+        "vazio": "Ainda não há instituições."
+      },
+      "como": {
+        "titulo": "Como funciona",
+        "explorar": {
+          "titulo": "Explorar",
+          "texto": "A navegação segue a estrutura da instituição: entidade, programa, módulo e projeto."
+        },
+        "ver": {
+          "titulo": "Ver em 3D",
+          "texto": "Cada módulo tem o seu modelo 3D, que anima quando se passa o rato por cima do cartão."
+        },
+        "publicar": {
+          "titulo": "Publicar",
+          "texto": "O aluno submete o trabalho e o professor da disciplina aprova ou rejeita. Os dois recebem uma notificação em tempo real e só os trabalhos aprovados aparecem no site público."
+        }
+      },
+      "area": {
+        "titulo": "Área de alunos e professores",
+        "texto": "Os alunos submetem os trabalhos e os professores gerem as suas disciplinas e aprovam o que fica público.",
+        "entrar": "Entrar na plataforma"
+      }
+    }
+  }
+}

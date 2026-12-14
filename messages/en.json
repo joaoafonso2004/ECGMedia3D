@@ -1,0 +1,70 @@
+{
+  "comum": {
+    "idioma": "Language",
+    "tema": {
+      "mudar": "Switch between light and dark mode",
+      "titulo": "Light / dark mode"
+    },
+    "menu": "Menu",
+    "pesquisar": "Search"
+  },
+  "site": {
+    "meta": {
+      "geral": "Project platform of the ECGM degree, with 3D viewing",
+      "inicio": "3D viewing platform for Computer Graphics and Multimedia Engineering projects"
+    },
+    "cabecalho": {
+      "principal": "Main",
+      "inicio": "Home",
+      "instituicoes": "Institutions",
+      "comoFunciona": "How it works",
+      "procurar": "Search projects, authors…",
+      "painel": "Dashboard",
+      "entrar": "Sign in"
+    },
+    "rodape": {
+      "descricao": "3D viewing platform for Computer Graphics and Multimedia Engineering projects.",
+      "explorar": "Explore",
+      "instituicoes": "Institutions",
+      "comoFunciona": "How it works",
+      "plataforma": "Platform",
+      "entrar": "Sign in",
+      "universidade": "Polytechnic University of Viana do Castelo"
+    },
+    "inicio": {
+      "escola": "UNIPVC · School of Technology and Management",
+      "titulo": "Computer Graphics and Multimedia Engineering projects",
+      "descricao": "3D models, animations and multimedia work by students and teachers, organised by course and project.",
+      "procurar": "Projects, courses or authors",
+      "pesquisar": "Search",
+      "atalhos": "Or see the <instituicoes>institutions</instituicoes> and <como>how the platform works</como>.",
+      "numeros": "Platform figures",
+      "instituicoes": {
+        "titulo": "Institutions",
+        "descricao": "Choose an institution to see its programmes.",
+        "erro": "The institutions could not be loaded.",
+        "vazio": "There are no institutions yet."
+      },
+      "como": {
+        "titulo": "How it works",
+        "explorar": {
+          "titulo": "Explore",
+          "texto": "The pages follow the structure of the institution: institution, programme, module and project."
+        },
+        "ver": {
+          "titulo": "View in 3D",
+          "texto": "Each module has its own 3D model, which moves when you hover over the card."
+        },
+        "publicar": {
+          "titulo": "Publish",
+          "texto": "The student submits the work and the course teacher approves or rejects it. Both get a notification in real time, and only approved work appears on the public site."
+        }
+      },
+      "area": {
+        "titulo": "Student and teacher area",
+        "texto": "Students submit their work. Teachers manage their courses and approve what becomes public.",
+        "entrar": "Sign in to the platform"
+      }
+    }
+  }
+}

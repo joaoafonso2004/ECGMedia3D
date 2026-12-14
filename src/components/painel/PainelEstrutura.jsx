@@ -22,6 +22,7 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { MarcaRGB } from '@/components/SiteHeader';
 import NotificacoesSino from '@/components/NotificacoesSino';
 import BotaoTema from '@/components/BotaoTema';
+import SeletorIdioma from '@/components/SeletorIdioma';
 import IconeDoMenu from '@/components/painel/IconesMenu';
 
 function itemAtivo(pathname, item) {
@@ -131,6 +132,8 @@ function BarraLateral({ area, itens, hrefSair, aoNavegar }) {
       </nav>
 
       <div className="space-y-1 border-t border-linha px-3 py-4">
+        {/* No computador, o idioma está no topo */}
+        <SeletorIdioma className="px-1 lg:hidden" />
         <Link href="/" className="botao w-full">
           Ver site <IconeExterno />
         </Link>
@@ -235,6 +238,7 @@ export default function PainelEstrutura({
           {barra && <div className="ml-2 hidden min-w-0 items-center gap-2 md:flex">{barra}</div>}
 
           <div className="ml-auto flex items-center gap-3">
+            <SeletorIdioma className="hidden lg:flex" />
             <BotaoTema className="size-9" />
             {hrefNotificacoes && <NotificacoesSino hrefTodas={hrefNotificacoes} />}
             {nome && (

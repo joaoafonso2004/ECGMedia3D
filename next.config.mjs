@@ -1,3 +1,5 @@
+import createNextIntlPlugin from 'next-intl/plugin';
+
 /**
  * Páginas do painel antigo do aluno (/utilizador) que já passaram para o
  * painel novo. Quem abre um link antigo (as notificações já guardadas, por
@@ -56,4 +58,7 @@ const nextConfig = {
   redirects: async () => [...PAGINAS_DO_ALUNO, ...PAGINAS_DA_GESTAO].map(r => ({ ...r, permanent: false })),
 };
 
-export default nextConfig;
+// Idiomas: a configuração de cada pedido está em src/i18n/request.js
+const comIdiomas = createNextIntlPlugin('./src/i18n/request.js');
+
+export default comIdiomas(nextConfig);

@@ -3,13 +3,15 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Form from 'next/form';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import BotaoTema from './BotaoTema';
+import SeletorIdioma from './SeletorIdioma';
 
 const LINKS = [
-  { href: '/',               chave: 'inicio',       label: 'Início' },
-  { href: '/#instituicoes',  chave: 'instituicoes', label: 'Instituições' },
-  { href: '/#como-funciona', chave: 'como',         label: 'Como funciona' },
+  { href: '/',               chave: 'inicio',       texto: 'inicio' },
+  { href: '/#instituicoes',  chave: 'instituicoes', texto: 'instituicoes' },
+  { href: '/#como-funciona', chave: 'como',         texto: 'comoFunciona' },
 ];
 
 /* Logótipo: três círculos R, G e B (as cores do curso de ECGM) */
@@ -54,19 +56,21 @@ function usePainel() {
 export default function SiteHeader({ atual = '' }) {
   const [aberto, setAberto] = useState(false);
   const painel = usePainel();
+  const t = useTranslations('site.cabecalho');
+  const tc = useTranslations('comum');
   const entrada = painel
-    ? { href: painel, label: 'Painel' }
-    : { href: '/admin/login', label: 'Entrar' };
+    ? { href: painel, label: t('painel') }
+    : { href: '/admin/login', label: t('entrar') };
 
   return (
     <header className="sticky top-0 z-50 h-16 border-b border-linha bg-papel/90 backdrop-blur-md">
-      <div className="contentor flex h-full items-center gap-8">
+      <div className="contentor flex h-full items-center gap-5 lg:gap-8">
         <Link href="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-tinta">
           <MarcaRGB />
           ECGMedia3D
         </Link>
 
-        <nav aria-label="Principal" className="hidden md:flex gap-6 text-[15px] text-tinta-2">
+        <nav aria-label={t('principal')} className="hidden md:flex gap-4 lg:gap-6 whitespace-nowrap text-[15px] text-tinta-2">
           {LINKS.map(l => (
             <Link
               key={l.chave}
@@ -76,7 +80,7 @@ export default function SiteHeader({ atual = '' }) {
                          aria-[current=page]:underline aria-[current=page]:decoration-acao
                          aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
             >
-              {l.label}
+              {t(l.texto)}
             </Link>
           ))}
         </nav>
@@ -85,7 +89,7 @@ export default function SiteHeader({ atual = '' }) {
           {atual !== 'pesquisa' && (
             <>
               <Form action="/pesquisa" role="search" className="relative hidden lg:block">
-                <label htmlFor="cabecalho-pesquisa" className="sr-only">Pesquisar</label>
+                <label htmlFor="cabecalho-pesquisa" className="sr-only">{tc('pesquisar')}</label>
                 <IconePesquisa tamanho={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-cinza" />
                 <input
                   id="cabecalho-pesquisa"
@@ -94,14 +98,14 @@ export default function SiteHeader({ atual = '' }) {
                   required
                   minLength={2}
                   autoComplete="off"
-                  placeholder="Pesquisar projetos, autores…"
+                  placeholder={t('procurar')}
                   className="h-10 w-64 rounded-[10px] border border-linha-2 bg-superficie pl-9 pr-3 text-[14.5px] text-tinta
                              placeholder:text-cinza focus:border-acao focus:outline-none focus:ring-3 focus:ring-acao/15"
                 />
               </Form>
               <Link
                 href="/pesquisa"
-                aria-label="Pesquisar"
+                aria-label={tc('pesquisar')}
                 className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-[10px]
                            border border-linha-2 bg-superficie text-tinta hover:border-tinta"
               >
@@ -109,10 +113,11 @@ export default function SiteHeader({ atual = '' }) {
               </Link>
             </>
           )}
+          <SeletorIdioma className="hidden md:flex" />
           <BotaoTema />
           <Link
             href={entrada.href}
-            className="hidden md:inline-flex h-10 items-center rounded-[10px] bg-acao px-4 text-[14.5px]
+            className="hidden md:inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] bg-acao px-4 text-[14.5px]
                        font-medium text-white transition-colors hover:bg-acao-escuro"
           >
             {entrada.label}
@@ -121,7 +126,7 @@ export default function SiteHeader({ atual = '' }) {
             type="button"
             onClick={() => setAberto(a => !a)}
             aria-expanded={aberto}
-            aria-label="Menu"
+            aria-label={tc('menu')}
             className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-[10px]
                        border border-linha-2 bg-superficie text-tinta"
           >
@@ -141,15 +146,18 @@ export default function SiteHeader({ atual = '' }) {
               onClick={() => setAberto(false)}
               className="flex justify-between border-b border-linha py-3.5 text-lg font-medium text-tinta"
             >
-              {l.label}<span aria-hidden="true">→</span>
+              {t(l.texto)}<span aria-hidden="true">→</span>
             </Link>
           ))}
-          <Link
-            href={entrada.href}
-            className="mt-4 inline-flex h-10 items-center rounded-[10px] bg-acao px-4 text-[14.5px] font-medium text-white"
-          >
-            {entrada.label}
-          </Link>
+          <div className="mt-4 flex items-center justify-between gap-4">
+            <Link
+              href={entrada.href}
+              className="inline-flex h-10 items-center rounded-[10px] bg-acao px-4 text-[14.5px] font-medium text-white"
+            >
+              {entrada.label}
+            </Link>
+            <SeletorIdioma className="-mr-2" />
+          </div>
         </div>
       )}
     </header>

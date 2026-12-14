@@ -173,6 +173,12 @@ export function publicados(t) {
   return `${maiuscula(t.plural)} ${fem(t) ? 'publicadas' : 'publicados'}`;
 }
 
+/** "Projeto publicado", "Obra publicada" · "Published project" (um só) */
+export function publicado(t) {
+  if (en(t)) return `Published ${minuscula(t.singular)}`;
+  return `${maiuscula(t.singular)} ${fem(t) ? 'publicada' : 'publicado'}`;
+}
+
 /** Artigo + termo: "o programa", "a disciplina" · "the course" */
 export function oTermo(t) {
   if (en(t)) return `the ${minuscula(t.singular)}`;

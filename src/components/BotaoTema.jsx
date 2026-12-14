@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { IconeLua, IconeSol } from './Icones';
 
 /**
@@ -8,6 +9,8 @@ import { IconeLua, IconeSol } from './Icones';
  * O ícone certo aparece só com CSS (dark:), por isso não pisca ao carregar.
  */
 export default function BotaoTema({ className = '' }) {
+  const t = useTranslations('comum.tema');
+
   function aplicar(escuro) {
     document.documentElement.classList.toggle('dark', escuro);
     try {
@@ -43,8 +46,8 @@ export default function BotaoTema({ className = '' }) {
     <button
       type="button"
       onClick={alternar}
-      aria-label="Mudar entre modo claro e modo escuro"
-      title="Modo claro / escuro"
+      aria-label={t('mudar')}
+      title={t('titulo')}
       className={`inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-linha-2 bg-superficie
                   text-tinta transition-colors hover:border-tinta ${className}`}
     >
