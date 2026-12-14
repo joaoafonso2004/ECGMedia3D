@@ -8,6 +8,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { FORMATOS, RESOLUCOES, aspetoDe, coberturaDaTextura, nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '../src/lib/criadorVideo.js';
+import { modelosSemRepetidos } from '../src/lib/modelos3d.js';
 
 const perto = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
 
@@ -59,5 +60,26 @@ describe('Criador de vídeo: tamanhos', () => {
   it('o nome do ficheiro vem do título, sem acentos nem símbolos', () => {
     assert.equal(nomeDoFicheiro('Cadeira à volta!', 'mp4'), 'cadeira-a-volta-media3d.mp4');
     assert.equal(nomeDoFicheiro('', 'gif'), 'video-media3d.gif');
+  });
+});
+
+describe('Criador de vídeo: a lista de modelos', () => {
+  const m = (id, nome, url, rotacao = [0, 0, 0]) => ({ id, nome, url, rotacao });
+
+  it('o mesmo ficheiro aparece uma só vez, com o nome mais limpo e todos os números', () => {
+    const lista = modelosSemRepetidos([m(1, 'Cadeira (GLB)', 'c.glb'), m(2, 'Cadeira', 'c.glb'), m(3, 'Cadeira (variante)', 'c.glb'), m(4, 'Abacate', 'a.glb')]);
+    assert.deepEqual(lista.map(x => [x.id, x.nome, x.ids]), [[4, 'Abacate', [4]], [2, 'Cadeira', [1, 2, 3]]]);
+  });
+
+  it('um modelo sozinho perde o "(GLB)", e o mesmo ficheiro com outra rotação continua à parte', () => {
+    const lista = modelosSemRepetidos([m(1, 'Cérebro (GLB)', 'x.glb'), m(2, 'De lado', 'x.glb', [0, 90, 0]), m(3, '(GLB)', 'y.glb')]);
+    assert.deepEqual(lista.map(x => x.nome).sort(), ['(GLB)', 'Cérebro', 'De lado']);
+  });
+
+  it('a ordem é a do alfabeto português e a lista recebida não muda', () => {
+    const dada = [m(1, 'Óculos', 'o.glb'), m(2, 'Zebra', 'z.glb'), m(3, 'Câmara', 'k.glb'), m(4, 'Carro', 'r.glb')];
+    const copia = structuredClone(dada);
+    assert.deepEqual(modelosSemRepetidos(dada).map(x => x.nome), ['Câmara', 'Carro', 'Óculos', 'Zebra']);
+    assert.deepEqual(dada, copia);
   });
 });

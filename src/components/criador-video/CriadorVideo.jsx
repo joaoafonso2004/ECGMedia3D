@@ -18,7 +18,7 @@ import { usePainel } from '@/app/painel/PainelContexto';
 import { Cabecalho, Pagina } from '@/components/painel/Pagina';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
-import { ajustesDoItem } from '@/lib/modelos3d';
+import { ajustesDoItem, modelosSemRepetidos } from '@/lib/modelos3d';
 import { osMeus } from '@/lib/terminologia';
 import {
   CENA_INICIAL, FORMAS, LIMITES, canaisDe, itemDaCena, mudarItem, mudarValores, normalizarCena, novoObjeto, proximoId, valoresDosPontos,
@@ -90,10 +90,10 @@ export default function CriadorVideo() {
       .eq('tipo', 'modelo3d').order('titulo')
       .then(({ data }) => {
         if (!ativo) return;
-        const lista = (data ?? []).filter(m => m.url).map(m => {
+        const lista = modelosSemRepetidos((data ?? []).filter(m => m.url).map(m => {
           const a = ajustesDoItem(m);
           return { id: m.id_media_items, nome: m.titulo || `Modelo ${m.id_media_items}`, url: m.url, rotacao: [a.rotacaoX, a.rotacaoY, a.rotacaoZ] };
-        });
+        }));
         setBiblioteca(lista);
         if (lista[0]) {
           // Para não começar num ecrã vazio: o primeiro modelo, a rodar
@@ -106,7 +106,7 @@ export default function CriadorVideo() {
 
   const modelos = useCallback(fonte => {
     if (fonte?.origem === 'local') return locais[fonte.chave] ? { url: locais[fonte.chave].url, rotacao: [0, 0, 0] } : null;
-    return biblioteca?.find(m => m.id === fonte?.id) ?? null;
+    return biblioteca?.find(m => m.ids.includes(fonte?.id)) ?? null;
   }, [biblioteca, locais]);
 
   /* O que já abriu: endereço → nomes das animações do ficheiro, ou 'erro' */
@@ -446,7 +446,7 @@ export default function CriadorVideo() {
 
   const saida = tamanhoDeSaida(cena.formato, cena.ficheiro, cena.resolucao);
   const temTrabalhos = p.itens.some(i => i.id === 'meus_trabalhos');
-  const opcoesModelos = (biblioteca ?? []).map(m => ({ valor: m.id, rotulo: m.nome }));
+  const opcoesModelos = (biblioteca ?? []).map(m => ({ valor: m.id, rotulo: m.nome, ids: m.ids }));
   const painelItem = item && (
     <PainelItem
       key={selecao}

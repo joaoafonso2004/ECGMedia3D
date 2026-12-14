@@ -212,7 +212,7 @@ function SeparadorAspeto({ item, onMudar, desativado }) {
 
 /**
  * item:       o objeto, ou a câmara
- * modelos:    [{ valor, rotulo }] da biblioteca, para trocar o modelo
+ * modelos:    [{ valor, rotulo, ids }] da biblioteca, para trocar o modelo
  * clipes:     os nomes das animações que vêm no ficheiro do modelo
  * chao:       { tipo, altura }
  * onInstante: para a pré-visualização e devolve o instante em que ficou
@@ -242,7 +242,7 @@ export default function PainelItem({ item, nome, modelos, clipes = [], duracao, 
 
       {item.tipo === 'modelo' && (
         <select aria-label="Modelo 3D" className={inputCls} disabled={desativado || !modelos.length}
-          value={item.fonte?.origem === 'biblioteca' ? item.fonte.id : ''}
+          value={item.fonte?.origem === 'biblioteca' ? modelos.find(m => m.ids.includes(item.fonte.id))?.valor : ''}
           onChange={e => {
             const id = Number(e.target.value);
             onMudar(o => ({ ...o, clipe: -1, fonte: { origem: 'biblioteca', id }, nome: modelos.find(m => m.valor === id)?.rotulo ?? '' }));
