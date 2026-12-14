@@ -3,8 +3,10 @@
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { MarcaRGB } from '@/components/SiteHeader';
 import BotaoTema from '@/components/BotaoTema';
+import SeletorIdioma from '@/components/SeletorIdioma';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { use, useState } from 'react';
 
 const CAMPO =
@@ -15,12 +17,24 @@ const ROTULO = 'mb-1.5 block text-[13px] font-medium text-tinta-2';
 
 // /auth/callback manda para aqui quando o link do email já não serve
 const AVISOS_DO_LINK = {
-  link: 'O link do email expirou ou já foi usado. Entra com o email e a palavra-passe.',
+  link: 'avisos.linkExpirado',
+};
+
+// Os erros do registo, pelo código que o Supabase devolve (o texto dele vem sempre em inglês)
+const ERROS_DO_REGISTO = {
+  user_already_exists: 'avisos.emailExiste',
+  email_exists: 'avisos.emailExiste',
+  email_address_invalid: 'avisos.emailInvalido',
+  weak_password: 'avisos.palavraPasseFraca',
+  over_email_send_rate_limit: 'avisos.muitosPedidos',
+  over_request_rate_limit: 'avisos.muitosPedidos',
+  signup_disabled: 'avisos.registoFechado',
 };
 
 export default function LoginPage({ searchParams }) {
   const { erro } = use(searchParams);
   const router = useRouter();
+  const t = useTranslations('site.entrada');
   const [isRegister, setIsRegister] = useState(false);
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
@@ -28,7 +42,9 @@ export default function LoginPage({ searchParams }) {
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  // Guardam a chave do texto, e não o texto: assim o aviso também muda de idioma
   const [error, setError] = useState(AVISOS_DO_LINK[erro] ?? '');
+  const [detalheErro, setDetalheErro] = useState('');
   const [success, setSuccess] = useState('');
 
   function mudarModo(registo) {
@@ -48,7 +64,7 @@ export default function LoginPage({ searchParams }) {
     if (isRegister) {
       /* ─── FLUXO DE REGISTO ────────────────────────────────────────── */
       if (!nome.trim()) {
-        setError('O nome é obrigatório para o registo.');
+        setError('avisos.nomeObrigatorio');
         setLoading(false);
         return;
       }
@@ -65,14 +81,15 @@ export default function LoginPage({ searchParams }) {
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        setDetalheErro(signUpError.message);
+        setError(ERROS_DO_REGISTO[signUpError.code] ?? 'avisos.registoFalhou');
         setLoading(false);
         return;
       }
 
       const authUser = signUpData?.user;
       if (!authUser) {
-        setError('Ocorreu um erro ao criar as credenciais.');
+        setError('avisos.credenciais');
         setLoading(false);
         return;
       }
@@ -80,7 +97,7 @@ export default function LoginPage({ searchParams }) {
       // Sem sessão: o Supabase pede confirmação por email. O perfil cria-se
       // quando a pessoa abrir o link (/auth/callback).
       if (!signUpData.session) {
-        setSuccess('Conta criada. Enviámos um email de confirmação: abre o link para entrar.');
+        setSuccess('avisos.confirmar');
         setLoading(false);
         return;
       }
@@ -95,13 +112,14 @@ export default function LoginPage({ searchParams }) {
         }]);
 
       if (perfilError) {
-        setError('Conta criada, mas falhou ao gerar o perfil: ' + perfilError.message);
+        setDetalheErro(perfilError.message);
+        setError('avisos.perfilFalhou');
         setLoading(false);
         return;
       }
 
       // As funções em cada entidade dão-se no painel (Membros); quem se regista começa sem nenhuma
-      setSuccess('Conta criada. A abrir o painel…');
+      setSuccess('avisos.criada');
       router.push('/painel');
       router.refresh();
 
@@ -114,16 +132,16 @@ export default function LoginPage({ searchParams }) {
 
       if (authError) {
         if (authError.message.includes('Email not confirmed')) {
-          setError('Email não confirmado. Abre o email que te enviámos e clica no link de confirmação.');
+          setError('avisos.naoConfirmado');
         } else {
-          setError('Email ou palavra-passe incorretos.');
+          setError('avisos.incorretos');
         }
         setLoading(false);
         return;
       }
 
       if (!authData?.user) {
-        setError('Não foi possível obter o utilizador autenticado.');
+        setError('avisos.semUtilizador');
         setLoading(false);
         return;
       }
@@ -134,15 +152,18 @@ export default function LoginPage({ searchParams }) {
     }
   }
 
-  const titulo = isRegister ? 'Criar conta' : 'Entrar';
+  const titulo = isRegister ? t('criarConta') : t('entrar');
 
   return (
     <div className="flex min-h-dvh flex-col bg-papel text-tinta">
       <div className="contentor flex w-full items-center justify-between pt-5 md:pt-7">
         <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-medium text-tinta-2 hover:text-tinta">
-          <span aria-hidden="true">←</span> Voltar ao site
+          <span aria-hidden="true">←</span> {t('voltar')}
         </Link>
-        <BotaoTema />
+        <div className="flex items-center gap-2.5">
+          <SeletorIdioma />
+          <BotaoTema />
+        </div>
       </div>
 
       <main className="flex flex-1 items-start justify-center px-4 pb-16 pt-8 sm:items-center sm:pt-0">
@@ -155,15 +176,15 @@ export default function LoginPage({ searchParams }) {
           <h1 className="mt-5 text-[28px] font-semibold leading-tight tracking-tight">{titulo}</h1>
           <p className="mt-1 text-[15px] text-tinta-2">
             {isRegister
-              ? 'As contas novas são de aluno. Os gestores são criados pelo administrador.'
-              : 'Entra para submeteres trabalhos ou gerires a tua disciplina.'}
+              ? t('textoCriar')
+              : t('textoEntrar')}
           </p>
 
-          <div role="group" aria-label="Escolher entre entrar e criar conta"
+          <div role="group" aria-label={t('escolher')}
                className="mt-6 grid grid-cols-2 gap-1 rounded-[10px] border border-linha-2 bg-papel p-1">
-            {[[false, 'Entrar'], [true, 'Criar conta']].map(([registo, rotulo]) => (
+            {[[false, t('entrar')], [true, t('criarConta')]].map(([registo, rotulo]) => (
               <button
-                key={rotulo}
+                key={String(registo)}
                 type="button"
                 onClick={() => mudarModo(registo)}
                 aria-pressed={isRegister === registo}
@@ -178,7 +199,7 @@ export default function LoginPage({ searchParams }) {
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {isRegister && (
               <div>
-                <label htmlFor="login-nome" className={ROTULO}>Nome</label>
+                <label htmlFor="login-nome" className={ROTULO}>{t('nome')}</label>
                 <input
                   id="login-nome"
                   type="text"
@@ -186,14 +207,14 @@ export default function LoginPage({ searchParams }) {
                   autoComplete="name"
                   value={nome}
                   onChange={e => setNome(e.target.value)}
-                  placeholder="O teu nome completo"
+                  placeholder={t('nomeExemplo')}
                   className={CAMPO}
                 />
               </div>
             )}
 
             <div>
-              <label htmlFor="login-email" className={ROTULO}>Email</label>
+              <label htmlFor="login-email" className={ROTULO}>{t('email')}</label>
               <input
                 id="login-email"
                 type="email"
@@ -201,13 +222,13 @@ export default function LoginPage({ searchParams }) {
                 autoComplete="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="nome@email.pt"
+                placeholder={t('emailExemplo')}
                 className={CAMPO}
               />
             </div>
 
             <div>
-              <label htmlFor="login-password" className={ROTULO}>Palavra-passe</label>
+              <label htmlFor="login-password" className={ROTULO}>{t('palavraPasse')}</label>
               <div className="relative">
                 <input
                   id="login-password"
@@ -217,7 +238,7 @@ export default function LoginPage({ searchParams }) {
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="Palavra-passe"
+                  placeholder={t('palavraPasse')}
                   aria-describedby={isRegister ? 'login-password-dica' : undefined}
                   className={`${CAMPO} pr-20`}
                 />
@@ -228,11 +249,11 @@ export default function LoginPage({ searchParams }) {
                   aria-controls="login-password"
                   className="absolute inset-y-1 right-1 rounded-[7px] px-3 text-[13px] font-medium text-tinta-2 hover:bg-papel hover:text-tinta"
                 >
-                  {showPassword ? 'Ocultar' : 'Ver'}
+                  {showPassword ? t('ocultar') : t('ver')}
                 </button>
               </div>
               {isRegister && (
-                <p id="login-password-dica" className="mt-1.5 text-[13px] text-cinza">Mínimo de 8 caracteres.</p>
+                <p id="login-password-dica" className="mt-1.5 text-[13px] text-cinza">{t('minimo')}</p>
               )}
             </div>
 
@@ -242,7 +263,7 @@ export default function LoginPage({ searchParams }) {
                      className="mt-px shrink-0 text-ecgm-r">
                   <path d="M6 6l12 12M18 6 6 18" />
                 </svg>
-                <p>{error}</p>
+                <p>{t(error, { erro: detalheErro })}</p>
               </div>
             )}
 
@@ -252,7 +273,7 @@ export default function LoginPage({ searchParams }) {
                      className="mt-px shrink-0 text-ecgm-g">
                   <path d="m5 12.5 4.5 4.5L19 7.5" />
                 </svg>
-                <p>{success}</p>
+                <p>{t(success)}</p>
               </div>
             )}
 
@@ -262,7 +283,7 @@ export default function LoginPage({ searchParams }) {
               className="h-11 w-full rounded-[10px] bg-acao text-[15px] font-medium text-white transition-colors
                          hover:bg-acao-escuro disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? (isRegister ? 'A criar conta…' : 'A entrar…') : titulo}
+              {loading ? (isRegister ? t('aCriar') : t('aEntrar')) : titulo}
             </button>
           </form>
         </div>

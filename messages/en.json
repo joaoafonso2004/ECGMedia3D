@@ -6,7 +6,16 @@
       "titulo": "Light / dark mode"
     },
     "menu": "Menu",
-    "pesquisar": "Search"
+    "pesquisar": "Search",
+    "fechar": "Close",
+    "limparPesquisa": "Clear search",
+    "semTitulo": "Untitled",
+    "tipos": {
+      "imagem": "Image",
+      "video": "Video",
+      "modelo": "3D model",
+      "outro": "File"
+    }
   },
   "site": {
     "meta": {
@@ -64,6 +73,145 @@
         "titulo": "Student and teacher area",
         "texto": "Students submit their work. Teachers manage their courses and approve what becomes public.",
         "entrar": "Sign in to the platform"
+      }
+    },
+    "caminho": {
+      "titulo": "Breadcrumb",
+      "inicio": "Home"
+    },
+    "entidade": {
+      "semProgramas": "There are no {programas} in this {entidade} yet."
+    },
+    "programa": {
+      "descricao": "{modulos} of the {nome} {programa}",
+      "erro": "The list of {modulos} could not be loaded.",
+      "ordem": "Order",
+      "limparFiltros": "Clear filters",
+      "algunsDe": "{n} of {total}",
+      "cartao": {
+        "parar": "Stop",
+        "ver3d": "View 3D",
+        "pararModelo": "Stop the 3D model of {nome}",
+        "verModelo": "View the 3D model of {nome}"
+      }
+    },
+    "modulo": {
+      "descricao": "{projetos} of the {nome} {modulo}",
+      "conteudo": "Content",
+      "daComunidade": "community {biblioteca}",
+      "projetosDoModulo": "{projetos} in this {modulo}",
+      "semProjetos": "There are no {projetos} in this {modulo} yet.",
+      "individuaisAprovados": "approved individual {trabalhos}",
+      "semTrabalhos": "There are no approved {trabalhos} in this {modulo}'s {biblioteca} yet.",
+      "por": "By {autor}"
+    },
+    "projeto": {
+      "naoEncontrado": "Project not found",
+      "autores": "Authors",
+      "semDescricao": "No description.",
+      "voltar": "Back to the {modulo}",
+      "ficheiros": "{projeto} files",
+      "anexos": "{n, plural, one {# attachment} other {# attachments}}",
+      "modelo": "3D model: {titulo}"
+    },
+    "galeria": {
+      "ampliar": "Enlarge",
+      "aPreparar": "Preparing the viewer…",
+      "abrirFicheiro": "Open file",
+      "anterior": "Previous",
+      "seguinte": "Next",
+      "submetidoPor": "Submitted by {autor}",
+      "dicaSetas": "Use the arrows to switch",
+      "dicaDeslizar": "Swipe sideways to switch"
+    },
+    "visualizador": {
+      "aCarregar": "Loading 3D model…",
+      "falhou": "The 3D model could not be loaded.",
+      "tentar": "Try again",
+      "carregar": "Load 3D model",
+      "carregarComTamanho": "Load 3D model ({tamanho})",
+      "dicaToque": "Drag: rotate · Pinch: zoom · Double tap: reset",
+      "dicaRato": "Drag: rotate · Mouse wheel: zoom",
+      "ecraInteiro": "Full screen",
+      "sairEcraInteiro": "Exit full screen",
+      "rodarSozinho": "Rotate automatically",
+      "rodar": "Rotate",
+      "aproximar": "Zoom +",
+      "afastar": "Zoom −",
+      "repor": "Reset view",
+      "formato": "3D model (GLB)"
+    },
+    "pesquisa": {
+      "titulo": "Search",
+      "descricao": "Search across all institutions: projects, student work, courses, authors and programmes.",
+      "procurar": "Projects, courses, authors…",
+      "aPesquisar": "Searching",
+      "tipo": "Result type",
+      "grupos": {
+        "tudo": "All",
+        "projetos": "Projects",
+        "disciplinas": "Courses",
+        "autores": "Authors",
+        "programas": "Programmes"
+      },
+      "projeto": "Project",
+      "trabalhoDeAluno": "Student work",
+      "por": "by <autor></autor>",
+      "trabalhos": "{n, plural, one {# work} other {# works}}",
+      "eMais": "and {n} more",
+      "verTodos": "View {n}",
+      "erro": "The search could not be completed.",
+      "experimente": "Try",
+      "minimo": "Type at least 2 letters.",
+      "semResultados": "No results for “{termo}”.",
+      "outraPalavra": "Try another word, or the name of a course or an author.",
+      "resultados": "{n, plural, one {# result} other {# results}} for {termo}"
+    },
+    "erros": {
+      "codigo404": "Error 404",
+      "naoEncontrada": "Page not found",
+      "naoEncontradaTexto": "The address may be wrong, or the content was removed or has moved.",
+      "irInicio": "Go to the home page",
+      "pesquisar": "Search the platform",
+      "erro": "Error",
+      "correuMal": "Something went wrong",
+      "correuMalTexto": "This page could not be loaded. Try again in a moment.",
+      "tentar": "Try again",
+      "codigo": "Code: {codigo}"
+    },
+    "entrada": {
+      "voltar": "Back to the site",
+      "entrar": "Sign in",
+      "criarConta": "Create account",
+      "textoEntrar": "Sign in to submit your work or manage your course.",
+      "textoCriar": "New accounts are student accounts. Managers are added by the administrator.",
+      "escolher": "Choose between signing in and creating an account",
+      "nome": "Name",
+      "nomeExemplo": "Your full name",
+      "email": "Email",
+      "emailExemplo": "name@email.com",
+      "palavraPasse": "Password",
+      "minimo": "At least 8 characters.",
+      "ver": "Show",
+      "ocultar": "Hide",
+      "aEntrar": "Signing in…",
+      "aCriar": "Creating account…",
+      "avisos": {
+        "linkExpirado": "The email link has expired or was already used. Sign in with your email and password.",
+        "nomeObrigatorio": "Your name is required to create an account.",
+        "credenciais": "Something went wrong while creating your credentials.",
+        "perfilFalhou": "Account created, but the profile could not be set up: {erro}",
+        "registoFalhou": "The account could not be created: {erro}",
+        "emailExiste": "There is already an account with this email. Sign in with your password.",
+        "emailInvalido": "This email is not valid.",
+        "palavraPasseFraca": "The password is weak. Choose another one, with at least 8 characters.",
+        "muitosPedidos": "Too many requests. Wait a moment and try again.",
+        "registoFechado": "New account registration is closed.",
+        "naoConfirmado": "Email not confirmed. Open the email we sent you and click the confirmation link.",
+        "incorretos": "Incorrect email or password.",
+        "semUtilizador": "The signed-in user could not be found.",
+        "confirmar": "Account created. We sent you a confirmation email: open the link to sign in.",
+        "criada": "Account created. Opening the dashboard…"
       }
     }
   }

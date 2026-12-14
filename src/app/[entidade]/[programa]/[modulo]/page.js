@@ -1,12 +1,13 @@
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import GaleriaDisciplina from '@/components/GaleriaDisciplina';
 import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
-import { maiuscula, doTermo } from '@/lib/terminologia';
+import { maiuscula, minuscula } from '@/lib/terminologia';
 
 export const dynamic = 'force-dynamic'; // Força a atualização em tempo real sem cache estática
 
@@ -56,9 +57,15 @@ export async function generateMetadata({ params }) {
   ]);
   if (!modulo) return { title: `${programa.nome ?? programa.codigo} — ECGMedia3D` };
 
+  const t = await getTranslations('site.modulo');
   return {
     title: `${modulo.nome} — ECGMedia3D`,
-    description: modulo.descricao ?? `${maiuscula(termos.projeto.plural)} ${doTermo(termos.modulo)} ${modulo.nome}`,
+    description: modulo.descricao ?? t('descricao', {
+      projetos: maiuscula(termos.projeto.plural),
+      modulo: minuscula(termos.modulo.singular),
+      genero: termos.modulo.genero,
+      nome: modulo.nome,
+    }),
   };
 }
 
@@ -95,7 +102,6 @@ export default async function ModuloPage({ params, searchParams }) {
         <section className="border-b border-linha pb-8 pt-7">
           <Localizacao
             itens={[
-              { href: '/', label: 'Início' },
               { href: `/${entidadeSlug}`, label: entidade.nome },
               { href: caminhoPrograma, label: programa.codigo ?? programa.nome },
               { label: modulo.nome },

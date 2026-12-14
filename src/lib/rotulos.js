@@ -39,9 +39,11 @@ export function agrupamentos(termos = null, config = null) {
 /** Os de uma escola, quando a página não diz outros */
 export const AGRUPAMENTOS_PADRAO = agrupamentos();
 
-/** "2.º ano", "Piso 2"; sem valor: "Sem ano", "Sem piso" */
+const emIngles = g => g.termo.idioma === 'en';
+
+/** "2.º ano", "Piso 2"; sem valor: "Sem ano", "Sem piso" · "2nd year", "No year" */
 export function rotuloAno(ano, g = AGRUPAMENTOS_PADRAO.g1) {
-  if (vazio(ano)) return `Sem ${minuscula(g.termo.singular)}`;
+  if (vazio(ano)) return `${emIngles(g) ? 'No' : 'Sem'} ${minuscula(g.termo.singular)}`;
   return numero(ano) ? rotuloGrupo(g.termo, Number(ano), g.formato) : String(ano);
 }
 
@@ -50,10 +52,11 @@ export function rotuloSemestre(semestre, g = AGRUPAMENTOS_PADRAO.g2) {
   return rotuloAno(semestre, g);
 }
 
-/** Versão curta para os filtros: "1.º sem." (os outros nomes ficam inteiros) */
+/** Versão curta para os filtros: "1.º sem." · "1st sem." (os outros nomes ficam inteiros) */
 export function rotuloSemestreCurto(semestre, g = AGRUPAMENTOS_PADRAO.g2) {
-  const semestres = g.termo.singular === 'Semestre' && g.formato === 'ordinal';
-  return semestres && numero(semestre) ? `${Number(semestre)}.º sem.` : rotuloSemestre(semestre, g);
+  const semestres = g.termo.singular === (emIngles(g) ? 'Semester' : 'Semestre') && g.formato === 'ordinal';
+  if (!semestres || !numero(semestre)) return rotuloSemestre(semestre, g);
+  return rotuloGrupo({ ...g.termo, singular: 'sem.' }, Number(semestre));
 }
 
 /** "2.º ano · 1.º semestre", "Piso 2": só com os valores que existem e os agrupamentos ligados */

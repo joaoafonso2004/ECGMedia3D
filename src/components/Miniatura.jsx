@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- endereços externos (R2, Supabase, outros sites) */
-import { tipoMedia, NOME_TIPO } from '@/lib/media';
+import { useTranslations } from 'next-intl';
+import { tipoMedia } from '@/lib/media';
 import { IconeCubo, IconePlay } from './Icones';
 
 /**
@@ -7,6 +8,8 @@ import { IconeCubo, IconePlay } from './Icones';
  * Os modelos 3D não têm imagem: mostram um ícone, e abrem no visualizador.
  */
 export default function Miniatura({ item, className = '' }) {
+  const t = useTranslations('site.galeria');
+  const nomeTipo = useTranslations('comum.tipos');
   const tipo = tipoMedia(item);
 
   return (
@@ -29,12 +32,12 @@ export default function Miniatura({ item, className = '' }) {
       {(tipo === 'modelo' || tipo === 'outro') && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-tinta-2">
           <IconeCubo tamanho={34} espessura={1.4} />
-          <span className="text-xs font-medium">{NOME_TIPO[tipo]}</span>
+          <span className="text-xs font-medium">{nomeTipo(tipo)}</span>
         </span>
       )}
 
       <span className="absolute inset-0 grid place-items-center bg-tinta/0 opacity-0 transition group-hover:bg-tinta/25 group-hover:opacity-100 group-focus-visible:bg-tinta/25 group-focus-visible:opacity-100">
-        <span className="rounded-full bg-tinta px-3.5 py-1.5 text-xs font-medium text-papel">Ampliar</span>
+        <span className="rounded-full bg-tinta px-3.5 py-1.5 text-xs font-medium text-papel">{t('ampliar')}</span>
       </span>
     </div>
   );

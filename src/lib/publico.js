@@ -7,9 +7,11 @@
  */
 
 import { cache } from 'react';
+import { getLocale } from 'next-intl/server';
 import { supabase } from '@/lib/supabase';
-import { getTermos } from '@/lib/terminologia';
-import { agrupamentos } from '@/lib/rotulos';
+import { getLinhasTerminologia, getTermos, resolverTermos } from '@/lib/terminologia';
+import { agrupamentos, anoSemestre } from '@/lib/rotulos';
+import { idiomaDoLocale } from '@/lib/idiomas';
 
 /** O código vem do URL: % e _ não podem funcionar como curingas no ilike */
 const literal = texto => String(texto).replace(/[\\%_]/g, '\\$&');
@@ -42,7 +44,8 @@ export const getModulo = cache(async (idPrograma, parametro) => {
   return error ? null : data;
 });
 
-export const getTermosDe = cache(entidade => getTermos(supabase, entidade));
+/** Os termos da entidade, no idioma escolhido no site */
+export const getTermosDe = cache(async entidade => getTermos(supabase, entidade, idiomaDoLocale(await getLocale())));
 
 /** Os agrupamentos dos módulos (ano e semestre, piso…), conforme o tipo da entidade */
 export const getAgrupamentos = cache(async entidade => {
@@ -54,3 +57,26 @@ export const getAgrupamentos = cache(async entidade => {
   }
   return agrupamentos(termos, config);
 });
+
+/**
+ * Onde está cada módulo, para os resultados da pesquisa: "ECGM · 2.º ano",
+ * "SC · Piso 1" · "ECGM · 2nd year". A função pesquisar() da base de dados só
+ * o sabe dizer em português e com o ano de uma escola; aqui usam-se os termos
+ * e os agrupamentos do tipo de cada entidade. Devolve { [id_modulo]: texto }.
+ */
+export async function getDetalhesDosModulos(ids) {
+  if (ids.length === 0) return {};
+  const idioma = idiomaDoLocale(await getLocale());
+  const [{ data: modulos }, { data: tipos }, linhas] = await Promise.all([
+    supabase.from('modulo').select('id_modulo, ano, semestre, programa ( codigo, entidade ( id_entidade, tipo ) )').in('id_modulo', ids),
+    supabase.from('tipos_entidade').select('slug, config'),
+    getLinhasTerminologia(supabase, idioma),
+  ]);
+
+  return Object.fromEntries((modulos ?? []).map(m => {
+    const entidade = m.programa?.entidade ?? null;
+    const config = tipos?.find(t => t.slug === entidade?.tipo)?.config ?? null;
+    const grupos = agrupamentos(resolverTermos(linhas, entidade, idioma), config);
+    return [m.id_modulo, [m.programa?.codigo, anoSemestre(m.ano, m.semestre, grupos)].filter(Boolean).join(' · ')];
+  }));
+}

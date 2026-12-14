@@ -3,11 +3,12 @@
 /* eslint-disable @next/next/no-img-element -- endereços externos (R2, Supabase, outros sites) */
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import Lightbox from './Lightbox';
 import Miniatura from './Miniatura';
 import { IconeCubo } from './Icones';
 import { tipoDoUrl } from '@/lib/media';
-import { resolverTermos, contar, maiuscula, minuscula, publicados, doTermo, nesteTermo, verUm } from '@/lib/terminologia';
+import { resolverTermos, contar, maiuscula, minuscula, publicados, verUm } from '@/lib/terminologia';
 
 /** Imagem do cartão de projeto (projeto_url pode ser imagem, vídeo ou GLB) */
 function CapaProjeto({ projeto }) {
@@ -30,6 +31,8 @@ function CapaProjeto({ projeto }) {
 }
 
 function CartaoProjeto({ projeto, href, t }) {
+  const texto = useTranslations('site.projeto');
+
   return (
     <article
       className="group relative flex flex-col rounded-xl border border-linha bg-superficie transition-colors hover:border-tinta
@@ -49,7 +52,7 @@ function CartaoProjeto({ projeto, href, t }) {
           <p className="min-w-0 text-sm text-tinta-2">
             {projeto.autores && (
               <>
-                <span className="mr-1.5 text-[11px] font-medium uppercase tracking-wide text-cinza">Autores</span>
+                <span className="mr-1.5 text-[11px] font-medium uppercase tracking-wide text-cinza">{texto('autores')}</span>
                 {projeto.autores}
               </>
             )}
@@ -78,6 +81,8 @@ function Vazio({ children }) {
  */
 export default function GaleriaDisciplina({ projetos = [], comunidade = [], base = '', abrirId = null, termos = null }) {
   const t = termos ?? resolverTermos();
+  const texto = useTranslations('site.modulo');
+  const comum = useTranslations('comum');
 
   const itens = comunidade.map(i => ({
     id: i.id_media_items,
@@ -93,12 +98,13 @@ export default function GaleriaDisciplina({ projetos = [], comunidade = [], base
   const botoes = useRef({});
 
   // Com os termos do tipo: "Biblioteca" e "trabalhos" numa escola, "Arquivo" e "submissões" num hospital
-  const aprovados = t.trabalho.genero === 'f' ? 'aprovadas' : 'aprovados';
-  const naBiblioteca = `${t.biblioteca.genero === 'f' ? 'na' : 'no'} ${minuscula(t.biblioteca.singular)}`;
+  const biblioteca = minuscula(t.biblioteca.singular);
+  const modulo = minuscula(t.modulo.singular);
+  const trabalhos = minuscula(t.trabalho.plural);
 
   const separadores = [
     { chave: 'projetos', curto: maiuscula(t.projeto.plural), longo: publicados(t.projeto), n: projetos.length },
-    { chave: 'biblioteca', curto: t.biblioteca.singular, longo: `${t.biblioteca.singular} da comunidade`, n: itens.length },
+    { chave: 'biblioteca', curto: t.biblioteca.singular, longo: maiuscula(texto('daComunidade', { biblioteca })), n: itens.length },
   ];
 
   /* Setas do teclado mudam de separador (padrão ARIA de tabs) */
@@ -114,7 +120,7 @@ export default function GaleriaDisciplina({ projetos = [], comunidade = [], base
       {/* ── Separadores ────────────────────────────────────────── */}
       <div
         role="tablist"
-        aria-label="Conteúdo"
+        aria-label={texto('conteudo')}
         onKeyDown={teclaSeparador}
         className="grid grid-cols-2 gap-1 rounded-xl border border-linha-2 bg-superficie p-1
                    sm:flex sm:gap-8 sm:rounded-none sm:border-0 sm:border-b sm:border-linha sm:bg-transparent sm:p-0"
@@ -155,11 +161,13 @@ export default function GaleriaDisciplina({ projetos = [], comunidade = [], base
         className="pt-6"
       >
         <div className="mb-4 flex items-center justify-between gap-4">
-          <p className="text-sm font-medium text-tinta-2">{maiuscula(t.projeto.plural)} {doTermo(t.modulo)}</p>
+          <p className="text-sm font-medium text-tinta-2">
+            {texto('projetosDoModulo', { projetos: maiuscula(t.projeto.plural), modulo, genero: t.modulo.genero })}
+          </p>
           <span className="rounded-md border border-linha-2 px-2 py-0.5 text-xs text-cinza">{contar(t.projeto, projetos.length)}</span>
         </div>
         {projetos.length === 0 ? (
-          <Vazio>{`Ainda não há ${minuscula(publicados(t.projeto))} ${nesteTermo(t.modulo)}.`}</Vazio>
+          <Vazio>{texto('semProjetos', { projetos: minuscula(publicados(t.projeto)), modulo, genero: t.modulo.genero })}</Vazio>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projetos.map(p => (
@@ -178,13 +186,22 @@ export default function GaleriaDisciplina({ projetos = [], comunidade = [], base
         className="pt-6"
       >
         <div className="mb-4 flex items-center justify-between gap-4">
-          <p className="text-sm font-medium text-tinta-2">{maiuscula(t.trabalho.plural)} individuais {aprovados}</p>
+          <p className="text-sm font-medium text-tinta-2">
+            {maiuscula(texto('individuaisAprovados', { trabalhos, genero: t.trabalho.genero }))}
+          </p>
           <span className="rounded-md border border-linha-2 px-2 py-0.5 text-xs text-cinza">
             {contar(t.trabalho, itens.length)}
           </span>
         </div>
         {itens.length === 0 ? (
-          <Vazio>{`Ainda não há ${minuscula(t.trabalho.plural)} ${aprovados} ${naBiblioteca} ${doTermo(t.modulo)}.`}</Vazio>
+          <Vazio>
+            {texto('semTrabalhos', {
+              trabalhos, biblioteca, modulo,
+              genero: t.trabalho.genero,
+              generoBiblioteca: t.biblioteca.genero,
+              generoModulo: t.modulo.genero,
+            })}
+          </Vazio>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {itens.map((item, i) => (
@@ -195,8 +212,8 @@ export default function GaleriaDisciplina({ projetos = [], comunidade = [], base
                   className="group block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-acao/30"
                 >
                   <Miniatura item={item} />
-                  <span className="mt-2.5 block truncate font-medium">{item.titulo || 'Sem título'}</span>
-                  {item.autor && <span className="block truncate text-sm text-cinza">Por {item.autor}</span>}
+                  <span className="mt-2.5 block truncate font-medium">{item.titulo || comum('semTitulo')}</span>
+                  {item.autor && <span className="block truncate text-sm text-cinza">{texto('por', { autor: item.autor })}</span>}
                 </button>
               </li>
             ))}

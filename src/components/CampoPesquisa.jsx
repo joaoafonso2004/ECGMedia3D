@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
 /**
  * Campo da página de pesquisa: os resultados atualizam-se enquanto se
@@ -9,6 +10,8 @@ import { useRouter } from 'next/navigation';
  */
 export default function CampoPesquisa({ termoInicial = '' }) {
   const router = useRouter();
+  const t = useTranslations('site.pesquisa');
+  const comum = useTranslations('comum');
   const [valor, setValor] = useState(termoInicial);
   const [focado, setFocado] = useState(false);
   const [visto, setVisto] = useState(termoInicial);
@@ -21,8 +24,8 @@ export default function CampoPesquisa({ termoInicial = '' }) {
   }
 
   function pesquisar(texto) {
-    const t = texto.trim();
-    const url = t ? `/pesquisa?q=${encodeURIComponent(t)}` : '/pesquisa';
+    const termo = texto.trim();
+    const url = termo ? `/pesquisa?q=${encodeURIComponent(termo)}` : '/pesquisa';
     iniciar(() => router.replace(url, { scroll: false }));
   }
 
@@ -40,7 +43,7 @@ export default function CampoPesquisa({ termoInicial = '' }) {
       onSubmit={e => { e.preventDefault(); pesquisar(valor); }}
       className="relative"
     >
-      <label htmlFor="pesquisa-termo" className="sr-only">Pesquisar</label>
+      <label htmlFor="pesquisa-termo" className="sr-only">{comum('pesquisar')}</label>
       <svg
         aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-cinza"
@@ -59,7 +62,7 @@ export default function CampoPesquisa({ termoInicial = '' }) {
         autoComplete="off"
         spellCheck="false"
         enterKeyHint="search"
-        placeholder="Projetos, disciplinas, autores…"
+        placeholder={t('procurar')}
         className="h-14 w-full rounded-xl border border-linha-2 bg-superficie pl-12 pr-24 text-lg text-tinta
                    placeholder:text-cinza focus:border-acao focus:outline-none focus:ring-3 focus:ring-acao/15
                    [&::-webkit-search-cancel-button]:appearance-none"
@@ -67,7 +70,7 @@ export default function CampoPesquisa({ termoInicial = '' }) {
       <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
         {aPesquisar && (
           <span
-            role="status" aria-label="A pesquisar"
+            role="status" aria-label={t('aPesquisar')}
             className="size-4 animate-spin rounded-full border-2 border-acao/25 border-t-acao"
           />
         )}
@@ -75,7 +78,7 @@ export default function CampoPesquisa({ termoInicial = '' }) {
           <button
             type="button"
             onClick={() => { setValor(''); pesquisar(''); }}
-            aria-label="Limpar pesquisa"
+            aria-label={comum('limparPesquisa')}
             className="grid size-9 place-items-center rounded-lg text-cinza hover:bg-mosaico hover:text-tinta"
           >
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { useModelViewer, ancoraDoPalco } from '@/context/ModelViewerContext';
 import { resolverTermos, ver, contar, aindaSem } from '@/lib/terminologia';
 import { useToque } from '@/lib/useMedia';
@@ -19,6 +20,7 @@ import { IconeCubo, IconeParar } from './Icones';
  */
 export default function DisciplinaCard({ disciplina, basePath = '', termos = null }) {
   const t = termos ?? resolverTermos();
+  const texto = useTranslations('site.programa.cartao');
   const { activeModel, setActiveModel } = useModelViewer();
   const toque = useToque();
   const palcoRef = useRef(null);
@@ -154,11 +156,11 @@ export default function DisciplinaCard({ disciplina, basePath = '', termos = nul
             type="button"
             onClick={() => (ativo ? esconderModelo() : mostrarModelo('toque'))}
             aria-pressed={ativo}
-            aria-label={ativo ? `Parar o modelo 3D de ${nome}` : `Ver o modelo 3D de ${nome}`}
+            aria-label={ativo ? texto('pararModelo', { nome }) : texto('verModelo', { nome })}
             className="absolute bottom-3 right-3 z-[45] inline-flex h-10 items-center gap-1.5 rounded-full border border-linha-2
                        bg-superficie px-4 text-sm font-medium text-tinta shadow-sm"
           >
-            {ativo ? <><IconeParar tamanho={14} />Parar</> : <><IconeCubo tamanho={16} />Ver 3D</>}
+            {ativo ? <><IconeParar tamanho={14} />{texto('parar')}</> : <><IconeCubo tamanho={16} />{texto('ver3d')}</>}
           </button>
         )}
       </div>

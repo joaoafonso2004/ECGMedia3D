@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
@@ -9,7 +10,7 @@ import FicheirosProjeto from '@/components/FicheirosProjeto';
 import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
 import { tipoDoUrl, tipoMedia } from '@/lib/media';
-import { aoTermo } from '@/lib/terminologia';
+import { minuscula } from '@/lib/terminologia';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,13 +38,15 @@ export async function generateMetadata({ params }) {
   const { projeto: projetoId } = await params;
   const projeto = await getProjeto(projetoId);
 
-  if (!projeto) return { title: 'Projeto não encontrado — ECGMedia3D' };
+  const t = await getTranslations('site.projeto');
+  if (!projeto) return { title: `${t('naoEncontrado')} — ECGMedia3D` };
   return { title: `${projeto.titulo} — ECGMedia3D`, description: projeto.descricao };
 }
 
 /* ─── Página ────────────────────────────────────────────────────── */
 export default async function ProjetoPage({ params }) {
   const { entidade: entidadeSlug, programa: programaSlug, modulo: moduloSlug, projeto: projetoId } = await params;
+  const t = await getTranslations('site.projeto');
 
   /* Validações em cadeia: o projeto tem de pertencer ao módulo do URL */
   const entidade = await getEntidade(entidadeSlug);
@@ -76,7 +79,7 @@ export default async function ProjetoPage({ params }) {
 
   const voltar = (
     <Link href={caminhoModulo} className="botao h-11 px-5">
-      <span aria-hidden="true">←</span> Voltar {aoTermo(termos.modulo)}
+      <span aria-hidden="true">←</span> {t('voltar', { modulo: minuscula(termos.modulo.singular), genero: termos.modulo.genero })}
     </Link>
   );
 
@@ -88,7 +91,6 @@ export default async function ProjetoPage({ params }) {
         <Localizacao
           voltar
           itens={[
-            { href: '/', label: 'Início' },
             { href: `/${entidadeSlug}`, label: entidade.nome },
             { href: `/${entidadeSlug}/${programaSlug}`, label: programa.codigo ?? programa.nome },
             { href: caminhoModulo, label: modulo.nome },
@@ -111,7 +113,7 @@ export default async function ProjetoPage({ params }) {
 
             {projeto.autores && (
               <p className="mt-4 inline-flex flex-wrap items-baseline gap-x-2 rounded-full border border-linha-2 bg-superficie px-3.5 py-1.5 text-sm">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-cinza">Autores</span>
+                <span className="text-[11px] font-medium uppercase tracking-wide text-cinza">{t('autores')}</span>
                 {projeto.autores}
               </p>
             )}
@@ -119,7 +121,7 @@ export default async function ProjetoPage({ params }) {
             {projeto.descricao ? (
               <p className="mt-5 max-w-[60ch] whitespace-pre-line text-[17px] leading-relaxed text-tinta-2">{projeto.descricao}</p>
             ) : (
-              <p className="mt-5 text-sm text-cinza">Sem descrição.</p>
+              <p className="mt-5 text-sm text-cinza">{t('semDescricao')}</p>
             )}
 
             <div className="mt-8 hidden lg:block">{voltar}</div>

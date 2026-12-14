@@ -1,22 +1,25 @@
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 import { supabase } from '@/lib/supabase';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import CampoPesquisa from '@/components/CampoPesquisa';
+import { getDetalhesDosModulos } from '@/lib/publico';
 
 export const dynamic = 'force-dynamic';
 
-/* Tipos de resultado da função pesquisar() agrupados como aparecem na página.
+/* Tipos de resultado da função pesquisar() agrupados como aparecem na página
+   (os títulos estão nas mensagens, em site.pesquisa.grupos).
    As cores do curso (R, G, B) distinguem projetos, disciplinas e autores. */
 const GRUPOS = [
-  { chave: 'projetos',    titulo: 'Projetos',    tipos: ['projeto', 'trabalho'], resumo: 6, cor: 'bg-ecgm-r' },
-  { chave: 'disciplinas', titulo: 'Disciplinas', tipos: ['disciplina'],          resumo: 5, cor: 'bg-ecgm-g' },
-  { chave: 'autores',     titulo: 'Autores',     tipos: ['autor'],               resumo: 4, cor: 'bg-ecgm-b' },
-  { chave: 'programas',   titulo: 'Programas',   tipos: ['programa'],            resumo: 3, cor: 'bg-tinta'  },
+  { chave: 'projetos',    tipos: ['projeto', 'trabalho'], resumo: 6, cor: 'bg-ecgm-r' },
+  { chave: 'disciplinas', tipos: ['disciplina'],          resumo: 5, cor: 'bg-ecgm-g' },
+  { chave: 'autores',     tipos: ['autor'],               resumo: 4, cor: 'bg-ecgm-b' },
+  { chave: 'programas',   tipos: ['programa'],            resumo: 3, cor: 'bg-tinta'  },
 ];
 
 const primeiro = v => (Array.isArray(v) ? v[0] : v) ?? '';
-const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 /* ─── Fetch ─────────────────────────────────────────────────────── */
 async function pesquisar(termo) {
@@ -26,7 +29,12 @@ async function pesquisar(termo) {
     console.error('[Supabase] Erro na pesquisa:', error.message);
     return { resultados: [], erro: error.message };
   }
-  return { resultados: data ?? [], erro: null };
+
+  // As disciplinas dizem o ano e o semestre (ou o piso…) no idioma do site
+  const idDe = r => (r.tipo === 'disciplina' ? Number(r.caminho?.split('/').pop()) || null : null);
+  const resultados = data ?? [];
+  const detalhes = await getDetalhesDosModulos(resultados.map(idDe).filter(Boolean));
+  return { resultados: resultados.map(r => ({ ...r, detalhe: detalhes[idDe(r)] ?? r.detalhe })), erro: null };
 }
 
 async function getSugestoes() {
@@ -37,7 +45,8 @@ async function getSugestoes() {
 /* ─── Metadata ──────────────────────────────────────────────────── */
 export async function generateMetadata({ searchParams }) {
   const termo = primeiro((await searchParams).q).trim();
-  return { title: termo ? `${termo} — Pesquisa — ECGMedia3D` : 'Pesquisa — ECGMedia3D' };
+  const t = await getTranslations('site.pesquisa');
+  return { title: [termo, t('titulo'), 'ECGMedia3D'].filter(Boolean).join(' — ') };
 }
 
 /* ─── Destaque do termo no texto (ignora acentos e maiúsculas) ─── */
@@ -70,6 +79,8 @@ function Destaque({ texto, termo }) {
 
 /* ─── Resultados ────────────────────────────────────────────────── */
 function CartaoProjeto({ r, termo }) {
+  const t = useTranslations('site.pesquisa');
+
   return (
     <Link
       href={r.caminho}
@@ -86,7 +97,7 @@ function CartaoProjeto({ r, termo }) {
           </span>
         )}
         <span className="absolute left-2.5 top-2.5 rounded-md bg-superficie/90 px-2 py-0.5 text-xs font-medium text-tinta-2 backdrop-blur">
-          {r.tipo === 'trabalho' ? 'Trabalho de aluno' : 'Projeto'}
+          {r.tipo === 'trabalho' ? t('trabalhoDeAluno') : t('projeto')}
         </span>
       </span>
       <span className="flex flex-1 flex-col p-4">
@@ -95,7 +106,7 @@ function CartaoProjeto({ r, termo }) {
         </span>
         {r.autores && (
           <span className="mt-1 line-clamp-1 text-sm text-tinta-2">
-            por <Destaque texto={r.autores} termo={termo} />
+            {t.rich('por', { autor: () => <Destaque texto={r.autores} termo={termo} /> })}
           </span>
         )}
         {r.detalhe && <span className="mt-auto pt-3 text-[13px] text-cinza">{r.detalhe}</span>}
@@ -124,6 +135,7 @@ function LinhaResultado({ r, termo, cor }) {
 }
 
 function CartaoAutor({ r, termo }) {
+  const t = useTranslations('site.pesquisa');
   const trabalhos = r.trabalhos ?? [];
   const mostrados = trabalhos.slice(0, 4);
   return (
@@ -133,21 +145,21 @@ function CartaoAutor({ r, termo }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold leading-snug tracking-tight"><Destaque texto={r.titulo} termo={termo} /></p>
-        <p className="text-sm text-cinza">{r.detalhe}</p>
+        <p className="text-sm text-cinza">{t('trabalhos', { n: trabalhos.length })}</p>
         <ul className="mt-2.5 flex flex-wrap gap-1.5">
-          {mostrados.map((t, i) => (
-            <li key={`${t.caminho}-${i}`}>
+          {mostrados.map((m, i) => (
+            <li key={`${m.caminho}-${i}`}>
               <Link
-                href={t.caminho}
+                href={m.caminho}
                 className="inline-flex max-w-full rounded-md border border-linha bg-papel px-2 py-1 text-[13px] text-tinta-2
                            hover:border-acao hover:text-acao"
               >
-                <span className="truncate">{t.titulo}</span>
+                <span className="truncate">{m.titulo}</span>
               </Link>
             </li>
           ))}
           {trabalhos.length > mostrados.length && (
-            <li className="px-1 py-1 text-[13px] text-cinza">e mais {trabalhos.length - mostrados.length}</li>
+            <li className="px-1 py-1 text-[13px] text-cinza">{t('eMais', { n: trabalhos.length - mostrados.length })}</li>
           )}
         </ul>
       </div>
@@ -156,6 +168,7 @@ function CartaoAutor({ r, termo }) {
 }
 
 function Grupo({ grupo, itens, termo, completo }) {
+  const t = useTranslations('site.pesquisa');
   const visiveis = completo ? itens : itens.slice(0, grupo.resumo);
   const lista = grupo.chave === 'projetos'
     ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
@@ -166,7 +179,7 @@ function Grupo({ grupo, itens, termo, completo }) {
       <div className="mb-4 flex items-baseline justify-between gap-4">
         <h2 id={`grupo-${grupo.chave}`} className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
           <span aria-hidden="true" className={`size-2.5 rounded-full ${grupo.cor}`} />
-          {grupo.titulo}
+          {t(`grupos.${grupo.chave}`)}
           <span className="text-base font-normal text-cinza">{itens.length}</span>
         </h2>
         {!completo && itens.length > visiveis.length && (
@@ -174,7 +187,7 @@ function Grupo({ grupo, itens, termo, completo }) {
             href={`/pesquisa?q=${encodeURIComponent(termo)}&tipo=${grupo.chave}`}
             className="text-[15px] font-medium text-acao hover:underline"
           >
-            Ver {itens.length}
+            {t('verTodos', { n: itens.length })}
           </Link>
         )}
       </div>
@@ -192,6 +205,7 @@ function Grupo({ grupo, itens, termo, completo }) {
 
 /* ─── Página ────────────────────────────────────────────────────── */
 export default async function PesquisaPage({ searchParams }) {
+  const t = await getTranslations('site.pesquisa');
   const params = await searchParams;
   const termo = primeiro(params.q).trim().slice(0, 100);
   const filtro = GRUPOS.find(g => g.chave === primeiro(params.tipo)) ?? null;
@@ -216,8 +230,8 @@ export default async function PesquisaPage({ searchParams }) {
 
       <main className="contentor">
         <section className="max-w-3xl pt-10 md:pt-14">
-          <h1 className="text-[clamp(30px,3.4vw,48px)] font-semibold leading-[1.05] tracking-[-0.035em]">Pesquisa</h1>
-          <p className="mt-2 text-tinta-2">Procura em todas as instituições: projetos, trabalhos dos alunos, disciplinas, autores e programas.</p>
+          <h1 className="text-[clamp(30px,3.4vw,48px)] font-semibold leading-[1.05] tracking-[-0.035em]">{t('titulo')}</h1>
+          <p className="mt-2 text-tinta-2">{t('descricao')}</p>
           <div className="mt-6">
             <CampoPesquisa termoInicial={termo} />
           </div>
@@ -225,8 +239,8 @@ export default async function PesquisaPage({ searchParams }) {
 
         {/* Filtros por tipo */}
         {total > 0 && (
-          <nav aria-label="Tipo de resultado" className="mt-6 flex flex-wrap gap-2">
-            {[{ chave: '', titulo: 'Tudo', n: total }, ...grupos.map(({ grupo, itens }) => ({ ...grupo, n: itens.length }))]
+          <nav aria-label={t('tipo')} className="mt-6 flex flex-wrap gap-2">
+            {[{ chave: '', n: total }, ...grupos.map(({ grupo, itens }) => ({ ...grupo, n: itens.length }))]
               .map(f => {
                 const ativo = (filtro?.chave ?? '') === f.chave;
                 return (
@@ -238,7 +252,7 @@ export default async function PesquisaPage({ searchParams }) {
                     className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[14.5px] font-medium transition-colors
                       ${ativo ? 'border-tinta bg-tinta text-papel' : 'border-linha-2 bg-superficie text-tinta-2 hover:border-tinta hover:text-tinta'}`}
                   >
-                    {f.titulo}
+                    {t(`grupos.${f.chave || 'tudo'}`)}
                     <span className={ativo ? 'text-papel/60' : 'text-cinza'}>{f.n}</span>
                   </Link>
                 );
@@ -248,7 +262,7 @@ export default async function PesquisaPage({ searchParams }) {
 
         {erro && (
           <div role="alert" className="mt-8 rounded-xl border border-ecgm-r/30 bg-ecgm-r/5 p-4">
-            <p className="text-sm font-semibold text-ecgm-r">Não foi possível pesquisar.</p>
+            <p className="text-sm font-semibold text-ecgm-r">{t('erro')}</p>
             <p className="mt-1 break-all font-mono text-xs text-tinta-2">{erro}</p>
           </div>
         )}
@@ -256,7 +270,7 @@ export default async function PesquisaPage({ searchParams }) {
         {/* Sem termo: sugestões */}
         {!termo && sugestoes.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-[13px] font-medium text-cinza">Experimente</h2>
+            <h2 className="text-[13px] font-medium text-cinza">{t('experimente')}</h2>
             <ul className="mt-2.5 flex flex-wrap gap-2">
               {sugestoes.map(s => (
                 <li key={s}>
@@ -268,18 +282,18 @@ export default async function PesquisaPage({ searchParams }) {
         )}
 
         {termo.length === 1 && (
-          <p className="mt-8 text-cinza">Escreva pelo menos 2 letras.</p>
+          <p className="mt-8 text-cinza">{t('minimo')}</p>
         )}
 
         {termo.length >= 2 && !erro && total === 0 && (
           <div className="mt-8 rounded-xl border border-linha bg-superficie px-6 py-14 text-center">
-            <p className="font-semibold">Sem resultados para “{termo}”.</p>
-            <p className="mt-1.5 text-sm text-cinza">Experimente outra palavra, o nome de uma disciplina ou de um autor.</p>
+            <p className="font-semibold">{t('semResultados', { termo })}</p>
+            <p className="mt-1.5 text-sm text-cinza">{t('outraPalavra')}</p>
           </div>
         )}
 
         {termo.length >= 2 && total > 0 && (
-          <p className="sr-only" role="status">{plural(total, 'resultado', 'resultados')} para {termo}</p>
+          <p className="sr-only" role="status">{t('resultados', { n: total, termo })}</p>
         )}
 
         {mostrados.map(({ grupo, itens }) => (

@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- endereços externos (R2, Supabase, outros sites) */
 import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
 import { tipoDoUrl } from '@/lib/media';
 import { IconeCubo } from './Icones';
 
@@ -16,6 +17,7 @@ const VisualizadorModelo = dynamic(() => import('./VisualizadorModelo'), {
  * Sem modelo: a imagem ou o vídeo do projeto.
  */
 export default function PalcoProjeto({ modelo = null, capa = null, titulo }) {
+  const t = useTranslations('site.projeto');
   const caixa = 'aspect-[4/3] w-full overflow-hidden sm:rounded-xl sm:border sm:border-linha';
   const tipoCapa = tipoDoUrl(capa);
 
@@ -25,7 +27,7 @@ export default function PalcoProjeto({ modelo = null, capa = null, titulo }) {
         key={modelo}
         url={modelo}
         imagem={tipoCapa === 'imagem' ? capa : null}
-        titulo={`Modelo 3D: ${titulo}`}
+        titulo={t('modelo', { titulo })}
         className={caixa}
       />
     );

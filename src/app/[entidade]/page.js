@@ -1,10 +1,12 @@
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
-import { getTermos, contar, ver, minuscula, maiuscula, nesteTermo } from '@/lib/terminologia';
+import { getTermosDe } from '@/lib/publico';
+import { contar, ver, minuscula, maiuscula } from '@/lib/terminologia';
 
 /* ─── Fetches ───────────────────────────────────────────────────── */
 
@@ -38,7 +40,7 @@ export async function generateMetadata({ params }) {
   const { entidade: slug } = await params;
   const entidade = await getEntidade(slug);
   if (!entidade) return { title: 'ECGMedia3D' };
-  const termos = await getTermos(supabase, entidade);
+  const termos = await getTermosDe(entidade);
   return {
     title: `${entidade.nome} — ECGMedia3D`,
     description: entidade.descricao ?? `${maiuscula(termos.programa.plural)} — ${entidade.nome}`,
@@ -48,6 +50,7 @@ export async function generateMetadata({ params }) {
 /* ─── Página ────────────────────────────────────────────────────── */
 export default async function EntidadePage({ params }) {
   const { entidade: slug } = await params;
+  const t = await getTranslations('site.entidade');
 
   const entidade = await getEntidade(slug);
   if (!entidade) notFound();
@@ -57,7 +60,7 @@ export default async function EntidadePage({ params }) {
   // Nomes dos níveis definidos para este tipo de entidade (Terminologia)
   const [programas, termos] = await Promise.all([
     getProgramas(idEntidade),
-    getTermos(supabase, entidade),
+    getTermosDe(entidade),
   ]);
 
   return (
@@ -67,7 +70,7 @@ export default async function EntidadePage({ params }) {
       <main className="contentor">
         {/* ── Cabeçalho da entidade ──────────────────────────────── */}
         <section className="border-b border-linha pb-8 pt-7">
-          <Localizacao itens={[{ href: '/', label: 'Início' }, { label: entidade.nome }]} />
+          <Localizacao itens={[{ label: entidade.nome }]} />
 
           <p className="mt-6 text-[13px] font-medium text-cinza">{termos.entidade.singular}</p>
           <h1 className="mt-2 text-[clamp(34px,4vw,60px)] font-semibold leading-[1.05] tracking-[-0.035em] text-balance">
@@ -85,7 +88,13 @@ export default async function EntidadePage({ params }) {
         <section className="pt-8">
           {programas.length === 0 ? (
             <div className="rounded-xl border border-linha bg-superficie py-16 text-center">
-              <p className="text-sm text-cinza">{`Ainda não há ${minuscula(termos.programa.plural)} ${nesteTermo(termos.entidade)}.`}</p>
+              <p className="text-sm text-cinza">
+                {t('semProgramas', {
+                  programas: minuscula(termos.programa.plural),
+                  entidade: minuscula(termos.entidade.singular),
+                  genero: termos.entidade.genero,
+                })}
+              </p>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

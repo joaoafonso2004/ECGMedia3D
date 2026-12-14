@@ -3,12 +3,18 @@
 /* eslint-disable @next/next/no-img-element -- endereços externos (R2, Supabase, outros sites) */
 import { useCallback, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { tipoMedia, NOME_TIPO } from '@/lib/media';
+import { useTranslations } from 'next-intl';
+import { tipoMedia } from '@/lib/media';
 import { IconeAnterior, IconeFechar, IconeSeguinte } from './Icones';
+
+function APreparar() {
+  const t = useTranslations('site.galeria');
+  return <p className="text-sm text-white/70">{t('aPreparar')}</p>;
+}
 
 const VisualizadorModelo = dynamic(() => import('./VisualizadorModelo'), {
   ssr: false,
-  loading: () => <p className="text-sm text-white/70">A preparar o visualizador…</p>,
+  loading: () => <APreparar />,
 });
 
 /**
@@ -19,6 +25,9 @@ const VisualizadorModelo = dynamic(() => import('./VisualizadorModelo'), {
  * deslizar para baixo fecha (exceto nos modelos 3D, onde arrastar roda o modelo).
  */
 export default function Lightbox({ itens, indice, onMudar, onFechar }) {
+  const t = useTranslations('site.galeria');
+  const comum = useTranslations('comum');
+  const nomeTipo = useTranslations('comum.tipos');
   const item = itens[indice];
   const total = itens.length;
   const tipo = tipoMedia(item);
@@ -72,7 +81,7 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
 
   if (!item) return null;
   const parar = e => e.stopPropagation();
-  const nome = item.titulo || NOME_TIPO[tipo];
+  const nome = item.titulo || nomeTipo(tipo);
 
   return (
     <div
@@ -89,7 +98,7 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
           ref={fecharRef}
           type="button"
           onClick={onFechar}
-          aria-label="Fechar"
+          aria-label={comum('fechar')}
           className="grid size-11 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
         >
           <IconeFechar tamanho={20} />
@@ -113,7 +122,7 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
             <VisualizadorModelo key={item.url} url={item.url} titulo={nome} escuro className="h-[min(68dvh,640px)] w-full rounded-xl" />
           )}
           {tipo === 'outro' && (
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="botao">Abrir ficheiro</a>
+            <a href={item.url} target="_blank" rel="noopener noreferrer" className="botao">{t('abrirFicheiro')}</a>
           )}
         </div>
 
@@ -122,7 +131,7 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
             <button
               type="button"
               onClick={e => { parar(e); anterior(); }}
-              aria-label="Anterior"
+              aria-label={t('anterior')}
               className="absolute left-4 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 sm:grid"
             >
               <IconeAnterior tamanho={22} />
@@ -130,7 +139,7 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
             <button
               type="button"
               onClick={e => { parar(e); seguinte(); }}
-              aria-label="Seguinte"
+              aria-label={t('seguinte')}
               className="absolute right-4 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 sm:grid"
             >
               <IconeSeguinte tamanho={22} />
@@ -142,14 +151,14 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
       {/* Legenda */}
       <div className="px-4 pb-6 pt-4 text-center" onClick={parar}>
         <h2 className="text-lg font-semibold">{nome}</h2>
-        {item.autor && <p className="mt-0.5 text-sm text-white/60">Submetido por {item.autor}</p>}
+        {item.autor && <p className="mt-0.5 text-sm text-white/60">{t('submetidoPor', { autor: item.autor })}</p>}
         {total > 1 && (
           <div className="mt-3 flex items-center justify-center gap-3 sm:hidden">
-            <button type="button" onClick={anterior} aria-label="Anterior" className="grid size-10 place-items-center rounded-full bg-white/10">
+            <button type="button" onClick={anterior} aria-label={t('anterior')} className="grid size-10 place-items-center rounded-full bg-white/10">
               <IconeAnterior tamanho={18} />
             </button>
-            <span className="text-xs text-white/50">{tipo === 'modelo' ? 'Use as setas para mudar' : 'Deslize para o lado para mudar'}</span>
-            <button type="button" onClick={seguinte} aria-label="Seguinte" className="grid size-10 place-items-center rounded-full bg-white/10">
+            <span className="text-xs text-white/50">{tipo === 'modelo' ? t('dicaSetas') : t('dicaDeslizar')}</span>
+            <button type="button" onClick={seguinte} aria-label={t('seguinte')} className="grid size-10 place-items-center rounded-full bg-white/10">
               <IconeSeguinte tamanho={18} />
             </button>
           </div>

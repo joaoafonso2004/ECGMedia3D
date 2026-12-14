@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import DisciplinaCard from './DisciplinaCard';
 import { IconePesquisa, IconeFechar } from './Icones';
 import { resolverTermos, contar, procurar, nenhumEncontrado } from '@/lib/terminologia';
@@ -96,6 +97,8 @@ function GrupoFiltros({ titulo, children }) {
  */
 export default function DisciplinasGrid({ modulos: todos, basePath = '', termos = null, agrup = AGRUPAMENTOS_PADRAO }) {
   const t = termos ?? resolverTermos();
+  const texto = useTranslations('site.programa');
+  const comum = useTranslations('comum');
   const modulos = useMemo(
     () => todos.map(m => ({
       ...m,
@@ -178,7 +181,7 @@ export default function DisciplinasGrid({ modulos: todos, basePath = '', termos 
           <button
             type="button"
             onClick={() => setPesquisa('')}
-            aria-label="Limpar pesquisa"
+            aria-label={comum('limparPesquisa')}
             className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-cinza hover:text-tinta"
           >
             <IconeFechar tamanho={16} />
@@ -211,14 +214,14 @@ export default function DisciplinasGrid({ modulos: todos, basePath = '', termos 
           </GrupoFiltros>
         )}
 
-        <GrupoFiltros titulo="Ordem">
+        <GrupoFiltros titulo={texto('ordem')}>
           <Filtro ativo={ordem === 'az'} onClick={() => setOrdem(ordem === 'az' ? null : 'az')}>A → Z</Filtro>
           <Filtro ativo={ordem === 'za'} onClick={() => setOrdem(ordem === 'za' ? null : 'za')}>Z → A</Filtro>
         </GrupoFiltros>
 
         {filtrosActivos && (
           <button type="button" onClick={limparTudo} className="shrink-0 text-sm font-medium text-acao hover:underline sm:ml-auto">
-            Limpar filtros
+            {texto('limparFiltros')}
           </button>
         )}
       </div>
@@ -227,7 +230,7 @@ export default function DisciplinasGrid({ modulos: todos, basePath = '', termos 
       <p role="status" className="mt-4 text-sm text-cinza">
         {visiveis.length === modulos.length
           ? contar(t.modulo, modulos.length)
-          : `${visiveis.length} de ${contar(t.modulo, modulos.length)}`}
+          : texto('algunsDe', { n: visiveis.length, total: contar(t.modulo, modulos.length) })}
       </p>
 
       {/* ── Cartões ────────────────────────────────────────────── */}
@@ -236,7 +239,7 @@ export default function DisciplinasGrid({ modulos: todos, basePath = '', termos 
           <p className="text-sm text-cinza">{nenhumEncontrado(t.modulo)}.</p>
           {filtrosActivos && (
             <button type="button" onClick={limparTudo} className="mt-3 text-sm font-medium text-acao hover:underline">
-              Limpar filtros
+              {texto('limparFiltros')}
             </button>
           )}
         </div>

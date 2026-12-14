@@ -19,6 +19,7 @@ import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState 
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows, useGLTF, useAnimations } from '@react-three/drei';
 import * as THREE from 'three';
+import { useFormatter, useTranslations } from 'next-intl';
 import { SkeletonUtils } from 'three-stdlib';
 import { IconeCubo, IconeEcraInteiro, IconeSairEcraInteiro } from './Icones';
 import LuzEstudio from './LuzEstudio';
@@ -98,10 +99,11 @@ function AjustarCamara() {
    Sem percentagem: o gestor de carregamento do three.js conta ficheiros,
    não bytes, e um GLB é um só ficheiro (ficaria em 0% até ao fim). */
 function Progresso({ escuro }) {
+  const t = useTranslations('site.visualizador');
   return (
     <div className="pointer-events-none absolute inset-0 grid place-items-center">
       <div className="w-56 text-center" role="status">
-        <p className={`text-sm font-medium ${escuro ? 'text-white' : 'text-tinta'}`}>A carregar modelo 3D…</p>
+        <p className={`text-sm font-medium ${escuro ? 'text-white' : 'text-tinta'}`}>{t('aCarregar')}</p>
         <div className={`mt-2.5 h-1.5 animate-pulse rounded-full ${escuro ? 'bg-white/30' : 'bg-tinta/15'}`} />
       </div>
     </div>
@@ -115,11 +117,11 @@ function deveEsperar() {
   return Boolean(ligacao?.saveData) || (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2);
 }
 
-function formatarTamanho(bytes) {
-  if (!bytes) return '';
+/** 1536000 → "1,5 MB" · "1.5 MB" */
+function formatarTamanho(bytes, formato) {
   const mb = bytes / (1024 * 1024);
   return mb >= 1
-    ? `${mb.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} MB`
+    ? `${formato.number(mb, { maximumFractionDigits: 1 })} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
@@ -141,7 +143,10 @@ function Botao({ onClick, ativo, children, rotulo, escuro }) {
 }
 
 /* ─── Componente principal ────────────────────────────────────── */
-export default function VisualizadorModelo({ url, imagem = null, titulo = 'Modelo 3D', escuro = false, className = '' }) {
+export default function VisualizadorModelo({ url, imagem = null, titulo = null, escuro = false, className = '' }) {
+  const t = useTranslations('site.visualizador');
+  const nomeTipo = useTranslations('comum.tipos');
+  const formato = useFormatter();
   const caixaRef = useRef(null);
   const controlosRef = useRef(null);
 
@@ -231,9 +236,9 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = 'Model
     <div className="absolute inset-0 grid place-items-center p-6">
       {imagemFundo}
       <div className={`relative rounded-xl px-5 py-4 text-center ${escuro ? 'bg-black/60 text-white' : 'bg-superficie/95 text-tinta shadow-sm'}`}>
-        <p className="text-sm font-medium">Não foi possível carregar o modelo 3D.</p>
+        <p className="text-sm font-medium">{t('falhou')}</p>
         <button type="button" onClick={tentarOutraVez} className="mt-2 text-sm font-medium text-acao underline-offset-4 hover:underline">
-          Tentar outra vez
+          {t('tentar')}
         </button>
       </div>
     </div>
@@ -254,7 +259,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = 'Model
             className="relative inline-flex h-11 items-center gap-2 rounded-lg bg-tinta px-5 text-sm font-medium text-papel shadow-sm"
           >
             <IconeCubo tamanho={16} />
-            Carregar modelo 3D{tamanho ? ` (${formatarTamanho(tamanho)})` : ''}
+            {tamanho ? t('carregarComTamanho', { tamanho: formatarTamanho(tamanho, formato) }) : t('carregar')}
           </button>
         </div>
       ) : (
@@ -265,7 +270,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = 'Model
             gl={{ alpha: true, antialias: true }}
             onPointerDown={esconderDica}
             onDoubleClick={reporVista}
-            aria-label={titulo}
+            aria-label={titulo ?? nomeTipo('modelo')}
             role="img"
           >
             <AjustarCamara />
@@ -293,7 +298,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = 'Model
       {pedido && pronto && dica && (
         <p className={`pointer-events-none absolute left-3 top-3 rounded-full border px-3 py-1 text-xs
                        ${escuro ? 'border-white/15 bg-black/50 text-white/80' : 'border-linha-2 bg-superficie/90 text-tinta-2'}`}>
-          {toque ? 'Arrastar: rodar · Pinça: zoom · Duplo toque: repor' : 'Arrastar: rodar · Roda do rato: zoom'}
+          {toque ? t('dicaToque') : t('dicaRato')}
         </p>
       )}
 
@@ -302,7 +307,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = 'Model
         <button
           type="button"
           onClick={alternarEcra}
-          aria-label={cheio ? 'Sair do ecrã inteiro' : 'Ecrã inteiro'}
+          aria-label={cheio ? t('sairEcraInteiro') : t('ecraInteiro')}
           className={`absolute right-3 top-3 grid size-10 place-items-center rounded-lg border
                       ${escuro ? 'border-white/15 bg-black/50 text-white' : 'border-linha-2 bg-superficie/95 text-tinta hover:border-tinta'}`}
         >
@@ -313,11 +318,11 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = 'Model
       {/* Controlos (computador) */}
       {pedido && pronto && (
         <div className="absolute inset-x-3 bottom-3 hidden flex-wrap items-center gap-2 sm:flex">
-          <Botao escuro={escuro} onClick={() => setRodar(r => !r)} ativo={rodar} rotulo="Rodar automaticamente">Rodar</Botao>
-          <Botao escuro={escuro} onClick={() => zoom(0.8)}>Zoom +</Botao>
-          <Botao escuro={escuro} onClick={() => zoom(1.25)}>Zoom −</Botao>
-          <Botao escuro={escuro} onClick={reporVista}>Repor vista</Botao>
-          <span className={`ml-auto hidden text-xs md:inline ${textoFraco}`}>Modelo 3D (GLB)</span>
+          <Botao escuro={escuro} onClick={() => setRodar(r => !r)} ativo={rodar} rotulo={t('rodarSozinho')}>{t('rodar')}</Botao>
+          <Botao escuro={escuro} onClick={() => zoom(0.8)}>{t('aproximar')}</Botao>
+          <Botao escuro={escuro} onClick={() => zoom(1.25)}>{t('afastar')}</Botao>
+          <Botao escuro={escuro} onClick={reporVista}>{t('repor')}</Botao>
+          <span className={`ml-auto hidden text-xs md:inline ${textoFraco}`}>{t('formato')}</span>
         </div>
       )}
     </div>

@@ -1,12 +1,13 @@
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import DisciplinasGrid from '@/components/DisciplinasGrid';
 import LogoPrograma from '@/components/LogoPrograma';
 import { getEntidade, getPrograma, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
-import { maiuscula, minuscula, doTermo } from '@/lib/terminologia';
+import { maiuscula, minuscula } from '@/lib/terminologia';
 
 // Gerada a cada visita: módulos e modelos novos aparecem sem nova publicação
 export const dynamic = 'force-dynamic';
@@ -65,17 +66,24 @@ export async function generateMetadata({ params }) {
   const programa = await getPrograma(idDaEntidade(entidade), programaSlug);
   if (!programa) return { title: `${entidade.nome} — ECGMedia3D` };
 
+  const t = await getTranslations('site.programa');
   const termos = await getTermosDe(entidade);
   return {
     title: `${programa.nome ?? programa.codigo} — ECGMedia3D`,
     description: programa.descricao
-      ?? `${maiuscula(termos.modulo.plural)} ${doTermo(termos.programa)} ${programa.codigo ?? programa.nome}`,
+      ?? t('descricao', {
+        modulos: maiuscula(termos.modulo.plural),
+        programa: minuscula(termos.programa.singular),
+        genero: termos.programa.genero,
+        nome: programa.codigo ?? programa.nome,
+      }),
   };
 }
 
 /* ─── Página ────────────────────────────────────────────────────── */
 export default async function ProgramaPage({ params }) {
   const { entidade: entidadeSlug, programa: programaSlug } = await params;
+  const t = await getTranslations('site.programa');
 
   const entidade = await getEntidade(entidadeSlug);
   if (!entidade) notFound();
@@ -107,7 +115,6 @@ export default async function ProgramaPage({ params }) {
           <div>
             <Localizacao
               itens={[
-                { href: '/', label: 'Início' },
                 { href: `/${entidadeSlug}`, label: entidade.nome },
                 { label: codigo },
               ]}
@@ -135,7 +142,7 @@ export default async function ProgramaPage({ params }) {
           {error ? (
             <div role="alert" className="rounded-xl border border-ecgm-r/30 bg-ecgm-r/5 p-4">
               <p className="text-sm font-semibold text-ecgm-r">
-                Não foi possível carregar a lista de {minuscula(termos.modulo.plural)}.
+                {t('erro', { modulos: minuscula(termos.modulo.plural) })}
               </p>
               <p className="mt-1 break-all font-mono text-xs text-tinta-2">{error}</p>
             </div>

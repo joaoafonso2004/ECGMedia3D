@@ -6,7 +6,16 @@
       "titulo": "Modo claro / escuro"
     },
     "menu": "Menu",
-    "pesquisar": "Pesquisar"
+    "pesquisar": "Pesquisar",
+    "fechar": "Fechar",
+    "limparPesquisa": "Limpar pesquisa",
+    "semTitulo": "Sem título",
+    "tipos": {
+      "imagem": "Imagem",
+      "video": "Vídeo",
+      "modelo": "Modelo 3D",
+      "outro": "Ficheiro"
+    }
   },
   "site": {
     "meta": {
@@ -64,6 +73,145 @@
         "titulo": "Área de alunos e professores",
         "texto": "Os alunos submetem os trabalhos e os professores gerem as suas disciplinas e aprovam o que fica público.",
         "entrar": "Entrar na plataforma"
+      }
+    },
+    "caminho": {
+      "titulo": "Localização",
+      "inicio": "Início"
+    },
+    "entidade": {
+      "semProgramas": "Ainda não há {programas} {genero, select, f {nesta} other {neste}} {entidade}."
+    },
+    "programa": {
+      "descricao": "{modulos} {genero, select, f {da} other {do}} {programa} {nome}",
+      "erro": "Não foi possível carregar a lista de {modulos}.",
+      "ordem": "Ordem",
+      "limparFiltros": "Limpar filtros",
+      "algunsDe": "{n} de {total}",
+      "cartao": {
+        "parar": "Parar",
+        "ver3d": "Ver 3D",
+        "pararModelo": "Parar o modelo 3D de {nome}",
+        "verModelo": "Ver o modelo 3D de {nome}"
+      }
+    },
+    "modulo": {
+      "descricao": "{projetos} {genero, select, f {da} other {do}} {modulo} {nome}",
+      "conteudo": "Conteúdo",
+      "daComunidade": "{biblioteca} da comunidade",
+      "projetosDoModulo": "{projetos} {genero, select, f {da} other {do}} {modulo}",
+      "semProjetos": "Ainda não há {projetos} {genero, select, f {nesta} other {neste}} {modulo}.",
+      "individuaisAprovados": "{trabalhos} individuais {genero, select, f {aprovadas} other {aprovados}}",
+      "semTrabalhos": "Ainda não há {trabalhos} {genero, select, f {aprovadas} other {aprovados}} {generoBiblioteca, select, f {na} other {no}} {biblioteca} {generoModulo, select, f {da} other {do}} {modulo}.",
+      "por": "Por {autor}"
+    },
+    "projeto": {
+      "naoEncontrado": "Projeto não encontrado",
+      "autores": "Autores",
+      "semDescricao": "Sem descrição.",
+      "voltar": "Voltar {genero, select, f {à} other {ao}} {modulo}",
+      "ficheiros": "Ficheiros {genero, select, f {da} other {do}} {projeto}",
+      "anexos": "{n, plural, one {# anexo} other {# anexos}}",
+      "modelo": "Modelo 3D: {titulo}"
+    },
+    "galeria": {
+      "ampliar": "Ampliar",
+      "aPreparar": "A preparar o visualizador…",
+      "abrirFicheiro": "Abrir ficheiro",
+      "anterior": "Anterior",
+      "seguinte": "Seguinte",
+      "submetidoPor": "Submetido por {autor}",
+      "dicaSetas": "Use as setas para mudar",
+      "dicaDeslizar": "Deslize para o lado para mudar"
+    },
+    "visualizador": {
+      "aCarregar": "A carregar modelo 3D…",
+      "falhou": "Não foi possível carregar o modelo 3D.",
+      "tentar": "Tentar outra vez",
+      "carregar": "Carregar modelo 3D",
+      "carregarComTamanho": "Carregar modelo 3D ({tamanho})",
+      "dicaToque": "Arrastar: rodar · Pinça: zoom · Duplo toque: repor",
+      "dicaRato": "Arrastar: rodar · Roda do rato: zoom",
+      "ecraInteiro": "Ecrã inteiro",
+      "sairEcraInteiro": "Sair do ecrã inteiro",
+      "rodarSozinho": "Rodar automaticamente",
+      "rodar": "Rodar",
+      "aproximar": "Zoom +",
+      "afastar": "Zoom −",
+      "repor": "Repor vista",
+      "formato": "Modelo 3D (GLB)"
+    },
+    "pesquisa": {
+      "titulo": "Pesquisa",
+      "descricao": "Procura em todas as instituições: projetos, trabalhos dos alunos, disciplinas, autores e programas.",
+      "procurar": "Projetos, disciplinas, autores…",
+      "aPesquisar": "A pesquisar",
+      "tipo": "Tipo de resultado",
+      "grupos": {
+        "tudo": "Tudo",
+        "projetos": "Projetos",
+        "disciplinas": "Disciplinas",
+        "autores": "Autores",
+        "programas": "Programas"
+      },
+      "projeto": "Projeto",
+      "trabalhoDeAluno": "Trabalho de aluno",
+      "por": "por <autor></autor>",
+      "trabalhos": "{n, plural, one {# trabalho} other {# trabalhos}}",
+      "eMais": "e mais {n}",
+      "verTodos": "Ver {n}",
+      "erro": "Não foi possível pesquisar.",
+      "experimente": "Experimente",
+      "minimo": "Escreva pelo menos 2 letras.",
+      "semResultados": "Sem resultados para “{termo}”.",
+      "outraPalavra": "Experimente outra palavra, o nome de uma disciplina ou de um autor.",
+      "resultados": "{n, plural, one {# resultado} other {# resultados}} para {termo}"
+    },
+    "erros": {
+      "codigo404": "Erro 404",
+      "naoEncontrada": "Página não encontrada",
+      "naoEncontradaTexto": "O endereço pode estar errado, ou o conteúdo foi removido ou mudou de sítio.",
+      "irInicio": "Ir para o início",
+      "pesquisar": "Pesquisar na plataforma",
+      "erro": "Erro",
+      "correuMal": "Algo correu mal",
+      "correuMalTexto": "Não foi possível carregar esta página. Tenta outra vez daqui a pouco.",
+      "tentar": "Tentar outra vez",
+      "codigo": "Código: {codigo}"
+    },
+    "entrada": {
+      "voltar": "Voltar ao site",
+      "entrar": "Entrar",
+      "criarConta": "Criar conta",
+      "textoEntrar": "Entra para submeteres trabalhos ou gerires a tua disciplina.",
+      "textoCriar": "As contas novas são de aluno. Os gestores são criados pelo administrador.",
+      "escolher": "Escolher entre entrar e criar conta",
+      "nome": "Nome",
+      "nomeExemplo": "O teu nome completo",
+      "email": "Email",
+      "emailExemplo": "nome@email.pt",
+      "palavraPasse": "Palavra-passe",
+      "minimo": "Mínimo de 8 caracteres.",
+      "ver": "Ver",
+      "ocultar": "Ocultar",
+      "aEntrar": "A entrar…",
+      "aCriar": "A criar conta…",
+      "avisos": {
+        "linkExpirado": "O link do email expirou ou já foi usado. Entra com o email e a palavra-passe.",
+        "nomeObrigatorio": "O nome é obrigatório para o registo.",
+        "credenciais": "Ocorreu um erro ao criar as credenciais.",
+        "perfilFalhou": "Conta criada, mas falhou ao gerar o perfil: {erro}",
+        "registoFalhou": "Não foi possível criar a conta: {erro}",
+        "emailExiste": "Já existe uma conta com este email. Entra com a tua palavra-passe.",
+        "emailInvalido": "Este email não é válido.",
+        "palavraPasseFraca": "A palavra-passe é fraca. Escolhe outra, com pelo menos 8 caracteres.",
+        "muitosPedidos": "Foram feitos muitos pedidos. Espera um pouco e tenta outra vez.",
+        "registoFechado": "O registo de contas novas está fechado.",
+        "naoConfirmado": "Email não confirmado. Abre o email que te enviámos e clica no link de confirmação.",
+        "incorretos": "Email ou palavra-passe incorretos.",
+        "semUtilizador": "Não foi possível obter o utilizador autenticado.",
+        "confirmar": "Conta criada. Enviámos um email de confirmação: abre o link para entrar.",
+        "criada": "Conta criada. A abrir o painel…"
       }
     }
   }
