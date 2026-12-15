@@ -287,7 +287,7 @@ function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
             </Campo>
           </>
         )}
-        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} texto={membro ? 'Dar a função' : 'Juntar'} />
+        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo={membro ? 'Dar a função' : 'Juntar'} />
       </form>
     </Modal>
   );

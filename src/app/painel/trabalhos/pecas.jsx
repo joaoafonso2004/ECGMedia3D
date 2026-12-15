@@ -7,22 +7,29 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { minuscula, oTermo, doTermo, novo } from '@/lib/terminologia';
+import { useFormatter, useTranslations } from 'next-intl';
+import { minuscula } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
 import { acoesDoTrabalho, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB } from '@/lib/trabalhos';
 import { enviarFicheiro, apagarFicheiro, EnvioCancelado } from '@/lib/envio';
 import { Campo, inputCls } from '@/components/tipos/ui';
-import { Estado, Previsualizacao, g, data } from '@/components/painel/Trabalho';
+import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
 
-const tamanho = bytes => (bytes < 1024 * 1024
-  ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-  : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+/** tamanho(bytes) → "820 KB", "18,4 MB" */
+function useTamanho() {
+  const formato = useFormatter();
+  return bytes => (bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${formato.number(bytes / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
+}
 
 /** Escolha do módulo para onde se envia (só os módulos onde a pessoa pode submeter) */
 function EscolhaModulo({ id, valor, onChange, modulos, termos: t, agrup, opcional }) {
+  const texto = useTranslations('painel.trabalhos.form');
+  const modulo = { modulo: minuscula(t.modulo.singular), genero: t.modulo.genero };
   return (
     <select id={id} value={valor} onChange={e => onChange(e.target.value)} className={`${inputCls} h-10`}>
-      <option value="">{opcional ? `Sem ${minuscula(t.modulo.singular)} (fica pessoal)` : `Escolhe ${oTermo(t.modulo)}…`}</option>
+      <option value="">{opcional ? texto('semModulo', modulo) : texto('escolheModulo', modulo)}</option>
       {modulos.map(m => {
         const grupo = anoSemestre(m.ano, m.semestre, agrup);
         return <option key={m.id_modulo} value={m.id_modulo}>{m.nome}{grupo ? ` · ${grupo}` : ''}</option>;
@@ -36,8 +43,8 @@ const MAX_DESCRICAO = 1000;
 
 /** Zona onde se larga o ficheiro ou se clica para o escolher (maquete B03) */
 function ZonaFicheiro({ id, tipo, desligada, onEscolher }) {
+  const texto = useTranslations('painel.trabalhos.form');
   const [porCima, setPorCima] = useState(false);
-  const oQue = tipo === 'modelo3d' ? 'o ficheiro .glb' : TIPOS_FICHEIRO.find(x => x.tipo === tipo)?.oQue;
   return (
     <label
       htmlFor={id}
@@ -49,8 +56,8 @@ function ZonaFicheiro({ id, tipo, desligada, onEscolher }) {
                   ${desligada ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
                   ${porCima ? 'border-acao bg-acao/5' : 'border-linha-2 hover:border-acao/50'}`}
     >
-      <span className="text-sm font-semibold text-tinta">Arrasta {oQue} para aqui</span>
-      <span className="mt-1 text-xs text-cinza">ou clica para escolher (máx. {LIMITE_MB} MB)</span>
+      <span className="text-sm font-semibold text-tinta">{texto('arrasta', { tipo })}</span>
+      <span className="mt-1 text-xs text-cinza">{texto('ouClica', { mb: LIMITE_MB })}</span>
       <input
         id={id}
         type="file"
@@ -65,6 +72,8 @@ function ZonaFicheiro({ id, tipo, desligada, onEscolher }) {
 
 /** O ficheiro escolhido: nome e tamanho, o progresso do envio, ou porque foi recusado */
 function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
+  const texto = useTranslations('painel.trabalhos.form');
+  const tamanho = useTamanho();
   const aEnviar = progresso != null;
   const pct = Math.round((progresso ?? 0) * 100);
   return (
@@ -77,7 +86,7 @@ function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
         {aEnviar && (
           <div
             role="progressbar"
-            aria-label="Envio do ficheiro"
+            aria-label={texto('envio')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
@@ -91,8 +100,8 @@ function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
       <button
         type="button"
         onClick={onTirar}
-        aria-label={aEnviar ? 'Cancelar o envio' : 'Tirar o ficheiro'}
-        title={aEnviar ? 'Cancelar o envio' : undefined}
+        aria-label={aEnviar ? texto('cancelarEnvio') : texto('tirar')}
+        title={aEnviar ? texto('cancelarEnvio') : undefined}
         className="text-lg leading-none text-cinza hover:text-tinta"
       >
         ×
@@ -111,6 +120,9 @@ function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
  *   semDescricao: a coluna ainda não existe (migração 20261206_armazenamento.sql por correr)
  */
 export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semDescricao, onGuardar, onFechar }) {
+  const texto = useTranslations('painel.trabalhos.form');
+  const geral = useTranslations('painel.geral');
+  const textoFicheiro = useTranslations('painel.ficheiro');
   const ids = useId();
   const [titulo, setTitulo] = useState(item?.titulo ?? '');
   const [tipo, setTipo] = useState(TIPOS_FICHEIRO.some(x => x.tipo === item?.tipo) ? item.tipo : 'modelo3d');
@@ -134,7 +146,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
     if (!f) { setEscolhido(null); return; }
     const doFicheiro = tipoDoFicheiro(f.name);
     if (doFicheiro) setTipo(doFicheiro); // largar um vídeo com "Modelo 3D" escolhido muda o tipo
-    const problema = erroDoFicheiro(f);
+    const problema = erroDoFicheiro(f, textoFicheiro);
     setEscolhido({ ficheiro: f, erro: problema, url: problema ? null : URL.createObjectURL(f) });
   }
 
@@ -161,13 +173,14 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
       if (ficheiro) {
         controlo.current = new AbortController();
         setProgresso(0);
-        ({ url } = await enviarFicheiro(ficheiro, { onProgresso: setProgresso, sinal: controlo.current.signal }));
+        ({ url } = await enviarFicheiro(ficheiro, {
+          onProgresso: setProgresso, sinal: controlo.current.signal, texto: textoFicheiro,
+        }));
         controlo.current = null;
       }
-      const texto = descricao.trim();
       await onGuardar({
         titulo: titulo.trim(),
-        ...(semDescricao ? {} : { descricao: texto || null }),
+        ...(semDescricao ? {} : { descricao: descricao.trim() || null }),
         ...(url ? { url, tipo } : {}),
         ...(item ? {} : { status: enviar ? 'pendente' : 'pessoal', id_modulo: modulo ? Number(modulo) : null }),
       });
@@ -187,7 +200,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
       className="grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]"
     >
       <div className="space-y-5">
-        <Campo rotulo="Título" htmlFor={`${ids}-titulo`}>
+        <Campo rotulo={texto('titulo')} htmlFor={`${ids}-titulo`}>
           <input
             id={`${ids}-titulo`}
             value={titulo}
@@ -195,14 +208,14 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
             maxLength={120}
             required
             autoFocus
-            placeholder="Ex.: Personagem low-poly"
+            placeholder={texto('tituloExemplo')}
             className={`${inputCls} h-10`}
           />
         </Campo>
 
         <div>
-          <p className="mb-1.5 text-xs font-medium text-cinza">Tipo</p>
-          <div role="radiogroup" aria-label="Tipo" className="flex flex-wrap gap-2">
+          <p className="mb-1.5 text-xs font-medium text-cinza">{texto('tipo')}</p>
+          <div role="radiogroup" aria-label={texto('tipo')} className="flex flex-wrap gap-2">
             {TIPOS_FICHEIRO.map(x => (
               <button
                 key={x.tipo}
@@ -213,14 +226,14 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
                 className={`h-9 rounded-full border px-4 text-sm font-medium transition
                             ${tipo === x.tipo ? 'border-tinta bg-tinta text-superficie' : 'border-linha-2 text-tinta-2 hover:border-tinta/40'}`}
               >
-                {x.rotulo}
+                {textoFicheiro(`tipos.${x.tipo}`)}
               </button>
             ))}
           </div>
         </div>
 
         <div className="space-y-2.5">
-          <p className="text-xs font-medium text-cinza">{item ? 'Trocar o ficheiro (opcional)' : 'Ficheiro'}</p>
+          <p className="text-xs font-medium text-cinza">{item ? texto('trocarFicheiro') : texto('ficheiro')}</p>
           <ZonaFicheiro id={`${ids}-ficheiro`} tipo={tipo} desligada={Boolean(aGuardar)} onEscolher={escolher} />
           {escolhido && (
             <LinhaFicheiro ficheiro={escolhido.ficheiro} erro={escolhido.erro} progresso={progresso} onTirar={tirarFicheiro} />
@@ -231,21 +244,23 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
           <Campo
             rotulo={t.modulo.singular}
             htmlFor={`${ids}-modulo`}
-            ajuda={`Só aparecem ${g(t.modulo, 'os', 'as')} ${minuscula(t.modulo.plural)} onde podes enviar ${minuscula(t.trabalho.plural)}.`}
+            ajuda={texto('soAparecem', {
+              modulos: minuscula(t.modulo.plural), trabalhos: minuscula(t.trabalho.plural), generoModulo: t.modulo.genero,
+            })}
           >
             <EscolhaModulo id={`${ids}-modulo`} valor={modulo} onChange={setModulo} modulos={modulosEnvio} termos={t} agrup={agrup} opcional />
           </Campo>
         )}
 
         {!semDescricao && (
-          <Campo rotulo="Descrição (opcional)" htmlFor={`${ids}-descricao`}>
+          <Campo rotulo={texto('descricao')} htmlFor={`${ids}-descricao`}>
             <textarea
               id={`${ids}-descricao`}
               value={descricao}
               onChange={e => setDescricao(e.target.value)}
               maxLength={MAX_DESCRICAO}
               rows={3}
-              placeholder="Ex.: Personagem criada em Blender, 4 000 triângulos, com textura pintada à mão."
+              placeholder={texto('descricaoExemplo')}
               className={`${inputCls} resize-y`}
             />
             {descricao.length > MAX_DESCRICAO - 100 && (
@@ -258,38 +273,40 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
       </div>
 
       <div className="space-y-3">
-        <p className="text-xs font-medium text-cinza">Pré-visualização</p>
+        <p className="text-xs font-medium text-cinza">{texto('previsualizacao')}</p>
         {previa?.url ? (
           <Previsualizacao item={previa} />
         ) : (
           <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border border-dashed border-linha-2 bg-mosaico px-6 text-center text-sm text-cinza">
-            Escolhe um ficheiro para o veres aqui antes de enviar.
+            {texto('escolheFicheiro')}
           </div>
         )}
         {/* O tipo da pré-visualização, e não o botão escolhido: ao editar, o ficheiro antigo fica até se escolher outro */}
-        {previa?.url && previa.tipo === 'modelo3d' && <p className="text-xs text-cinza">Roda com o rato para rodar o modelo.</p>}
+        {previa?.url && previa.tipo === 'modelo3d' && <p className="text-xs text-cinza">{texto('dicaRodar')}</p>}
         {!item && modulo && (
           <p className="rounded-lg border border-linha bg-papel px-4 py-3 text-xs text-tinta-2">
-            Ao enviar, quem aprova {g(t.modulo, 'nesse', 'nessa')} {minuscula(t.modulo.singular)} recebe uma notificação,
-            e {oTermo(t.trabalho)} fica pendente até haver decisão.
+            {texto('aoEnviar', {
+              modulo: minuscula(t.modulo.singular), trabalho: minuscula(t.trabalho.singular),
+              genero: t.trabalho.genero, generoModulo: t.modulo.genero,
+            })}
           </p>
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-linha pt-4 md:col-span-2">
-        <button type="button" onClick={onFechar} className="mr-auto text-sm text-cinza hover:text-tinta">Cancelar</button>
+        <button type="button" onClick={onFechar} className="mr-auto text-sm text-cinza hover:text-tinta">{geral('cancelar')}</button>
         {item ? (
           <button type="submit" disabled={!pronto} className="botao-acao disabled:opacity-50">
-            {aGuardar === 'guardar' ? 'A guardar…' : 'Guardar'}
+            {aGuardar === 'guardar' ? geral('aGuardar') : geral('guardar')}
           </button>
         ) : (
           <>
             <button type="button" onClick={() => guardar(false)} disabled={!pronto} className="botao disabled:opacity-50">
-              {aGuardar === 'pessoal' ? 'A guardar…' : 'Guardar como pessoal'}
+              {aGuardar === 'pessoal' ? geral('aGuardar') : texto('guardarPessoal')}
             </button>
             {modulosEnvio.length > 0 && (
               <button type="button" onClick={() => guardar(true)} disabled={!pronto || !modulo} className="botao-acao disabled:opacity-50">
-                {aGuardar === 'enviar' ? 'A enviar…' : 'Enviar para aprovação'}
+                {aGuardar === 'enviar' ? texto('aEnviar') : texto('enviar')}
               </button>
             )}
           </>
@@ -303,6 +320,12 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
 export function DetalheTrabalho({
   item, termos: t, agrup, modulo, linkSite, modulosEnvio, semMigracao, aTratar, onEnviar, onEditar, onCancelar, onRetirar, onApagar,
 }) {
+  const texto = useTranslations('painel.trabalhos.detalhe');
+  const doForm = useTranslations('painel.trabalhos.form');
+  const doTrabalho = useTranslations('painel.trabalho');
+  const geral = useTranslations('painel.geral');
+  const comum = useTranslations('comum');
+  const data = useData();
   const ids = useId();
   const acoes = acoesDoTrabalho(item, { podeSubmeter: modulosEnvio.length > 0 });
   const [aEnviar, setAEnviar] = useState(false);
@@ -311,13 +334,10 @@ export function DetalheTrabalho({
 
   const meta = [modulo?.nome, modulo && anoSemestre(modulo.ano, modulo.semestre, agrup), data(item.created_at)]
     .filter(Boolean).join(' · ');
-  const trabalho = oTermo(t.trabalho);
-  const explicacao = {
-    pessoal: `Só tu vês ${trabalho}. Quando estiver pront${g(t.trabalho, 'o', 'a')}, envia-${g(t.trabalho, 'o', 'a')} para aprovação.`,
-    pendente: `Está à espera da decisão de quem aprova ${g(t.modulo, 'no', 'na')} ${minuscula(t.modulo.singular)}. Enquanto espera, não se pode mudar; se precisares, cancela o envio.`,
-    aprovado: `Está públic${g(t.trabalho, 'o', 'a')} na página ${doTermo(t.modulo)}. Para ${g(t.trabalho, 'o', 'a')} mudares, retira-${g(t.trabalho, 'o', 'a')} primeiro.`,
-    rejeitado: `Corrige o que falta e envia de novo.`,
-  }[item.status];
+  const moduloEmFrase = minuscula(t.modulo.singular);
+  const explicacao = texto(`explicacao.${item.status}`, {
+    trabalho: minuscula(t.trabalho.singular), modulo: moduloEmFrase, genero: t.trabalho.genero, generoModulo: t.modulo.genero,
+  });
 
   return (
     <div className="space-y-4">
@@ -325,7 +345,7 @@ export function DetalheTrabalho({
 
       <div>
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-xl font-semibold text-tinta">{item.titulo || 'Sem título'}</h2>
+          <h2 className="text-xl font-semibold text-tinta">{item.titulo || comum('semTitulo')}</h2>
           <Estado estado={item.status} t={t.trabalho} />
         </div>
         {meta && <p className="mt-1 text-sm text-cinza">{meta}</p>}
@@ -334,8 +354,8 @@ export function DetalheTrabalho({
 
       {item.status === 'rejeitado' && (
         <div className="rounded-lg border border-ecgm-r/25 bg-ecgm-r/5 px-4 py-3 text-sm text-tinta-2">
-          <b className="font-medium text-tinta">Motivo:</b>{' '}
-          {item.motivo_rejeicao ?? (semMigracao ? 'vê a notificação que recebeste.' : 'não foi indicado.')}
+          <b className="font-medium text-tinta">{texto('motivo')}</b>{' '}
+          {item.motivo_rejeicao ?? (semMigracao ? texto('motivoNaNotificacao') : texto('semMotivo'))}
           {item.decidido_em && <span className="text-cinza"> ({data(item.decidido_em)})</span>}
         </div>
       )}
@@ -344,40 +364,40 @@ export function DetalheTrabalho({
 
       {aEnviar ? (
         <div className="rounded-xl border border-dashed border-linha-2 p-4">
-          <Campo rotulo={`Enviar para ${minuscula(t.modulo.singular)}`} htmlFor={`${ids}-destino`}>
+          <Campo rotulo={texto('enviarPara', { modulo: moduloEmFrase })} htmlFor={`${ids}-destino`}>
             <EscolhaModulo id={`${ids}-destino`} valor={destino} onChange={setDestino} modulos={modulosEnvio} termos={t} agrup={agrup} />
           </Campo>
           <div className="mt-3 flex items-center gap-3">
             <button type="button" onClick={() => onEnviar(item, Number(destino))} disabled={aTratar || !destino} className="botao-acao disabled:opacity-50">
-              Confirmar envio
+              {texto('confirmarEnvio')}
             </button>
-            <button type="button" onClick={() => setAEnviar(false)} className="text-sm text-cinza hover:text-tinta">Cancelar</button>
+            <button type="button" onClick={() => setAEnviar(false)} className="text-sm text-cinza hover:text-tinta">{geral('cancelar')}</button>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-3">
           {acoes.includes('enviar') && (
             <button type="button" onClick={() => setAEnviar(true)} disabled={aTratar} className="botao-acao disabled:opacity-50">
-              {item.status === 'rejeitado' ? 'Enviar de novo' : 'Enviar para aprovação'}
+              {item.status === 'rejeitado' ? texto('enviarDeNovo') : doForm('enviar')}
             </button>
           )}
           {acoes.includes('editar') && (
-            <button type="button" onClick={() => onEditar(item)} disabled={aTratar} className="botao disabled:opacity-50">Editar</button>
+            <button type="button" onClick={() => onEditar(item)} disabled={aTratar} className="botao disabled:opacity-50">{geral('editar')}</button>
           )}
           {acoes.includes('cancelar') && (
-            <button type="button" onClick={() => onCancelar(item)} disabled={aTratar} className="botao disabled:opacity-50">Cancelar o envio</button>
+            <button type="button" onClick={() => onCancelar(item)} disabled={aTratar} className="botao disabled:opacity-50">{texto('cancelarPedido')}</button>
           )}
           {item.status === 'aprovado' && linkSite && (
-            <Link href={linkSite} className="botao">Ver no site ↗</Link>
+            <Link href={linkSite} className="botao">{geral('verNoSite')} ↗</Link>
           )}
           {acoes.includes('retirar') && (
             <button type="button" onClick={() => onRetirar(item)} disabled={aTratar} className="botao hover:!border-ecgm-r hover:text-ecgm-r disabled:opacity-50">
-              Retirar {g(t.biblioteca, 'do', 'da')} {minuscula(t.biblioteca.singular)}
+              {doTrabalho('retirarTitulo', { biblioteca: minuscula(t.biblioteca.singular), genero: t.biblioteca.genero })}
             </button>
           )}
           {acoes.includes('apagar') && (
             <button type="button" onClick={() => onApagar(item)} disabled={aTratar} className="botao ml-auto hover:!border-ecgm-r hover:text-ecgm-r disabled:opacity-50">
-              Apagar
+              {geral('apagar')}
             </button>
           )}
         </div>
@@ -385,6 +405,3 @@ export function DetalheTrabalho({
     </div>
   );
 }
-
-/** O título do formulário: "Nova submissão" / "Editar trabalho" */
-export const tituloForm = (item, t) => (item ? `Editar ${minuscula(t.trabalho.singular)}` : novo(t.trabalho));

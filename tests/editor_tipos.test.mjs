@@ -11,6 +11,7 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
+import { tradutor } from './mensagens.mjs';
 import { CHAVES, rotuloGrupo, osMeus } from '../src/lib/terminologia.js';
 import { descreverPermissao, CHAVES_PERMISSOES } from '../src/lib/permissoes.js';
 import {
@@ -359,7 +360,7 @@ describe('Ajudas do editor', () => {
     const d = dadosDoPreset(await valor(`select dados from presets where slug = 'hospital'`), linhas);
     const termos = termosDosDados(d);
     const menu = (slug, config = d.config) => itensDoMenu({
-      permissoes: d.funcoes.find(f => f.slug === slug).permissoes, config, termos, funcaoBase: 'profissional',
+      permissoes: d.funcoes.find(f => f.slug === slug).permissoes, config, termos, funcaoBase: 'profissional', texto: tradutor('painel.menu'),
     }).filter(i => !i.divisor).map(i => i.rotulo);
 
     assert.deepEqual(menu('profissional'),
@@ -373,7 +374,7 @@ describe('Ajudas do editor', () => {
     assert.deepEqual(semArquivo, ['Painel', 'As minhas submissões', 'Notificações', 'Perfil']);
 
     // Os divisores ficam só entre grupos (nunca no início, no fim ou dois seguidos)
-    const itens = itensDoMenu({ permissoes: CHAVES_PERMISSOES, config: d.config, termos, funcaoBase: 'profissional' });
+    const itens = itensDoMenu({ permissoes: CHAVES_PERMISSOES, config: d.config, termos, funcaoBase: 'profissional', texto: tradutor('painel.menu') });
     assert.ok(!itens[0].divisor && !itens.at(-1).divisor);
     assert.ok(itens.every((i, k) => !(i.divisor && itens[k + 1]?.divisor)));
   });

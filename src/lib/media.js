@@ -19,7 +19,7 @@ export function tipoDoUrl(url) {
   return 'imagem';
 }
 
-/** 'imagem' | 'video' | 'modelo' | 'outro' */
+/** 'imagem' | 'video' | 'modelo' | 'outro' (os nomes estão nas mensagens, em comum.tipos) */
 export function tipoMedia(item) {
   const tipo = String(item?.tipo ?? '').toLowerCase();
   if (MODELO.includes(tipo) || EXT_MODELO.test(item?.url ?? '')) return 'modelo';
@@ -27,10 +27,3 @@ export function tipoMedia(item) {
   if (IMAGEM.includes(tipo)) return 'imagem';
   return tipoDoUrl(item?.url) ?? 'outro';
 }
-
-export const NOME_TIPO = {
-  imagem: 'Imagem',
-  video: 'Vídeo',
-  modelo: 'Modelo 3D',
-  outro: 'Ficheiro',
-};

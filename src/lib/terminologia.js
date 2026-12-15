@@ -185,6 +185,12 @@ export function oTermo(t) {
   return `${fem(t) ? 'a' : 'o'} ${minuscula(t.singular)}`;
 }
 
+/** Artigo + plural: "os programas", "as disciplinas" · "the courses" */
+export function osTermos(t) {
+  if (en(t)) return `the ${minuscula(t.plural)}`;
+  return `${fem(t) ? 'as' : 'os'} ${minuscula(t.plural)}`;
+}
+
 /** Contração com "de": "do programa", "da disciplina" · "of the course" */
 export function doTermo(t) {
   if (en(t)) return `of the ${minuscula(t.singular)}`;

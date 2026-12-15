@@ -12,22 +12,19 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { contar, maiuscula, minuscula } from '@/lib/terminologia';
+import { contar, minuscula } from '@/lib/terminologia';
 import { agrupamentos, anoSemestre } from '@/lib/rotulos';
 import { modulosDaPessoa } from '@/lib/painel';
 import { ORDENS, filtrarBiblioteca, linkNoSite, ordenar } from '@/lib/trabalhos';
-import { NOME_TIPO, tipoMedia } from '@/lib/media';
+import { tipoMedia } from '@/lib/media';
 import { Modal } from '@/components/tipos/ui';
-import { Capa, Previsualizacao, g, data } from '@/components/painel/Trabalho';
+import { Capa, Previsualizacao, useData } from '@/components/painel/Trabalho';
 import { usePainel } from '../PainelContexto';
 
 const POR_PAGINA = 12;
-const TIPOS = [
-  { id: 'modelo', rotulo: 'Modelos 3D' },
-  { id: 'imagem', rotulo: 'Imagens' },
-  { id: 'video', rotulo: 'Vídeos' },
-];
+const TIPOS = ['modelo', 'imagem', 'video'];
 const selectCls = 'h-10 rounded-[10px] border border-linha-2 bg-superficie pl-3 pr-8 text-[14px] text-tinta focus:border-acao focus:outline-none';
 
 /* ─── Dados ───────────────────────────────────────────────────────── */
@@ -54,10 +51,10 @@ async function buscar(idEntidade) {
 
 function Iniciais({ nome }) {
   const letras = String(nome ?? '?').trim().split(/\s+/).filter(Boolean);
-  const texto = ((letras[0]?.[0] ?? '?') + (letras.length > 1 ? letras.at(-1)[0] : '')).toUpperCase();
+  const iniciais = ((letras[0]?.[0] ?? '?') + (letras.length > 1 ? letras.at(-1)[0] : '')).toUpperCase();
   return (
     <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-acao/10 text-[11px] font-semibold text-acao">
-      {texto}
+      {iniciais}
     </span>
   );
 }
@@ -65,6 +62,11 @@ function Iniciais({ nome }) {
 /* ─── Página ──────────────────────────────────────────────────────── */
 
 export default function PainelBiblioteca() {
+  const texto = useTranslations('painel.biblioteca');
+  const geral = useTranslations('painel.geral');
+  const ordens = useTranslations('painel.ordens');
+  const comum = useTranslations('comum');
+  const data = useData();
   const p = usePainel();
   const t = p.termos;
   const agrup = useMemo(() => agrupamentos(p.termos, p.config), [p.termos, p.config]);
@@ -72,7 +74,7 @@ export default function PainelBiblioteca() {
   const [dados, setDados] = useState(null);
   const [escolhaModulo, setEscolhaModulo] = useState(null); // null: a escolha inicial (as minhas, se houver)
   const [tipo, setTipo] = useState('');
-  const [texto, setTexto] = useState('');
+  const [procura, setProcura] = useState('');
   const [ordem, setOrdem] = useState('recentes');
   const [mostrar, setMostrar] = useState(POR_PAGINA);
   const [aberto, setAberto] = useState(null);
@@ -95,27 +97,33 @@ export default function PainelBiblioteca() {
     [modulo, meus],
   );
   const lista = useMemo(
-    () => ordenar(filtrarBiblioteca(dados?.itens, { idsModulos, tipo, texto, tipoDe: tipoMedia }), ordem),
-    [dados, idsModulos, tipo, texto, ordem],
+    () => ordenar(filtrarBiblioteca(dados?.itens, { idsModulos, tipo, texto: procura, tipoDe: tipoMedia }), ordem),
+    [dados, idsModulos, tipo, procura, ordem],
   );
   const visiveis = lista.slice(0, mostrar);
   const selecionado = dados?.itens?.find(i => i.id_media_items === aberto) ?? null;
   const moduloDe = id => modulos.find(m => m.id_modulo === id);
-  const comFiltros = Boolean(tipo || texto.trim() || (escolhaModulo && escolhaModulo !== (temMeus ? 'meus' : 'todos')));
+  const comFiltros = Boolean(tipo || procura.trim() || (escolhaModulo && escolhaModulo !== (temMeus ? 'meus' : 'todos')));
 
   const mudar = f => v => { f(v); setMostrar(POR_PAGINA); };
-  const limpar = () => { setEscolhaModulo(null); setTipo(''); setTexto(''); setMostrar(POR_PAGINA); };
+  const limpar = () => { setEscolhaModulo(null); setTipo(''); setProcura(''); setMostrar(POR_PAGINA); };
 
+  // Os termos desta entidade, como as frases os pedem
   const trabalhos = minuscula(t.trabalho.plural);
   const biblioteca = minuscula(t.biblioteca.singular);
-  const aprovados = g(t.trabalho, 'aprovados', 'aprovadas');
+  const modulosEmFrase = minuscula(t.modulo.plural);
+  const entidade = minuscula(t.entidade.singular);
+  const genero = t.trabalho.genero;
+  const generoModulo = t.modulo.genero;
+  const generoBiblioteca = t.biblioteca.genero;
+  const autorDe = item => item.autor?.nome ?? geral('autorDesconhecido');
 
   if (p.config && p.config.biblioteca === false) {
     return (
       <div className="mx-auto max-w-3xl p-4 sm:p-8">
         <h1 className="text-2xl font-bold text-tinta">{t.biblioteca.singular}</h1>
         <p className="mt-2 text-sm text-cinza">
-          {maiuscula(g(t.biblioteca, 'o', 'a'))} {biblioteca} está {g(t.biblioteca, 'desligado', 'desligada')} neste tipo de {minuscula(t.entidade.singular)}.
+          {texto('desligada', { biblioteca, entidade, genero: generoBiblioteca })}
         </p>
       </div>
     );
@@ -125,20 +133,21 @@ export default function PainelBiblioteca() {
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       <h1 className="text-2xl font-bold text-tinta">{t.biblioteca.singular}</h1>
       <p className="mt-1 text-sm text-cinza">
-        {maiuscula(g(t.trabalho, 'os', 'as'))} {trabalhos} {aprovados} {g(t.modulo, 'nos', 'nas')} {minuscula(t.modulo.plural)}{' '}
-        {g(t.entidade, 'deste', 'desta')} {minuscula(t.entidade.singular)}. São {g(t.trabalho, 'os mesmos', 'as mesmas')} que aparecem no site,
-        na página de cada {minuscula(t.modulo.singular)}.
+        {texto('descricao', {
+          trabalhos, modulos: modulosEmFrase, modulo: minuscula(t.modulo.singular), entidade,
+          genero, generoModulo, generoEntidade: t.entidade.genero,
+        })}
       </p>
 
       {!dados ? (
-        <p className="mt-8 text-sm text-cinza">A carregar…</p>
+        <p className="mt-8 text-sm text-cinza">{geral('aCarregar')}</p>
       ) : dados.erro ? (
-        <p className="mt-8 text-sm text-ecgm-r">Não foi possível carregar: {dados.erro}</p>
+        <p className="mt-8 text-sm text-ecgm-r">{geral('erroCarregar', { erro: dados.erro })}</p>
       ) : dados.itens.length === 0 ? (
         <div className="mt-8 rounded-xl border border-linha bg-superficie p-8 text-center">
-          <p className="font-medium text-tinta">Ainda não há {trabalhos} {aprovados} {g(t.biblioteca, 'no', 'na')} {biblioteca}.</p>
+          <p className="font-medium text-tinta">{texto('vazio', { trabalhos, biblioteca, genero, generoBiblioteca })}</p>
           {p.tem?.('submeter_trabalhos') && (
-            <Link href="/painel/trabalhos" className="botao-acao mt-4">Enviar {g(t.trabalho, 'o primeiro', 'a primeira')}</Link>
+            <Link href="/painel/trabalhos" className="botao-acao mt-4">{texto('enviarPrimeiro', { genero })}</Link>
           )}
         </div>
       ) : (
@@ -146,20 +155,20 @@ export default function PainelBiblioteca() {
           {/* Procura e filtros */}
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_repeat(2,minmax(0,1fr))_minmax(0,1.1fr)]">
             <label className="block">
-              <span className="sr-only">Procurar</span>
+              <span className="sr-only">{texto('procurar')}</span>
               <input
                 type="search"
-                value={texto}
-                onChange={e => mudar(setTexto)(e.target.value)}
-                placeholder="Procurar por título ou autor"
+                value={procura}
+                onChange={e => mudar(setProcura)(e.target.value)}
+                placeholder={texto('procurarPor')}
                 className={`${selectCls} w-full pr-3`}
               />
             </label>
             <label className="block">
               <span className="sr-only">{t.modulo.singular}</span>
               <select value={modulo} onChange={e => mudar(setEscolhaModulo)(e.target.value)} className={`${selectCls} w-full`}>
-                {temMeus && <option value="meus">{g(t.modulo, 'Os teus', 'As tuas')} {minuscula(t.modulo.plural)}</option>}
-                <option value="todos">{g(t.modulo, 'Todos os', 'Todas as')} {minuscula(t.modulo.plural)}</option>
+                {temMeus && <option value="meus">{texto('osTeus', { modulos: modulosEmFrase, genero: generoModulo })}</option>}
+                <option value="todos">{texto('todosOs', { modulos: modulosEmFrase, genero: generoModulo })}</option>
                 <optgroup label={t.modulo.plural}>
                   {modulos.map(m => {
                     const grupo = anoSemestre(m.ano, m.semestre, agrup);
@@ -169,33 +178,33 @@ export default function PainelBiblioteca() {
               </select>
             </label>
             <label className="block">
-              <span className="sr-only">Tipo</span>
+              <span className="sr-only">{texto('tipo')}</span>
               <select value={tipo} onChange={e => mudar(setTipo)(e.target.value)} className={`${selectCls} w-full`}>
-                <option value="">Todos os tipos</option>
-                {TIPOS.map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                <option value="">{texto('todosOsTipos')}</option>
+                {TIPOS.map(id => <option key={id} value={id}>{texto(`tipos.${id}`)}</option>)}
               </select>
             </label>
             <label className="block">
-              <span className="sr-only">Ordenar</span>
+              <span className="sr-only">{texto('ordenar')}</span>
               <select value={ordem} onChange={e => setOrdem(e.target.value)} className={`${selectCls} w-full`}>
-                {Object.entries(ORDENS).map(([id, o]) => <option key={id} value={id}>Ordenar: {o.rotulo}</option>)}
+                {Object.keys(ORDENS).map(id => <option key={id} value={id}>{texto('ordenarPor', { ordem: ordens(id) })}</option>)}
               </select>
             </label>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-cinza">
             <span role="status">{lista.length > 0 && contar(t.trabalho, lista.length)}</span>
-            {comFiltros && <button type="button" onClick={limpar} className="text-acao hover:underline">Limpar filtros</button>}
+            {comFiltros && <button type="button" onClick={limpar} className="text-acao hover:underline">{texto('limparFiltros')}</button>}
           </div>
 
           {lista.length === 0 ? (
             <div className="mt-4 rounded-xl border border-linha bg-superficie p-8 text-center text-sm text-cinza">
-              {modulo === 'meus' && !tipo && !texto.trim()
-                ? <>Ainda não há {trabalhos} {aprovados} {g(t.modulo, 'nos teus', 'nas tuas')} {minuscula(t.modulo.plural)}.{' '}
+              {modulo === 'meus' && !tipo && !procura.trim()
+                ? <>{texto('vazioNosTeus', { trabalhos, modulos: modulosEmFrase, genero, generoModulo })}{' '}
                     <button type="button" onClick={() => mudar(setEscolhaModulo)('todos')} className="text-acao hover:underline">
-                      Ver {g(t.modulo, 'todos os', 'todas as')} {minuscula(t.modulo.plural)}
+                      {texto('verTodosOs', { modulos: modulosEmFrase, genero: generoModulo })}
                     </button></>
-                : 'Nada encontrado com estes filtros.'}
+                : texto('nadaEncontrado')}
             </div>
           ) : (
             <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -211,18 +220,18 @@ export default function PainelBiblioteca() {
                       <span className="relative block aspect-video w-full overflow-hidden border-b border-linha bg-mosaico">
                         <Capa item={item} />
                         <span className="absolute right-2 top-2 rounded-md bg-superficie/90 px-2 py-0.5 text-[11px] font-medium text-tinta-2">
-                          {NOME_TIPO[tipoMedia(item)]}
+                          {comum(`tipos.${tipoMedia(item)}`)}
                         </span>
                       </span>
                       <span className="flex flex-1 flex-col gap-1 p-4">
-                        <span className="truncate font-semibold text-tinta">{item.titulo || 'Sem título'}</span>
+                        <span className="truncate font-semibold text-tinta">{item.titulo || comum('semTitulo')}</span>
                         <span className="truncate text-sm text-cinza">
                           {[moduloDe(item.id_modulo)?.nome, data(item.created_at)].filter(Boolean).join(' · ')}
                         </span>
                         <span className="mt-2 flex items-center gap-2 border-t border-linha pt-3">
                           <Iniciais nome={item.autor?.nome} />
-                          <span className="min-w-0 truncate text-sm text-tinta-2">{item.autor?.nome ?? 'Autor desconhecido'}</span>
-                          {meu && <span className="ml-auto shrink-0 rounded-full bg-acao/10 px-2 py-0.5 text-[11px] font-semibold text-acao">{g(t.trabalho, 'Teu', 'Tua')}</span>}
+                          <span className="min-w-0 truncate text-sm text-tinta-2">{autorDe(item)}</span>
+                          {meu && <span className="ml-auto shrink-0 rounded-full bg-acao/10 px-2 py-0.5 text-[11px] font-semibold text-acao">{texto('teu', { genero })}</span>}
                         </span>
                       </span>
                     </button>
@@ -234,8 +243,8 @@ export default function PainelBiblioteca() {
 
           {visiveis.length < lista.length && (
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-cinza">A mostrar {visiveis.length} de {lista.length} {trabalhos}</p>
-              <button type="button" onClick={() => setMostrar(n => n + POR_PAGINA)} className="botao">Carregar mais</button>
+              <p className="text-sm text-cinza">{geral('aMostrar', { n: visiveis.length, total: lista.length, trabalhos })}</p>
+              <button type="button" onClick={() => setMostrar(n => n + POR_PAGINA)} className="botao">{geral('carregarMais')}</button>
             </div>
           )}
         </>
@@ -246,22 +255,22 @@ export default function PainelBiblioteca() {
           <div className="space-y-4">
             <Previsualizacao item={selecionado} />
             <div>
-              <h2 className="text-xl font-semibold text-tinta">{selecionado.titulo || 'Sem título'}</h2>
+              <h2 className="text-xl font-semibold text-tinta">{selecionado.titulo || comum('semTitulo')}</h2>
               <p className="mt-1 flex items-center gap-2 text-sm text-tinta-2">
                 <Iniciais nome={selecionado.autor?.nome} />
-                {selecionado.autor?.nome ?? 'Autor desconhecido'}
+                {autorDe(selecionado)}
               </p>
               <p className="mt-2 text-sm text-cinza">
                 {(() => {
                   const m = moduloDe(selecionado.id_modulo);
-                  return [m?.nome, m && anoSemestre(m.ano, m.semestre, agrup), NOME_TIPO[tipoMedia(selecionado)], data(selecionado.created_at)]
+                  return [m?.nome, m && anoSemestre(m.ano, m.semestre, agrup), comum(`tipos.${tipoMedia(selecionado)}`), data(selecionado.created_at)]
                     .filter(Boolean).join(' · ');
                 })()}
               </p>
             </div>
             {(() => {
               const link = linkNoSite(selecionado, { slugEntidade: p.entidade?.slug, modulos, programas: dados?.programas });
-              return link && <Link href={link} className="botao">Ver no site ↗</Link>;
+              return link && <Link href={link} className="botao">{geral('verNoSite')} ↗</Link>;
             })()}
           </div>
         </Modal>

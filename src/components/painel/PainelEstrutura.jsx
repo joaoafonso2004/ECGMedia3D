@@ -17,6 +17,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { MarcaRGB } from '@/components/SiteHeader';
@@ -73,6 +74,7 @@ function IconeExterno() {
 
 /* ─── Barra lateral ─────────────────────────────────────────────── */
 function BarraLateral({ area, itens, hrefSair, aoNavegar }) {
+  const texto = useTranslations('painel.estrutura');
   const pathname = usePathname();
   const router = useRouter();
 
@@ -93,7 +95,7 @@ function BarraLateral({ area, itens, hrefSair, aoNavegar }) {
         {area && <p className="mt-1 text-[13px] text-cinza">{area}</p>}
       </div>
 
-      <nav aria-label="Menu do painel" className="flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label={texto('menu')} className="flex-1 overflow-y-auto px-3 pb-4">
         <ul className="space-y-0.5">
           {itens.map((item, i) => {
             if (item.divider) return <li key={`d${i}`} aria-hidden="true" className="mx-3 my-3 border-t border-linha" />;
@@ -135,7 +137,7 @@ function BarraLateral({ area, itens, hrefSair, aoNavegar }) {
         {/* No computador, o idioma está no topo */}
         <SeletorIdioma className="px-1 lg:hidden" />
         <Link href="/" className="botao w-full">
-          Ver site <IconeExterno />
+          {texto('verSite')} <IconeExterno />
         </Link>
         <button
           type="button"
@@ -143,7 +145,7 @@ function BarraLateral({ area, itens, hrefSair, aoNavegar }) {
           className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-[14.5px] text-tinta-2 transition-colors hover:bg-ecgm-r/5 hover:text-ecgm-r"
         >
           <IconeSair />
-          Terminar sessão
+          {texto('sair')}
         </button>
       </div>
     </div>
@@ -181,6 +183,7 @@ export default function PainelEstrutura({
   barra = null,
   children,
 }) {
+  const texto = useTranslations('painel.estrutura');
   const pathname = usePathname();
   const [menuAberto, setMenuAberto] = useState(false);
   const nome = useNomeUtilizador();
@@ -205,13 +208,13 @@ export default function PainelEstrutura({
 
       {/* Telemóvel: a mesma barra por cima da página */}
       {menuAberto && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu do painel">
-          <button type="button" aria-label="Fechar o menu" className="absolute inset-0 bg-tinta/30" onClick={() => setMenuAberto(false)} />
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={texto('menu')}>
+          <button type="button" aria-label={texto('fecharMenu')} className="absolute inset-0 bg-tinta/30" onClick={() => setMenuAberto(false)} />
           <aside className="absolute inset-y-0 left-0 w-[min(300px,85vw)] border-r border-linha bg-superficie shadow-xl">
             <button
               type="button"
               onClick={() => setMenuAberto(false)}
-              aria-label="Fechar o menu"
+              aria-label={texto('fecharMenu')}
               className="absolute right-3 top-4 grid size-9 place-items-center rounded-[10px] text-tinta-2 hover:bg-papel"
             >
               <IconeFechar />
@@ -226,7 +229,7 @@ export default function PainelEstrutura({
           <button
             type="button"
             onClick={() => setMenuAberto(true)}
-            aria-label="Abrir o menu"
+            aria-label={texto('abrirMenu')}
             className="-ml-1 grid size-9 place-items-center rounded-[10px] text-tinta-2 hover:bg-superficie lg:hidden"
           >
             <IconeMenu />

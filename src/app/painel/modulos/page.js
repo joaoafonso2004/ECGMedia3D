@@ -12,6 +12,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { contar, minuscula, novo, oTermo } from '@/lib/terminologia';
 import { agrupamentos, anoSemestre } from '@/lib/rotulos';
@@ -163,6 +164,7 @@ function Modulos() {
 }
 
 function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, onClose, onGuardado }) {
+  const textoFicheiro = useTranslations('painel.ficheiro');
   const p = usePainel();
   const t = p.termos;
   const [campos, setCampos] = useState({
@@ -179,7 +181,7 @@ function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, 
   const mudar = k => e => setCampos(c => ({ ...c, [k]: e.target.value }));
 
   function escolher(f) {
-    const problema = f && (erroDoFicheiro(f) || (tipoOficial(f.name) !== 'imagem' ? 'Aqui só entra a imagem. O vídeo e o modelo 3D do cartão têm páginas próprias.' : ''));
+    const problema = f && (erroDoFicheiro(f, textoFicheiro) || (tipoOficial(f.name) !== 'imagem' ? 'Aqui só entra a imagem. O vídeo e o modelo 3D do cartão têm páginas próprias.' : ''));
     setErro(problema || '');
     setFicheiro(problema ? null : f);
     if (f && !problema) setTirarCartao(false);
@@ -188,7 +190,7 @@ function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, 
   /** Troca a imagem do cartão: a nova entra, a antiga sai */
   async function guardarCartao(sb, idModulo, idPrograma) {
     if (ficheiro) {
-      const { url } = await enviarFicheiro(ficheiro, { onProgresso: setProgresso });
+      const { url } = await enviarFicheiro(ficheiro, { onProgresso: setProgresso, texto: textoFicheiro });
       setProgresso(null);
       const r = await sb.from('media_items').insert({ url, tipo: 'imagem', titulo: ficheiro.name, id_programa: idPrograma }).select('id_media_items');
       if (r.error || !r.data?.length) {

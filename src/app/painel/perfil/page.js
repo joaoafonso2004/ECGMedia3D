@@ -11,8 +11,9 @@
  */
 
 import { useEffect, useId, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { maiuscula, minuscula, nesteTermo, oTermo, resolverTermos } from '@/lib/terminologia';
+import { maiuscula, minuscula, osTermos, resolverTermos } from '@/lib/terminologia';
 import { ondeVale } from '@/lib/painel';
 import {
   MAX_NOME, MAX_NUMERO, MIN_PALAVRA_PASSE,
@@ -20,7 +21,6 @@ import {
   validarDados, validarNumero, validarPalavraPasse,
 } from '@/lib/perfil';
 import { Campo, inputCls } from '@/components/tipos/ui';
-import { g } from '@/components/painel/Trabalho';
 import { IconeAviso, IconeVisto } from '@/components/Icones';
 import { usePainel } from '../PainelContexto';
 
@@ -60,10 +60,10 @@ function Aviso({ aviso }) {
 
 function Iniciais({ nome }) {
   const partes = String(nome ?? '').trim().split(/\s+/).filter(Boolean);
-  const texto = ((partes[0]?.[0] ?? '?') + (partes.length > 1 ? partes.at(-1)[0] : '')).toUpperCase();
+  const iniciais = ((partes[0]?.[0] ?? '?') + (partes.length > 1 ? partes.at(-1)[0] : '')).toUpperCase();
   return (
     <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-acao/10 text-lg font-semibold text-acao">
-      {texto}
+      {iniciais}
     </span>
   );
 }
@@ -77,15 +77,13 @@ function Dado({ rotulo, children }) {
   );
 }
 
-/** "quem gere os alunos", "quem gere os profissionais de saúde" */
-function quemGere(t, funcaoBase) {
-  const base = t[`funcao.${funcaoBase}`];
-  return base ? `quem gere ${g(base, 'os', 'as')} ${minuscula(base.plural)}` : 'quem gere os membros';
-}
-
 /* ─── Dados pessoais ──────────────────────────────────────────────── */
 
 function DadosPessoais({ p }) {
+  const texto = useTranslations('painel.perfil.dados');
+  const doPerfil = useTranslations('painel.perfil');
+  const validar = useTranslations('painel.perfil.validar');
+  const geral = useTranslations('painel.geral');
   const ids = useId();
   const [conta, setConta] = useState(null); // { nome, email, emailPendente }
   const [form, setForm] = useState(null);   // a editar: { nome, email }
@@ -118,7 +116,7 @@ function DadosPessoais({ p }) {
 
   async function guardar(e) {
     e.preventDefault();
-    const novos = validarDados(form);
+    const novos = validarDados(form, validar);
     setErros(novos);
     if (Object.keys(novos).length) return;
 
@@ -130,7 +128,7 @@ function DadosPessoais({ p }) {
     try {
       if (nome !== conta.nome) {
         const { error } = await sb.from('utilizadores').update({ nome }).eq('id_utilizadores', p.utilizador.id);
-        if (error) throw new Error(`Não foi possível guardar o nome: ${error.message}`);
+        if (error) throw new Error(texto('erroNome', { erro: error.message }));
       }
       let emailPendente = conta.emailPendente;
       if (email.toLowerCase() !== conta.email.toLowerCase()) {
@@ -139,7 +137,7 @@ function DadosPessoais({ p }) {
           { email },
           { emailRedirectTo: `${window.location.origin}/auth/callback?next=/painel/perfil` },
         );
-        if (error) throw new Error(`Não foi possível mudar o email: ${error.message}`);
+        if (error) throw new Error(texto('erroEmail', { erro: error.message }));
         emailPendente = data?.user?.new_email ?? email;
       }
       setConta(c => ({ ...c, nome, emailPendente }));
@@ -147,8 +145,8 @@ function DadosPessoais({ p }) {
       setAviso({
         tipo: 'ok',
         texto: emailPendente !== conta.emailPendente
-          ? `Guardado. Enviámos um link de confirmação para ${emailPendente}: o email só muda depois de o abrires (pode ser pedido também no email atual).`
-          : 'Guardado.',
+          ? texto('guardadoComEmail', { email: emailPendente })
+          : doPerfil('guardado'),
       });
       // O nome no topo do painel e no início
       window.dispatchEvent(new Event('profileUpdated'));
@@ -163,21 +161,24 @@ function DadosPessoais({ p }) {
   return (
     <Cartao
       id={`${ids}-titulo`}
-      titulo="Dados pessoais"
-      acao={conta && !form && <button type="button" onClick={editar} className="botao">Editar</button>}
+      titulo={texto('titulo')}
+      acao={conta && !form && <button type="button" onClick={editar} className="botao">{geral('editar')}</button>}
     >
       {!conta ? (
-        <p className="text-sm text-cinza">A carregar…</p>
+        <p className="text-sm text-cinza">{geral('aCarregar')}</p>
       ) : !form ? (
         <div className="space-y-4">
           <div className="flex items-center gap-4">
             <Iniciais nome={conta.nome || conta.email} />
             <div className="min-w-0">
-              <p className="truncate text-lg font-semibold text-tinta">{conta.nome || 'Sem nome'}</p>
+              <p className="truncate text-lg font-semibold text-tinta">{conta.nome || texto('semNome')}</p>
               <p className="truncate text-sm text-cinza">{conta.email}</p>
               {conta.emailPendente && (
                 <p className="mt-0.5 text-xs text-cinza">
-                  Email novo à espera de confirmação: <b className="font-medium text-tinta-2">{conta.emailPendente}</b>
+                  {texto.rich('emailPendente', {
+                    email: conta.emailPendente,
+                    b: partes => <b className="font-medium text-tinta-2">{partes}</b>,
+                  })}
                 </p>
               )}
             </div>
@@ -186,7 +187,7 @@ function DadosPessoais({ p }) {
         </div>
       ) : (
         <form onSubmit={guardar} noValidate className="space-y-5">
-          <Campo rotulo="Nome" htmlFor={`${ids}-nome`}>
+          <Campo rotulo={texto('nome')} htmlFor={`${ids}-nome`}>
             <input
               id={`${ids}-nome`}
               value={form.nome}
@@ -201,9 +202,9 @@ function DadosPessoais({ p }) {
             {erros.nome && <p id={`${ids}-nome-erro`} className="mt-1.5 text-xs text-ecgm-r">{erros.nome}</p>}
           </Campo>
           <Campo
-            rotulo="Email"
+            rotulo={texto('email')}
             htmlFor={`${ids}-email`}
-            ajuda="Se o mudares, o email novo só fica ativo depois de abrires o link de confirmação que te enviamos."
+            ajuda={texto('emailAjuda')}
           >
             <input
               id={`${ids}-email`}
@@ -220,10 +221,10 @@ function DadosPessoais({ p }) {
           <Aviso aviso={aviso} />
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-linha pt-4">
             <button type="button" onClick={() => { setForm(null); setAviso(null); }} className="mr-auto text-sm text-cinza hover:text-tinta">
-              Cancelar
+              {geral('cancelar')}
             </button>
             <button type="submit" disabled={aGuardar} className="botao-acao disabled:opacity-50">
-              {aGuardar ? 'A guardar…' : 'Guardar'}
+              {aGuardar ? geral('aGuardar') : geral('guardar')}
             </button>
           </div>
         </form>
@@ -235,13 +236,13 @@ function DadosPessoais({ p }) {
 /* ─── Na entidade: as funções e o número ──────────────────────────── */
 
 function FuncoesNaEntidade({ p }) {
+  const texto = useTranslations('painel.funcoes');
   const t = p.termos;
   if (p.papel.atribuicoes.length === 0) {
+    const entidade = { entidade: minuscula(t.entidade.singular), genero: t.entidade.genero };
     return (
       <p className="text-sm text-cinza">
-        {p.superadmin
-          ? `Não tens funções ${nesteTermo(t.entidade)}, mas, como administrador da plataforma, vês e geres tudo.`
-          : `Ainda não tens funções ${nesteTermo(t.entidade)}. Fala com quem gere ${oTermo(t.entidade)}.`}
+        {p.superadmin ? texto('administrador', entidade) : texto('nenhuma', entidade)}
       </p>
     );
   }
@@ -258,6 +259,10 @@ function FuncoesNaEntidade({ p }) {
 }
 
 function NumeroDoMembro({ p }) {
+  const texto = useTranslations('painel.perfil.numero');
+  const validar = useTranslations('painel.perfil.validar');
+  const erros = useTranslations('painel.erros');
+  const geral = useTranslations('painel.geral');
   const ids = useId();
   const t = p.termos;
   const termo = t.identificador;
@@ -270,15 +275,18 @@ function NumeroDoMembro({ p }) {
   const [aGuardar, setAGuardar] = useState(false);
   const [aviso, setAviso] = useState(null);
 
-  const gere = quemGere(t, p.funcaoBase);
+  // "os alunos", "os profissionais de saúde"
   const base = t[`funcao.${p.funcaoBase}`];
-  const privacidade = `Não aparece no site. Só ${g(termo, 'o', 'a')} veem as pessoas que gerem ${
-    base ? `${g(base, 'os', 'as')} ${minuscula(base.plural)}` : 'os membros'
-  } ou aprovam ${minuscula(t.trabalho.plural)} ${nesteTermo(t.entidade)}.`;
+  const pessoas = base ? osTermos(base) : geral('osMembros');
+  const quem = texto('quemGere', { pessoas });
+  const entidade = minuscula(t.entidade.singular);
+  const privacidade = texto('privacidade', {
+    pessoas, trabalhos: minuscula(t.trabalho.plural), entidade, genero: t.entidade.genero, generoNumero: termo.genero,
+  });
 
   async function guardar(e) {
     e.preventDefault();
-    const problema = validarNumero(valor);
+    const problema = validarNumero(valor, validar);
     setErro(problema);
     if (problema) return;
     setAGuardar(true);
@@ -291,20 +299,20 @@ function NumeroDoMembro({ p }) {
       .is('identificador', null)
       .select('id_entidade');
     setAGuardar(false);
-    if (error) { setAviso({ tipo: 'erro', texto: erroDoNumero(error, termo) }); return; }
+    if (error) { setAviso({ tipo: 'erro', texto: erroDoNumero(error, termo, validar, erros) }); return; }
     if (!data?.length) {
-      setAviso({ tipo: 'erro', texto: `Não foi possível guardar: ${g(termo, 'o teu', 'a tua')} ${nomeNumero} pode já estar ${g(termo, 'registado', 'registada')}. Atualiza a página.` });
+      setAviso({ tipo: 'erro', texto: texto('jaRegistado', { numero: nomeNumero, genero: termo.genero }) });
       return;
     }
     setValor('');
-    setAviso({ tipo: 'ok', texto: `${maiuscula(nomeNumero)} ${g(termo, 'guardado', 'guardada')}.` });
+    setAviso({ tipo: 'ok', texto: texto('guardado', { numero: maiuscula(nomeNumero), genero: termo.genero }) });
     p.recarregar();
   }
 
   if (estado === 'sem_ligacao') {
     return (
       <p className="text-sm text-cinza">
-        Não és membro {g(t.entidade, 'deste', 'desta')} {minuscula(t.entidade.singular)}, por isso não tens {nomeNumero} aqui.
+        {texto('semLigacao', { entidade, numero: nomeNumero, genero: t.entidade.genero })}
       </p>
     );
   }
@@ -314,7 +322,7 @@ function NumeroDoMembro({ p }) {
       <div className="space-y-2">
         <dl><Dado rotulo={termo.singular}><span className="font-semibold tabular-nums">{numero}</span></Dado></dl>
         <p className="text-xs text-cinza">
-          Se estiver errado, pede a {gere} que {g(termo, 'o', 'a')} corrija. {privacidade}
+          {texto('seErrado', { quem, genero: termo.genero })} {privacidade}
         </p>
         <Aviso aviso={aviso} />
       </div>
@@ -326,13 +334,13 @@ function NumeroDoMembro({ p }) {
       {estado === 'em_falta' && (
         <p className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-tinta">
           <span className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300"><IconeAviso tamanho={16} /></span>
-          <span>{maiuscula(oTermo(t.entidade))} pede {g(termo, 'o teu', 'a tua')} {nomeNumero}. Escreve-{g(termo, 'o', 'a')} aqui.</span>
+          <span>{texto('pede', { entidade, numero: nomeNumero, genero: t.entidade.genero, generoNumero: termo.genero })}</span>
         </p>
       )}
       <Campo
-        rotulo={estado === 'opcional' ? `${termo.singular} (opcional)` : termo.singular}
+        rotulo={estado === 'opcional' ? texto('opcional', { numero: termo.singular }) : termo.singular}
         htmlFor={`${ids}-numero`}
-        ajuda={`Confirma antes de guardar: depois, só ${gere} ${g(termo, 'o', 'a')} pode mudar. ${privacidade}`}
+        ajuda={`${texto('ajuda', { quem, genero: termo.genero })} ${privacidade}`}
       >
         <div className="flex flex-wrap gap-3">
           <input
@@ -344,11 +352,11 @@ function NumeroDoMembro({ p }) {
             spellCheck={false}
             aria-invalid={Boolean(erro)}
             aria-describedby={erro ? `${ids}-numero-erro` : undefined}
-            placeholder="Ex.: 29899"
+            placeholder={texto('exemplo')}
             className={`${inputCls} h-10 max-w-[220px] flex-1 tabular-nums`}
           />
           <button type="submit" disabled={aGuardar} className="botao-acao disabled:opacity-50">
-            {aGuardar ? 'A guardar…' : 'Guardar'}
+            {aGuardar ? geral('aGuardar') : geral('guardar')}
           </button>
         </div>
         {erro && <p id={`${ids}-numero-erro`} className="mt-1.5 text-xs text-ecgm-r">{erro}</p>}
@@ -359,13 +367,14 @@ function NumeroDoMembro({ p }) {
 }
 
 function NaEntidade({ p }) {
+  const texto = useTranslations('painel.perfil');
   const ids = useId();
   const t = p.termos;
   return (
-    <Cartao id={`${ids}-titulo`} titulo={p.entidade.nome} subtitulo={p.tipo?.nome ?? maiuscula(t.entidade.singular)}>
+    <Cartao id={`${ids}-titulo`} titulo={p.entidade.nome} subtitulo={p.nomeDoTipo}>
       <div className="space-y-6">
         <div>
-          <h3 className="mb-2 text-xs font-medium text-cinza">As tuas funções</h3>
+          <h3 className="mb-2 text-xs font-medium text-cinza">{texto('funcoes')}</h3>
           <FuncoesNaEntidade p={p} />
         </div>
         <div className="border-t border-linha pt-5">
@@ -379,6 +388,8 @@ function NaEntidade({ p }) {
 
 /** As outras entidades onde a pessoa é membro, com o número em cada uma */
 function NoutrasEntidades({ p }) {
+  const texto = useTranslations('painel.perfil.outras');
+  const geral = useTranslations('painel.geral');
   const ids = useId();
   const outras = p.membros
     .filter(m => Number(m.id_entidade) !== Number(p.entidade?.id_entidade))
@@ -387,20 +398,20 @@ function NoutrasEntidades({ p }) {
   if (outras.length === 0) return null;
 
   return (
-    <Cartao id={`${ids}-titulo`} titulo="Noutras entidades" subtitulo="Para mudares alguma coisa numa delas, abre-a.">
+    <Cartao id={`${ids}-titulo`} titulo={texto('titulo')} subtitulo={texto('descricao')}>
       <ul className="divide-y divide-linha">
         {outras.map(({ membro, entidade }) => {
-          const termo = resolverTermos(p.linhas, entidade, 'pt').identificador;
+          const termo = resolverTermos(p.linhas, entidade, p.idioma).identificador;
           const numero = normalizarNumero(membro.identificador);
           return (
             <li key={entidade.id_entidade} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
               <div className="min-w-0">
                 <p className="font-medium text-tinta">{entidade.nome}</p>
                 <p className="text-sm text-cinza">
-                  {termo.singular}: {numero ? <span className="tabular-nums text-tinta-2">{numero}</span> : g(termo, 'ainda nenhum', 'ainda nenhuma')}
+                  {termo.singular}: {numero ? <span className="tabular-nums text-tinta-2">{numero}</span> : texto('nenhum', { genero: termo.genero })}
                 </p>
               </div>
-              <button type="button" onClick={() => p.mudarEntidade(entidade.slug)} className="botao">Abrir</button>
+              <button type="button" onClick={() => p.mudarEntidade(entidade.slug)} className="botao">{geral('abrir')}</button>
             </li>
           );
         })}
@@ -414,6 +425,8 @@ function NoutrasEntidades({ p }) {
 const VAZIA = { atual: '', nova: '', confirmar: '' };
 
 function PalavraPasse({ p }) {
+  const texto = useTranslations('painel.perfil.palavraPasse');
+  const validar = useTranslations('painel.perfil.validar');
   const ids = useId();
   const [form, setForm] = useState(VAZIA);
   const [aGuardar, setAGuardar] = useState(false);
@@ -422,7 +435,7 @@ function PalavraPasse({ p }) {
 
   async function guardar(e) {
     e.preventDefault();
-    const problema = validarPalavraPasse(form);
+    const problema = validarPalavraPasse(form, validar);
     if (problema) { setAviso({ tipo: 'erro', texto: problema }); return; }
     setAGuardar(true);
     setAviso(null);
@@ -430,11 +443,11 @@ function PalavraPasse({ p }) {
     try {
       // Confirma a palavra-passe atual antes de a trocar
       const { error: errAtual } = await sb.auth.signInWithPassword({ email: p.utilizador.email, password: form.atual });
-      if (errAtual) throw new Error('A palavra-passe atual não está certa.');
+      if (errAtual) throw new Error(texto('atualErrada'));
       const { error } = await sb.auth.updateUser({ password: form.nova });
-      if (error) throw new Error(`Não foi possível mudar a palavra-passe: ${error.message}`);
+      if (error) throw new Error(texto('erro', { erro: error.message }));
       setForm(VAZIA);
-      setAviso({ tipo: 'ok', texto: 'A palavra-passe foi mudada.' });
+      setAviso({ tipo: 'ok', texto: texto('mudada') });
     } catch (err) {
       setAviso({ tipo: 'erro', texto: err.message });
     } finally {
@@ -456,19 +469,19 @@ function PalavraPasse({ p }) {
   );
 
   return (
-    <Cartao id={`${ids}-titulo`} titulo="Palavra-passe">
+    <Cartao id={`${ids}-titulo`} titulo={texto('titulo')}>
       <form onSubmit={guardar} noValidate className="space-y-4">
         {/* Para o gestor de palavras-passe do browser saber de que conta é */}
         <input type="email" name="username" autoComplete="username" value={p.utilizador.email} readOnly hidden />
-        {campo('atual', 'Palavra-passe atual', 'current-password')}
+        {campo('atual', texto('atual'), 'current-password')}
         <div className="grid gap-4 sm:grid-cols-2">
-          {campo('nova', 'Nova palavra-passe', 'new-password', `Mínimo de ${MIN_PALAVRA_PASSE} caracteres.`)}
-          {campo('confirmar', 'Confirmar a nova', 'new-password')}
+          {campo('nova', texto('nova'), 'new-password', texto('minimo', { n: MIN_PALAVRA_PASSE }))}
+          {campo('confirmar', texto('confirmar'), 'new-password')}
         </div>
         <Aviso aviso={aviso} />
         <div className="flex justify-end border-t border-linha pt-4">
           <button type="submit" disabled={aGuardar} className="botao-acao disabled:opacity-50">
-            {aGuardar ? 'A mudar…' : 'Mudar a palavra-passe'}
+            {aGuardar ? texto('aMudar') : texto('mudar')}
           </button>
         </div>
       </form>
@@ -479,16 +492,18 @@ function PalavraPasse({ p }) {
 /* ─── Página ──────────────────────────────────────────────────────── */
 
 export default function PainelPerfil() {
+  const texto = useTranslations('painel.perfil');
+  const estrutura = useTranslations('painel.estrutura');
   const p = usePainel();
   const t = p.termos;
 
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-8">
-      <h1 className="text-2xl font-bold text-tinta">Perfil</h1>
+      <h1 className="text-2xl font-bold text-tinta">{texto('titulo')}</h1>
       <p className="mt-1 text-sm text-cinza">
         {p.entidade
-          ? `Os teus dados, o teu lugar ${nesteTermo(t.entidade)} e a tua palavra-passe.`
-          : 'Os teus dados e a tua palavra-passe.'}
+          ? texto('descricao', { entidade: minuscula(t.entidade.singular), genero: t.entidade.genero })
+          : texto('descricaoSemEntidade')}
       </p>
 
       <div className="mt-6 space-y-6">
@@ -497,7 +512,7 @@ export default function PainelPerfil() {
           <NaEntidade p={p} />
         ) : (
           <p className="rounded-xl border border-linha bg-superficie px-5 py-4 text-sm text-cinza">
-            Ainda não pertences a nenhuma entidade. Quando alguém te der uma função, ela aparece aqui.
+            {estrutura('semEntidadeTexto')}
           </p>
         )}
         <NoutrasEntidades p={p} />

@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula, novo, oTermo } from '@/lib/terminologia';
 import { modulosOndePode } from '@/lib/painel';
@@ -137,6 +138,7 @@ function Projetos() {
 }
 
 function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardado }) {
+  const textoFicheiro = useTranslations('painel.ficheiro');
   const p = usePainel();
   const t = p.termos;
   const [campos, setCampos] = useState({
@@ -154,7 +156,7 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
     .filter(pr => pr.modulos.length);
 
   function escolher(f) {
-    const problema = erroDoFicheiro(f);
+    const problema = erroDoFicheiro(f, textoFicheiro);
     setErro(problema);
     setFicheiro(problema ? null : f);
   }
@@ -168,7 +170,7 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
     let enviado = null;
     try {
       if (ficheiro) {
-        enviado = (await enviarFicheiro(ficheiro, { onProgresso: setProgresso })).url;
+        enviado = (await enviarFicheiro(ficheiro, { onProgresso: setProgresso, texto: textoFicheiro })).url;
         setProgresso(null);
       }
       const linha = {
@@ -229,7 +231,7 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
             </div>
           </div>
         </Campo>
-        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} texto={projeto ? 'Guardar' : 'Criar'} />
+        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo={projeto ? 'Guardar' : 'Criar'} />
       </form>
 
       {projeto && <Galeria projeto={projeto} />}
@@ -239,6 +241,7 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
 
 /** Os ficheiros da galeria do projeto: entram e saem logo, sem esperar pelo Guardar */
 function Galeria({ projeto }) {
+  const textoFicheiro = useTranslations('painel.ficheiro');
   const [ficheiros, setFicheiros] = useState(null);
   const [estado, setEstado] = useState('');
   const [progresso, setProgresso] = useState(null);
@@ -264,11 +267,11 @@ function Galeria({ projeto }) {
     setErro('');
     const problemas = [];
     for (const [i, f] of lista.entries()) {
-      const problema = erroDoFicheiro(f);
+      const problema = erroDoFicheiro(f, textoFicheiro);
       if (problema) { problemas.push(`${f.name}: ${problema}`); continue; }
       setEstado(`A enviar ${i + 1} de ${lista.length}…`);
       try {
-        const { url } = await enviarFicheiro(f, { onProgresso: setProgresso });
+        const { url } = await enviarFicheiro(f, { onProgresso: setProgresso, texto: textoFicheiro });
         const r = await sb.from('media_items')
           .insert({ id_projetos: projeto.id_projetos, url, tipo: tipoOficial(f.name), titulo: f.name }).select('id_media_items');
         if (r.error || !r.data?.length) {

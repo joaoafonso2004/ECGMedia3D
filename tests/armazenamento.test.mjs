@@ -9,10 +9,13 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
+import { tradutor } from './mensagens.mjs';
 import {
-  BUCKET, LIMITE_BYTES, MIME_POR_EXTENSAO, caminhoNovo, caminhoNoStorage, donoDoCaminho, mensagemDoEnvio,
+  BUCKET, LIMITE_BYTES, MIME_POR_EXTENSAO, caminhoNovo, caminhoNoStorage, donoDoCaminho, mensagemDoEnvio as mensagemTraduzida,
   mimeDoFicheiro, nomeSeguro, podeApagarFicheiro,
 } from '../src/lib/ficheiros.js';
+
+const mensagemDoEnvio = (estado, corpo = '', idioma = 'pt') => mensagemTraduzida(estado, corpo, tradutor('painel.ficheiro', idioma));
 
 const ADMIN = u(1), PROF = u(2), ALUNA = u(3), COLEGA = u(4);
 const ESCOLA = 1, P1 = 1, M1 = 1;

@@ -11,18 +11,20 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { minuscula, novo, osMeus } from '@/lib/terminologia';
+import { contar, minuscula, novo, osMeus } from '@/lib/terminologia';
 import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { ESTADOS, ORDENS, contarPorEstado, linkNoSite, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { apagarFicheiro } from '@/lib/envio';
+import { erroDaBase } from '@/lib/erros';
 import { Modal } from '@/components/tipos/ui';
 import { Confirmar } from '@/components/painel/Pagina';
-import { Capa, Estado, g, data, nomeEstado } from '@/components/painel/Trabalho';
+import { Capa, Estado, useData } from '@/components/painel/Trabalho';
 import { usePainel } from '../PainelContexto';
-import { DetalheTrabalho, FormTrabalho, tituloForm } from './pecas';
+import { DetalheTrabalho, FormTrabalho } from './pecas';
 
 const COLUNAS = 'id_media_items, titulo, tipo, url, status, id_modulo, created_at';
 /** Colunas de migrações que podem ainda não ter sido corridas: sem elas, a página funciona na mesma */
@@ -76,6 +78,13 @@ async function buscar({ idEntidade, idUtilizador, papel, superadmin }) {
 /* ─── Página ──────────────────────────────────────────────────────── */
 
 export default function PainelMeusTrabalhos() {
+  const texto = useTranslations('painel.trabalhos');
+  const doTrabalho = useTranslations('painel.trabalho');
+  const geral = useTranslations('painel.geral');
+  const ordens = useTranslations('painel.ordens');
+  const erros = useTranslations('painel.erros');
+  const comum = useTranslations('comum');
+  const data = useData();
   const p = usePainel();
   const t = p.termos;
   const agrup = useMemo(() => agrupamentos(p.termos, p.config), [p.termos, p.config]);
@@ -130,45 +139,47 @@ export default function PainelMeusTrabalhos() {
 
   /* ─── Ações ─── */
 
-  const nome = item => `«${item.titulo || 'Sem título'}»`;
+  // Os termos desta entidade, como as frases os pedem
   const trabalhos = minuscula(t.trabalho.plural);
+  const genero = t.trabalho.genero;
+  const daBiblioteca = { biblioteca: minuscula(t.biblioteca.singular), genero: t.biblioteca.genero };
+  const tituloDe = item => item.titulo || comum('semTitulo');
+  const mensagemDe = (chave, item, mais) => texto(`avisos.${chave}`, { titulo: tituloDe(item), genero, ...mais });
 
-  async function alterar(item, alteracao, texto, { fechar = false } = {}) {
+  async function alterar(item, alteracao, mensagem) {
     setATratar(true);
     setAviso(null);
     const { data: linhas, error } = await createSupabaseBrowser()
       .from('media_items').update(alteracao).eq('id_media_items', item.id_media_items).select('id_media_items');
     setATratar(false);
     if (error || !linhas?.length) {
-      setAviso({ erro: true, texto: error?.message ?? 'Não foi possível guardar a alteração.' });
+      setAviso({ erro: true, texto: error ? erroDaBase(error, erros) : texto('erroAlterar') });
       return false;
     }
-    setAviso({ texto });
-    if (fechar) setAberto(null);
+    setAviso({ texto: mensagem });
     setDados(await pedido());
     return true;
   }
 
   const onEnviar = (item, idModulo) => alterar(item, { status: 'pendente', id_modulo: idModulo },
-    `${nome(item)} ${g(t.trabalho, 'foi enviado', 'foi enviada')} para aprovação em ${moduloDe(idModulo)?.nome ?? minuscula(t.modulo.singular)}.`);
-  const onCancelar = item => alterar(item, { status: 'pessoal' },
-    `${nome(item)} já não está à espera de aprovação: voltou a ser pessoal.`);
+    mensagemDe('enviadoEm', item, { modulo: moduloDe(idModulo)?.nome ?? minuscula(t.modulo.singular) }));
+  const onCancelar = item => alterar(item, { status: 'pessoal' }, mensagemDe('cancelado', item));
   // Retirar e apagar pedem confirmação na janela do site (Confirmar), como nas outras páginas do painel
   const onRetirar = item => setConfirmar({ acao: 'retirar', item });
   const onApagar = item => setConfirmar({ acao: 'apagar', item });
 
   async function retirar(item) {
-    const ok = await alterar(item, { status: 'pessoal' }, `${nome(item)} saiu ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}.`);
-    if (!ok) throw new Error('Não foi possível retirar. Vê a mensagem por cima da lista.');
+    const ok = await alterar(item, { status: 'pessoal' }, doTrabalho('retirado', { titulo: tituloDe(item), ...daBiblioteca }));
+    if (!ok) throw new Error(doTrabalho('erroRetirar'));
   }
 
   async function apagar(item) {
     setAviso(null);
     const { data: linhas, error } = await createSupabaseBrowser()
       .from('media_items').delete().eq('id_media_items', item.id_media_items).select('id_media_items');
-    if (error || !linhas?.length) throw new Error(error?.message ?? 'Não foi possível apagar.');
+    if (error || !linhas?.length) throw new Error(error ? erroDaBase(error, erros) : texto('erroApagar'));
     setAberto(null);
-    setAviso({ texto: `${nome(item)} ${g(t.trabalho, 'foi apagado', 'foi apagada')}.` });
+    setAviso({ texto: mensagemDe('apagado', item) });
     // Depois da linha: se o ficheiro falhar, só fica um ficheiro sem uso, e não um trabalho sem ficheiro
     apagarFicheiro(item.url).catch(() => {});
     setDados(await pedido());
@@ -178,36 +189,30 @@ export default function PainelMeusTrabalhos() {
     const sb = createSupabaseBrowser();
     if (form.item) {
       const antigo = form.item.url;
-      const ok = await alterar(form.item, valores, `${nome({ titulo: valores.titulo })}: alterações guardadas.`);
-      if (!ok) throw new Error('Não foi possível guardar. Vê a mensagem por cima da lista.');
+      const ok = await alterar(form.item, valores, mensagemDe('alterado', valores));
+      if (!ok) throw new Error(texto('erroGuardar'));
       if (valores.url && antigo && valores.url !== antigo) apagarFicheiro(antigo).catch(() => {}); // o ficheiro trocado
       setForm(null);
       return;
     }
     const { data: criado, error } = await sb.from('media_items')
       .insert({ ...valores, id_autor: idUtilizador }).select('id_media_items').single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(erroDaBase(error, erros));
     setForm(null);
     setFiltro('todos');
-    setAviso({
-      texto: valores.status === 'pendente'
-        ? `${nome(valores)} ${g(t.trabalho, 'foi enviado', 'foi enviada')} para aprovação.`
-        : `${nome(valores)} ${g(t.trabalho, 'ficou guardado', 'ficou guardada')} como pessoal.`,
-    });
+    setAviso({ texto: mensagemDe(valores.status === 'pendente' ? 'enviado' : 'guardado', valores) });
     setDados(await pedido());
     setAberto(criado.id_media_items);
   }
 
-  const FILTROS = [{ id: 'todos', titulo: g(t.trabalho, 'Todos', 'Todas') }, ...ESTADOS.map(e => ({ id: e, titulo: nomeEstado(e, t.trabalho) }))];
+  const FILTROS = [{ id: 'todos', titulo: texto('todos', { genero }) }, ...ESTADOS.map(e => ({ id: e, titulo: doTrabalho(`estados.${e}`, { genero }) }))];
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-tinta">{osMeus(t.trabalho)}</h1>
-          <p className="mt-1 text-sm text-cinza">
-            Só {g(t.trabalho, 'os aprovados', 'as aprovadas')} aparecem no site. {g(t.trabalho, 'Os pessoais', 'As pessoais')} só tu vês.
-          </p>
+          <p className="mt-1 text-sm text-cinza">{texto('descricao', { genero })}</p>
         </div>
         {dados && !dados.erro && (
           <button type="button" onClick={() => setForm({ item: null })} className="botao-acao">+ {novo(t.trabalho)}</button>
@@ -221,22 +226,20 @@ export default function PainelMeusTrabalhos() {
       )}
 
       {!dados ? (
-        <p className="mt-8 text-sm text-cinza">A carregar…</p>
+        <p className="mt-8 text-sm text-cinza">{geral('aCarregar')}</p>
       ) : dados.erro ? (
-        <p className="mt-8 text-sm text-ecgm-r">Não foi possível carregar: {dados.erro}</p>
+        <p className="mt-8 text-sm text-ecgm-r">{geral('erroCarregar', { erro: dados.erro })}</p>
       ) : contas.todos === 0 ? (
         <div className="mt-8 rounded-xl border border-linha bg-superficie p-8 text-center">
-          <p className="font-medium text-tinta">Ainda não tens {trabalhos}.</p>
-          <p className="mt-1 text-sm text-cinza">
-            Envia um modelo 3D, uma imagem ou um vídeo. Podes guardá-lo só para ti ou enviá-lo logo para aprovação.
-          </p>
+          <p className="font-medium text-tinta">{texto('vazio', { trabalhos })}</p>
+          <p className="mt-1 text-sm text-cinza">{texto('vazioTexto')}</p>
           <button type="button" onClick={() => setForm({ item: null })} className="botao-acao mt-4">+ {novo(t.trabalho)}</button>
         </div>
       ) : (
         <>
           {/* Filtro por estado e ordem */}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar por estado">
+            <div className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1" role="group" aria-label={texto('filtrar')}>
               {FILTROS.map(f => (
                 <button
                   key={f.id}
@@ -251,20 +254,20 @@ export default function PainelMeusTrabalhos() {
               ))}
             </div>
             <label className="flex items-center gap-2 text-sm text-cinza">
-              Ordenar:
+              {texto('ordenar')}
               <select
                 value={ordem}
                 onChange={e => setOrdem(e.target.value)}
                 className="h-9 rounded-[10px] border border-linha-2 bg-superficie pl-3 pr-8 text-[14px] text-tinta focus:border-acao focus:outline-none"
               >
-                {Object.entries(ORDENS).map(([id, o]) => <option key={id} value={id}>{o.rotulo}</option>)}
+                {Object.keys(ORDENS).map(id => <option key={id} value={id}>{ordens(id)}</option>)}
               </select>
             </label>
           </div>
 
           {lista.length === 0 ? (
             <div className="mt-6 rounded-xl border border-linha bg-superficie p-8 text-center text-sm text-cinza">
-              Não tens {trabalhos} neste estado.
+              {texto('nenhumNesteEstado', { trabalhos })}
             </div>
           ) : (
             <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -281,7 +284,7 @@ export default function PainelMeusTrabalhos() {
                         <Capa item={item} />
                       </span>
                       <span className="flex flex-1 flex-col gap-1 p-4">
-                        <span className="truncate font-semibold text-tinta">{item.titulo || 'Sem título'}</span>
+                        <span className="truncate font-semibold text-tinta">{tituloDe(item)}</span>
                         <span className="truncate text-sm text-cinza">
                           {[modulo?.nome, data(item.created_at)].filter(Boolean).join(' · ')}
                         </span>
@@ -291,7 +294,7 @@ export default function PainelMeusTrabalhos() {
                         </span>
                         {item.status === 'rejeitado' && (
                           <span className="mt-1 line-clamp-2 text-xs text-cinza">
-                            Motivo: {item.motivo_rejeicao ?? 'vê a notificação'}
+                            {texto('motivoNoCartao', { motivo: item.motivo_rejeicao ?? texto('veANotificacao') })}
                           </span>
                         )}
                       </span>
@@ -306,19 +309,21 @@ export default function PainelMeusTrabalhos() {
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-cinza">
                 {visiveis.length === lista.length
-                  ? `${lista.length} ${minuscula(lista.length === 1 ? t.trabalho.singular : t.trabalho.plural)}`
-                  : `A mostrar ${visiveis.length} de ${lista.length} ${trabalhos}`}
+                  ? contar(t.trabalho, lista.length)
+                  : geral('aMostrar', { n: visiveis.length, total: lista.length, trabalhos })}
               </p>
               {visiveis.length < lista.length && (
-                <button type="button" onClick={() => setMostrar(n => n + POR_PAGINA)} className="botao">Carregar mais</button>
+                <button type="button" onClick={() => setMostrar(n => n + POR_PAGINA)} className="botao">{geral('carregarMais')}</button>
               )}
             </div>
           )}
 
           {dados.idsEnvio.length === 0 && (
             <p className="mt-6 text-xs text-cinza">
-              Não podes enviar {trabalhos} para aprovação em {g(t.modulo, 'nenhum', 'nenhuma')} {minuscula(t.modulo.singular)}{' '}
-              {g(t.entidade, 'deste', 'desta')} {minuscula(t.entidade.singular)}. Podes guardá-{g(t.trabalho, 'los', 'las')} como pessoais.
+              {texto('semModulos', {
+                trabalhos, modulo: minuscula(t.modulo.singular), entidade: minuscula(t.entidade.singular),
+                genero, generoModulo: t.modulo.genero, generoEntidade: t.entidade.genero,
+              })}
             </p>
           )}
         </>
@@ -347,7 +352,7 @@ export default function PainelMeusTrabalhos() {
       )}
 
       {form && (
-        <Modal titulo={tituloForm(form.item, t)} onClose={() => setForm(null)} largura="max-w-4xl">
+        <Modal titulo={form.item ? texto('editarTitulo', { trabalho: minuscula(t.trabalho.singular) }) : novo(t.trabalho)} onClose={() => setForm(null)} largura="max-w-4xl">
           <FormTrabalho
             item={form.item}
             termos={t}
@@ -362,23 +367,23 @@ export default function PainelMeusTrabalhos() {
 
       {confirmar?.acao === 'retirar' && (
         <Confirmar
-          titulo={`Retirar ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}`}
-          botao="Retirar"
+          titulo={doTrabalho('retirarTitulo', daBiblioteca)}
+          botao={geral('retirar')}
           onConfirmar={() => retirar(confirmar.item)}
           onClose={() => setConfirmar(null)}
         >
-          <p>Retirar <b>{confirmar.item.titulo || 'Sem título'}</b> {g(t.biblioteca, 'do', 'da')} {minuscula(t.biblioteca.singular)}?</p>
-          <p>Deixa de ser públic{g(t.trabalho, 'o', 'a')} e volta a ser pessoal. Podes enviá-l{g(t.trabalho, 'o', 'a')} de novo para aprovação.</p>
+          <p>{doTrabalho.rich('retirarPergunta', { titulo: tituloDe(confirmar.item), ...daBiblioteca, b: partes => <b>{partes}</b> })}</p>
+          <p>{texto('retirarTexto', { genero })}</p>
         </Confirmar>
       )}
       {confirmar?.acao === 'apagar' && (
         <Confirmar
-          titulo={`Apagar ${minuscula(t.trabalho.singular)}`}
+          titulo={texto('apagarTitulo', { trabalho: minuscula(t.trabalho.singular) })}
           onConfirmar={() => apagar(confirmar.item)}
           onClose={() => setConfirmar(null)}
         >
-          <p>Apagar <b>{confirmar.item.titulo || 'Sem título'}</b>?</p>
-          <p>O ficheiro também se apaga. Não se pode desfazer.</p>
+          <p>{texto.rich('apagarPergunta', { titulo: tituloDe(confirmar.item), b: partes => <b>{partes}</b> })}</p>
+          <p>{texto('apagarTexto')}</p>
         </Confirmar>
       )}
     </div>

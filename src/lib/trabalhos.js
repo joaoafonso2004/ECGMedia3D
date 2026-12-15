@@ -29,15 +29,16 @@ export function contarPorEstado(itens = []) {
   return { ...contas, todos: itens.length };
 }
 
+/** As ordens possíveis (os nomes estão nas mensagens, em painel.ordens) */
 export const ORDENS = {
-  recentes: { rotulo: 'mais recentes', comparar: (a, b) => data(b) - data(a) },
-  antigos:  { rotulo: 'mais antigos',  comparar: (a, b) => data(a) - data(b) },
-  titulo:   { rotulo: 'título (A–Z)',  comparar: (a, b) => (a.titulo ?? '').localeCompare(b.titulo ?? '', 'pt') },
+  recentes: (a, b) => data(b) - data(a),
+  antigos:  (a, b) => data(a) - data(b),
+  titulo:   (a, b) => (a.titulo ?? '').localeCompare(b.titulo ?? '', 'pt'),
 };
 const data = i => new Date(i.created_at ?? 0).getTime();
 
 export function ordenar(itens = [], ordem = 'recentes') {
-  return [...itens].sort((ORDENS[ordem] ?? ORDENS.recentes).comparar);
+  return [...itens].sort(ORDENS[ordem] ?? ORDENS.recentes);
 }
 
 /**
@@ -93,11 +94,11 @@ export function filtrarBiblioteca(itens = [], { idsModulos = null, tipo = '', te
 
 /* ─── Ficheiros aceites ao enviar um trabalho ────────────────────── */
 
-/** Os tipos que se escolhem no formulário (maquete B03), pela ordem dos botões */
+/** Os tipos que se escolhem no formulário (maquete B03), pela ordem dos botões (nomes em painel.ficheiro.tipos) */
 export const TIPOS_FICHEIRO = [
-  { tipo: 'modelo3d',       rotulo: 'Modelo 3D (GLB)', oQue: 'o modelo', extensoes: ['glb'] },
-  { tipo: 'imagem_externa', rotulo: 'Imagem',          oQue: 'a imagem', extensoes: ['png', 'jpg', 'jpeg', 'gif'] },
-  { tipo: 'video_externo',  rotulo: 'Vídeo',           oQue: 'o vídeo',  extensoes: ['mp4', 'webm', 'mov'] },
+  { tipo: 'modelo3d',       extensoes: ['glb'] },
+  { tipo: 'imagem_externa', extensoes: ['png', 'jpg', 'jpeg', 'gif'] },
+  { tipo: 'video_externo',  extensoes: ['mp4', 'webm', 'mov'] },
 ];
 
 /** Tamanho máximo de cada ficheiro (maquete B03) */
@@ -119,14 +120,13 @@ export function tipoDoFicheiro(nome) {
  * O que impede o envio de um ficheiro ({ name, size }), já escrito para a
  * pessoa ler; '' se puder seguir. Corre antes do envio, para um ficheiro
  * recusado nem chegar a sair do computador.
+ *   texto: as mensagens de painel.ficheiro, no idioma escolhido
  */
-export function erroDoFicheiro(ficheiro) {
+export function erroDoFicheiro(ficheiro, texto) {
   if (!ficheiro) return '';
-  const tipo = TIPOS_FICHEIRO.find(t => t.tipo === tipoDoFicheiro(ficheiro.name));
-  if (!tipo) return 'Este formato não é aceite. Usa GLB, PNG, JPG, GIF, MP4, WEBM ou MOV.';
-  if (!ficheiro.size) return 'O ficheiro está vazio.';
-  if (ficheiro.size > LIMITE_MB * 1024 * 1024) {
-    return `Ficheiro acima do limite de ${LIMITE_MB} MB. Reduz ${tipo.oQue} e tenta de novo.`;
-  }
+  const tipo = tipoDoFicheiro(ficheiro.name);
+  if (!tipo) return texto('formato');
+  if (!ficheiro.size) return texto('vazio');
+  if (ficheiro.size > LIMITE_MB * 1024 * 1024) return texto('grandeReduz', { mb: LIMITE_MB, tipo });
   return '';
 }

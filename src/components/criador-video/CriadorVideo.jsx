@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePainel } from '@/app/painel/PainelContexto';
 import { Cabecalho, Pagina } from '@/components/painel/Pagina';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem, modelosSemRepetidos } from '@/lib/modelos3d';
@@ -59,6 +60,7 @@ function nomeDe(o) {
 }
 
 export default function CriadorVideo() {
+  const textoFicheiro = useTranslations('painel.ficheiro');
   const p = usePainel();
   const { atual: cena, mudar, anular, refazer, comecar, podeAnular, podeRefazer } = useHistorico(CENA_INICIAL);
   const [selecao, setSelecao] = useState('o1'); // o número de um objeto, ou 'camara'
@@ -374,7 +376,7 @@ export default function CriadorVideo() {
     let enviado = null;
     try {
       const ficheiro = new File([g.blob], g.nome, { type: g.blob.type });
-      enviado = await enviarFicheiro(ficheiro, { onProgresso: v => setGravacao(x => ({ ...x, aGuardar: v })) });
+      enviado = await enviarFicheiro(ficheiro, { onProgresso: v => setGravacao(x => ({ ...x, aGuardar: v })), texto: textoFicheiro });
       const { error } = await createSupabaseBrowser().from('media_items').insert({
         titulo: g.titulo,
         tipo: g.ficheiro === 'gif' ? 'gif_gerado' : 'video_gerado',

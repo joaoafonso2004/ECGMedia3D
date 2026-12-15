@@ -5,7 +5,8 @@
  *     mesmos valores e as mesmas etiquetas nos dois;
  *   • os textos pedidos no código existem nas mensagens, e as páginas já
  *     traduzidas não têm textos fixos;
- *   • as frases com os termos de cada tipo de entidade, nos dois idiomas.
+ *   • as frases com os termos de cada tipo de entidade, nos dois idiomas;
+ *   • no painel, os erros que vêm da base de dados têm tradução.
  *
  *   npm test
  */
@@ -14,18 +15,20 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFormatter, createTranslator } from 'use-intl/core';
+import { MENSAGENS, tradutor } from './mensagens.mjs';
 import {
   IDIOMAS, IDIOMA_PADRAO, LOCALES, NOMES_IDIOMAS, FUSO_HORARIO,
   idiomaValido, localeDe, idiomaDoLocale, cookieDoIdioma, juntarMensagens, escolherMensagens,
 } from '../src/lib/idiomas.js';
 import {
-  publicado, publicados, resolverTermos, maiuscula, minuscula, doTermo, aoTermo, nesteTermo,
+  publicado, publicados, resolverTermos, maiuscula, minuscula, doTermo, aoTermo, nesteTermo, oTermo, osTermos,
 } from '../src/lib/terminologia.js';
 import { agrupamentos, rotuloAno, rotuloSemestreCurto, anoSemestre } from '../src/lib/rotulos.js';
-import { NOME_TIPO } from '../src/lib/media.js';
+import { erroDaBase } from '../src/lib/erros.js';
+import { ORDENS, TIPOS_FICHEIRO, ESTADOS } from '../src/lib/trabalhos.js';
+import { TIPOS_NOTIFICACAO } from '../src/lib/notificacoes.js';
 
 const RAIZ = join(import.meta.dirname, '..');
-const MENSAGENS = Object.fromEntries(IDIOMAS.map(i => [i, JSON.parse(readFileSync(join(RAIZ, 'messages', `${i}.json`), 'utf8'))]));
 
 /** { site: { inicio: { titulo: '…' } } } → { 'site.inicio.titulo': '…' } */
 function planas(grupo, prefixo = '') {
@@ -162,7 +165,19 @@ const TRADUZIDOS = [
   ...['SiteHeader', 'SiteFooter', 'SeletorIdioma', 'BotaoTema', 'Localizacao', 'CampoPesquisa', 'DisciplinasGrid', 'DisciplinaCard',
     'GaleriaDisciplina', 'FicheirosProjeto', 'PalcoProjeto', 'Miniatura', 'Lightbox', 'VisualizadorModelo', 'LogoPrograma',
   ].map(c => `components/${c}.jsx`),
+  // O painel: estrutura, início, aprovações, trabalhos, biblioteca, perfil e notificações
+  ...['layout.js', 'EstruturaPainel.js', 'PainelContexto.js', 'page.js', '[...resto]/page.js', 'aprovacoes/page.js', 'aprovacoes/pecas.jsx',
+    'trabalhos/page.js', 'trabalhos/pecas.jsx', 'biblioteca/page.js', 'perfil/page.js', 'notificacoes/page.js',
+  ].map(f => `app/painel/${f}`),
+  ...['painel/PainelEstrutura', 'painel/Pagina', 'painel/Trabalho', 'tipos/ui', 'NotificacoesPagina', 'NotificacoesSino',
+  ].map(c => `components/${c}.jsx`),
 ];
+
+/** As funções que recebem os textos de quem as chama, e o grupo de onde eles vêm */
+const COM_TEXTO = {
+  'ficheiros.js': 'painel.ficheiro', 'envio.js': 'painel.ficheiro', 'trabalhos.js': 'painel.ficheiro',
+  'perfil.js': 'painel.perfil.validar', 'menuPainel.js': 'painel.menu', 'notificacoes.js': 'painel.notificacoes',
+};
 
 /** Nomes próprios e símbolos que são iguais em todos os idiomas */
 const IGUAIS = ['ECGMedia3D', 'unipvc', '3D', 'A → Z', 'Z → A'];
@@ -178,7 +193,7 @@ function textosFixos(codigo) {
     ...[...limpo.matchAll(/\b(?:aria-label|placeholder|title|alt|titulo|rotulo)="([^"]*[A-Za-z][^"]*)"/g)].map(m => m[1]),
     ...[...limpo.matchAll(/>([^<>{}=;()]*[A-Za-z][^<>{}=;()]*)[<{]/g)].map(m => m[1].trim()),
     ...[...limpo.matchAll(/\}\s*([A-Za-z][^<>{}=;()'"`]*)</g)].map(m => m[1].trim()),
-  ].filter(texto => !IGUAIS.includes(texto));
+  ].filter(texto => !IGUAIS.includes(texto) && !/^:|&&|^return$|^,\s*\w+:$/.test(texto)); // ": icone ?", "0 && n", "return" e ", chave:" são código
 }
 
 describe('Idiomas: os textos usados no código', () => {
@@ -200,6 +215,15 @@ describe('Idiomas: os textos usados no código', () => {
       }
     }
     assert.ok(vistos > 30, `só foram encontrados ${vistos} textos: a procura deixou de funcionar?`);
+  });
+
+  it('as funções de src/lib que recebem os textos só pedem os que existem', () => {
+    for (const [ficheiro, grupo] of Object.entries(COM_TEXTO)) {
+      const codigo = readFileSync(join(RAIZ, 'src', 'lib', ficheiro), 'utf8');
+      const chaves = [...codigo.matchAll(/(?<![\w.])texto\('([\w.]+)'/g)].map(m => m[1]);
+      assert.ok(chaves.length > 0, ficheiro);
+      for (const c of chaves) assert.ok(`${grupo}.${c}` in TEXTOS.pt, `${ficheiro}: falta "${c}" em ${grupo}`);
+    }
   });
 
   it('nenhum tradutor é criado de uma forma que o teste anterior não veja', () => {
@@ -234,8 +258,29 @@ describe('Idiomas: os textos usados no código', () => {
     for (const c of ['tudo', ...chaves]) assert.ok(TEXTOS.pt[`site.pesquisa.grupos.${c}`], c);
   });
 
-  it('cada tipo de ficheiro tem nome, e em português é o mesmo do painel', () => {
-    assert.deepEqual(MENSAGENS.pt.comum.tipos, NOME_TIPO);
+  it('cada tipo de ficheiro, estado, ordem e notificação tem nome', () => {
+    assert.deepEqual(MENSAGENS.pt.comum.tipos, { imagem: 'Imagem', video: 'Vídeo', modelo: 'Modelo 3D', outro: 'Ficheiro' });
+    for (const x of TIPOS_FICHEIRO) assert.ok(`painel.ficheiro.tipos.${x.tipo}` in TEXTOS.pt, x.tipo);
+    for (const e of ESTADOS) {
+      assert.ok(`painel.trabalho.estados.${e}` in TEXTOS.pt, e);
+      assert.ok(`painel.trabalhos.detalhe.explicacao.${e}` in TEXTOS.pt, e);
+    }
+    for (const o of Object.keys(ORDENS)) assert.ok(`painel.ordens.${o}` in TEXTOS.pt, o);
+    for (const n of Object.keys(TIPOS_NOTIFICACAO)) {
+      for (const c of [`tipos.${n}`, `textos.${n}.titulo`, `textos.${n}.mensagem`]) assert.ok(`painel.notificacoes.${c}` in TEXTOS.pt, c);
+    }
+  });
+
+  it('os textos do painel só vão para o browser dentro do painel', () => {
+    const ler = (...partes) => readFileSync(join(RAIZ, 'src', 'app', ...partes), 'utf8');
+    assert.match(ler('layout.js'), /\['comum', 'site'\]/);
+    assert.match(ler('painel', 'layout.js'), /\['comum', 'site', 'painel'\]/);
+  });
+
+  it('o painel lê os termos nos dois idiomas e mostra os do idioma escolhido', () => {
+    const codigo = readFileSync(join(RAIZ, 'src', 'app', 'painel', 'PainelContexto.js'), 'utf8');
+    assert.doesNotMatch(codigo, /\.eq\('idioma'/);
+    assert.match(codigo, /resolverTermos\(linhas, entidade, idioma\)/);
   });
 
   it('os avisos da página de entrada existem', () => {
@@ -308,5 +353,73 @@ describe('Idiomas: termos', () => {
     const config = { grupo1: { ligado: true, formato: 'nome_numero' }, grupo2: { ligado: false, formato: 'ordinal' } };
     assert.equal(anoSemestre(1, null, agrupamentos(termos('hospital', 'en'), config)), 'Floor 1');
     assert.equal(anoSemestre(1, null, agrupamentos(termos('hospital', 'pt'), config)), 'Piso 1');
+  });
+});
+
+describe('Idiomas: o painel', () => {
+  // Trabalho (género), biblioteca, módulo e entidade de cada tipo
+  const T = (singular, plural, genero) => ({ singular, plural, genero });
+  const TIPOS = {
+    escola: { trabalho: T('Trabalho', 'Trabalhos', 'm'), biblioteca: T('Biblioteca', 'Bibliotecas', 'f'), modulo: T('Disciplina', 'Disciplinas', 'f'), entidade: T('Escola', 'Escolas', 'f') },
+    empresa: { trabalho: T('Entrega', 'Entregas', 'f'), biblioteca: T('Repositório', 'Repositórios', 'm'), modulo: T('Equipa', 'Equipas', 'f'), entidade: T('Empresa', 'Empresas', 'f') },
+    hospital: { trabalho: T('Submissão', 'Submissões', 'f'), biblioteca: T('Arquivo', 'Arquivos', 'm'), modulo: T('Serviço', 'Serviços', 'm'), entidade: T('Hospital', 'Hospitais', 'm') },
+  };
+  const g = (t, m, f) => (t.genero === 'f' ? f : m);
+
+  it('em português, as frases com termos ficam iguais às que o painel já tinha', () => {
+    for (const t of Object.values(TIPOS)) {
+      const trabalhos = minuscula(t.trabalho.plural), biblioteca = minuscula(t.biblioteca.singular);
+      const modulo = minuscula(t.modulo.singular), modulos = minuscula(t.modulo.plural), entidade = minuscula(t.entidade.singular);
+      const genero = t.trabalho.genero, generoModulo = t.modulo.genero, generoEntidade = t.entidade.genero;
+      const doModulo = doTermo(t.modulo);
+
+      assert.equal(tradutor('painel.aprovacoes')('descricao', { trabalhos: maiuscula(trabalhos), modulos, biblioteca, genero, generoModulo, generoBiblioteca: t.biblioteca.genero }),
+        `${maiuscula(trabalhos)} ${g(t.trabalho, 'enviados', 'enviadas')} ${g(t.modulo, 'nos', 'nas')} ${modulos} onde aprovas. `
+        + `Aprovar publica-${g(t.trabalho, 'o', 'a')} ${g(t.biblioteca, 'no', 'na')} ${biblioteca}; rejeitar pede um motivo.`);
+      assert.equal(tradutor('painel.aprovacoes')('semModulos', { trabalhos, modulo, entidade, genero: generoEntidade, generoModulo }),
+        `Não aprovas ${trabalhos} em ${g(t.modulo, 'nenhum', 'nenhuma')} ${modulo} ${g(t.entidade, 'deste', 'desta')} ${entidade}.`);
+      assert.equal(tradutor('painel.trabalhos')('semModulos', { trabalhos, modulo, entidade, genero, generoModulo, generoEntidade }),
+        `Não podes enviar ${trabalhos} para aprovação em ${g(t.modulo, 'nenhum', 'nenhuma')} ${modulo} ${g(t.entidade, 'deste', 'desta')} ${entidade}. `
+        + `Podes guardá-${g(t.trabalho, 'los', 'las')} como pessoais.`);
+      assert.equal(tradutor('painel.biblioteca')('descricao', { trabalhos, modulos, modulo, entidade, genero, generoModulo, generoEntidade }),
+        `${g(t.trabalho, 'Os', 'As')} ${trabalhos} ${g(t.trabalho, 'aprovados', 'aprovadas')} ${g(t.modulo, 'nos', 'nas')} ${modulos} ${g(t.entidade, 'deste', 'desta')} ${entidade}. `
+        + `São ${g(t.trabalho, 'os mesmos', 'as mesmas')} que aparecem no site, na página de cada ${modulo}.`);
+      const explicacao = estado => tradutor('painel.trabalhos.detalhe')(`explicacao.${estado}`, { trabalho: minuscula(t.trabalho.singular), modulo, genero, generoModulo });
+      assert.equal(explicacao('pessoal'), `Só tu vês ${oTermo(t.trabalho)}. Quando estiver pront${g(t.trabalho, 'o', 'a')}, envia-${g(t.trabalho, 'o', 'a')} para aprovação.`);
+      assert.equal(explicacao('aprovado'), `Está públic${g(t.trabalho, 'o', 'a')} na página ${doModulo}. Para ${g(t.trabalho, 'o', 'a')} mudares, retira-${g(t.trabalho, 'o', 'a')} primeiro.`);
+      assert.equal(tradutor('painel.funcoes')('nenhuma', { entidade, genero: generoEntidade }),
+        `Ainda não tens funções ${nesteTermo(t.entidade)}. Fala com quem gere ${oTermo(t.entidade)}.`);
+      assert.equal(tradutor('painel.trabalho')('retirado', { titulo: 'Robô', biblioteca, genero: t.biblioteca.genero }), `«Robô» saiu ${doTermo(t.biblioteca)}.`);
+    }
+  });
+
+  it('em inglês, as frases levam os mesmos termos', () => {
+    assert.equal(tradutor('painel.aprovacoes', 'en')('descricao', { trabalhos: 'Works', modulos: 'courses', biblioteca: 'library' }),
+      'Works sent to the courses where you approve. Approving publishes them in the library; rejecting asks for a reason.');
+    assert.equal(tradutor('painel.aprovacoes', 'en')('pendentes', { n: 1, trabalhos: 'deliverable', modulos: 'teams' }), '1 pending deliverable in your teams');
+    assert.equal(tradutor('painel.biblioteca', 'en')('vazio', { trabalhos: 'submissions', biblioteca: 'archive' }), 'There are no approved submissions in the archive yet.');
+  });
+
+  it('o plural de uma função: "os alunos", "as enfermeiras", "the students"', () => {
+    const { pt, en } = { pt: resolverTermos([], null), en: resolverTermos([], null, 'en') };
+    assert.equal(osTermos({ ...pt.modulo, singular: 'Disciplina', plural: 'Disciplinas', genero: 'f' }), 'as disciplinas');
+    assert.equal(osTermos({ ...pt.modulo, singular: 'Aluno', plural: 'Alunos', genero: 'm' }), 'os alunos');
+    assert.equal(osTermos({ ...en.modulo, singular: 'Student', plural: 'Students' }), 'the students');
+  });
+
+  it('os erros que a base de dados escreve aparecem no idioma escolhido', () => {
+    const sql = readdirSync(join(RAIZ, 'supabase', 'migrations')).sort()
+      .map(f => readFileSync(join(RAIZ, 'supabase', 'migrations', f), 'utf8')).join('\n');
+    const daBase = [...sql.matchAll(/raise exception\s+'((?:[^']|'')+)'/g)].map(m => m[1]);
+    const [pt, en] = [tradutor('painel.erros'), tradutor('painel.erros', 'en')];
+    // Cada erro conhecido existe mesmo nas migrações, com o mesmo texto em português
+    for (const chave of Object.keys(MENSAGENS.pt.painel.erros)) {
+      const original = daBase.find(m => m === pt(chave));
+      assert.ok(original, `${chave}: o texto não é o das migrações`);
+      assert.equal(erroDaBase({ message: original }, pt), original);
+      assert.equal(erroDaBase({ message: original }, en), en(chave));
+    }
+    assert.equal(erroDaBase({ message: 'JWT expired' }, en), 'JWT expired', 'um erro que não está na lista aparece como veio');
+    assert.equal(erroDaBase(null, en), '');
   });
 });

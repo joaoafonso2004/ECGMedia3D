@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { minuscula } from '@/lib/terminologia';
 import { PERMISSOES, descreverPermissao } from '@/lib/permissoes';
+import { useTranslations } from 'next-intl';
 import { itensDoMenu } from '@/lib/menuPainel';
 import IconeMenu from '@/components/painel/IconesMenu';
 
@@ -15,13 +16,14 @@ const ONDE = {
 };
 
 export default function SeparadorPreVisualizacao({ dados, nomeTipo, termos, termosPt }) {
+  const textoMenu = useTranslations('painel.menu');
   const ordenadas = [...dados.funcoes].sort((a, b) => Number(b.nivel) - Number(a.nivel));
   const [escolhida, setEscolhida] = useState(ordenadas[0]?.slug ?? null);
   const funcao = ordenadas.find(f => f.slug === escolhida) ?? ordenadas[0];
   if (!funcao) return <p className="text-sm text-cinza">Este tipo ainda não tem funções.</p>;
 
   const base = dados.funcoes.find(f => f.e_base);
-  const itens = itensDoMenu({ permissoes: funcao.permissoes, config: dados.config, termos, funcaoBase: base?.slug });
+  const itens = itensDoMenu({ permissoes: funcao.permissoes, config: dados.config, termos, funcaoBase: base?.slug, texto: textoMenu });
   const nome = termos[`funcao.${funcao.slug}`]?.singular ?? funcao.slug;
   const pode = PERMISSOES.filter(p => funcao.permissoes.includes(p.chave));
   const naoPode = PERMISSOES.filter(p => !funcao.permissoes.includes(p.chave));

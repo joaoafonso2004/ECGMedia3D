@@ -169,7 +169,7 @@ function FormNova({ tipos, onClose, onCriada }) {
             {tipos.map(t => <option key={t.slug} value={t.slug}>{t.nome}</option>)}
           </select>
         </Campo>
-        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} texto="Criar" />
+        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo="Criar" />
       </form>
     </Modal>
   );

@@ -128,9 +128,10 @@ export async function podeApagarFicheiro({ idUtilizador, dono = null, souSuperad
  * A resposta de erro do armazenamento, escrita para a pessoa ler.
  *   estado: o código HTTP (0 se a ligação falhou)
  *   corpo:  o texto da resposta ({ statusCode, error, message })
+ *   texto:  as mensagens de painel.ficheiro, no idioma escolhido
  */
-export function mensagemDoEnvio(estado, corpo = '') {
-  if (!estado) return 'A ligação falhou. Verifica a internet e tenta de novo.';
+export function mensagemDoEnvio(estado, corpo, texto) {
+  if (!estado) return texto('ligacao');
   let msg = '';
   let codigo = '';
   try {
@@ -140,14 +141,14 @@ export function mensagemDoEnvio(estado, corpo = '') {
   } catch {
     msg = String(corpo ?? '');
   }
-  if (/bucket not found/i.test(msg)) return 'O armazenamento de ficheiros ainda não está preparado. Avisa quem gere o site.';
+  if (/bucket not found/i.test(msg)) return texto('semArmazenamento');
   if (estado === 413 || codigo === '413' || /maximum allowed size|too large/i.test(msg)) {
-    return `Ficheiro acima do limite de ${LIMITE_MB} MB.`;
+    return texto('grande', { mb: LIMITE_MB });
   }
-  if (/mime type|invalid_mime/i.test(msg)) return 'Este formato não é aceite. Usa GLB, PNG, JPG, GIF, MP4, WEBM ou MOV.';
+  if (/mime type|invalid_mime/i.test(msg)) return texto('formato');
   if (estado === 401 || estado === 403 || /row-level security|unauthorized|jwt/i.test(msg)) {
-    return 'Não foi possível confirmar a tua sessão. Entra outra vez e tenta de novo.';
+    return texto('sessaoPorConfirmar');
   }
-  if (estado === 409 || /already exists|duplicate/i.test(msg)) return 'Já existe um ficheiro com este nome. Tenta de novo.';
-  return 'Não foi possível enviar o ficheiro. Tenta de novo daqui a pouco.';
+  if (estado === 409 || /already exists|duplicate/i.test(msg)) return texto('repetido');
+  return texto('naoEnviado');
 }

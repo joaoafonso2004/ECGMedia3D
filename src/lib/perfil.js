@@ -1,7 +1,8 @@
 /**
  * O Perfil no painel (/painel/perfil): validações dos dados pessoais, da
  * palavra-passe e do número do membro na entidade (número de aluno,
- * mecanográfico…), e as mensagens de erro da base de dados em português.
+ * mecanográfico…), e as mensagens de erro da base de dados, no idioma
+ * escolhido (texto: as mensagens de painel.perfil.validar).
  *
  * As regras verdadeiras estão na base de dados: o número é único dentro da
  * entidade, tem até 40 caracteres e, depois de registado, só quem gere os
@@ -10,6 +11,7 @@
  */
 
 import { minuscula } from './terminologia.js';
+import { erroDaBase } from './erros.js';
 
 export const MIN_PALAVRA_PASSE = 8;   // o mesmo que o registo pede
 export const MAX_NUMERO = 40;          // o mesmo que a base de dados aceita
@@ -24,31 +26,31 @@ export function normalizarNumero(texto) {
 }
 
 /** Erro do número escrito, ou '' se estiver bem */
-export function validarNumero(texto) {
-  const numero = normalizarNumero(texto);
-  if (!numero) return 'Escreve o número.';
-  if (numero.length > MAX_NUMERO) return `O número tem no máximo ${MAX_NUMERO} caracteres.`;
+export function validarNumero(escrito, texto) {
+  const numero = normalizarNumero(escrito);
+  if (!numero) return texto('numeroEmFalta');
+  if (numero.length > MAX_NUMERO) return texto('numeroComprido', { n: MAX_NUMERO });
   return '';
 }
 
 /** Erros do nome e do email: { nome?, email? } (vazio se estiver tudo bem) */
-export function validarDados({ nome, email }) {
+export function validarDados({ nome, email }, texto) {
   const erros = {};
   const n = String(nome ?? '').trim();
   const e = String(email ?? '').trim();
-  if (!n) erros.nome = 'Escreve o teu nome.';
-  else if (n.length > MAX_NOME) erros.nome = `O nome tem no máximo ${MAX_NOME} caracteres.`;
-  if (!e) erros.email = 'Escreve o teu email.';
-  else if (!EMAIL.test(e)) erros.email = 'Este email não parece válido.';
+  if (!n) erros.nome = texto('nomeEmFalta');
+  else if (n.length > MAX_NOME) erros.nome = texto('nomeComprido', { n: MAX_NOME });
+  if (!e) erros.email = texto('emailEmFalta');
+  else if (!EMAIL.test(e)) erros.email = texto('emailInvalido');
   return erros;
 }
 
 /** Erro ao mudar a palavra-passe, ou '' se se puder pedir a mudança */
-export function validarPalavraPasse({ atual, nova, confirmar }) {
-  if (!atual) return 'Escreve a palavra-passe atual.';
-  if (!nova || nova.length < MIN_PALAVRA_PASSE) return `A nova palavra-passe tem de ter pelo menos ${MIN_PALAVRA_PASSE} caracteres.`;
-  if (nova === atual) return 'A nova palavra-passe tem de ser diferente da atual.';
-  if (nova !== confirmar) return 'A confirmação não é igual à nova palavra-passe.';
+export function validarPalavraPasse({ atual, nova, confirmar }, texto) {
+  if (!atual) return texto('atualEmFalta');
+  if (!nova || nova.length < MIN_PALAVRA_PASSE) return texto('novaCurta', { n: MIN_PALAVRA_PASSE });
+  if (nova === atual) return texto('novaIgual');
+  if (nova !== confirmar) return texto('confirmacao');
   return '';
 }
 
@@ -78,15 +80,12 @@ export function membroNaEntidade(membros = [], idEntidade) {
 /**
  * Mensagem clara para um erro ao guardar o número.
  *   termo: o termo do número no tipo (termos.identificador: "Número de aluno", masculino)
+ *   textoErros: as mensagens de painel.erros
  */
-export function erroDoNumero(erro, termo = { singular: 'Número', genero: 'm' }) {
+export function erroDoNumero(erro, termo, texto, textoErros) {
   if (!erro) return '';
-  const nome = minuscula(termo.singular);
-  const f = termo.genero === 'f';
-  if (erro.code === '23505') {
-    return `${f ? 'Esta' : 'Este'} ${nome} já está ${f ? 'registada' : 'registado'} por outra pessoa. Confirma se ${f ? 'a' : 'o'} escreveste bem.`;
-  }
-  if (erro.code === '23514') return `${f ? 'A' : 'O'} ${nome} não pode ficar vazi${f ? 'a' : 'o'} nem ter mais de ${MAX_NUMERO} caracteres.`;
-  if (erro.code === '42501') return erro.message || 'Não tens permissão para mudar este número.';
-  return erro.message || 'Não foi possível guardar o número.';
+  const valores = { numero: minuscula(termo.singular), genero: termo.genero };
+  if (erro.code === '23505') return texto('numeroRepetido', valores);
+  if (erro.code === '23514') return texto('numeroInvalido', { ...valores, n: MAX_NUMERO });
+  return erroDaBase(erro, textoErros) || texto(erro.code === '42501' ? 'semPermissao' : 'naoGuardado');
 }

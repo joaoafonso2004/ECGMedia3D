@@ -214,5 +214,390 @@
         "criada": "Account created. Opening the dashboard…"
       }
     }
+  },
+  "painel": {
+    "geral": {
+      "aCarregar": "Loading…",
+      "erroCarregar": "Could not load: {erro}",
+      "cancelar": "Cancel",
+      "guardar": "Save",
+      "aGuardar": "Saving…",
+      "editar": "Edit",
+      "apagar": "Delete",
+      "abrir": "Open",
+      "retirar": "Remove",
+      "umMomento": "One moment…",
+      "carregarMais": "Load more",
+      "aMostrar": "Showing {n} of {total} {trabalhos}",
+      "verNoSite": "View on the site",
+      "autorDesconhecido": "Unknown author",
+      "osMembros": "the members"
+    },
+    "estrutura": {
+      "titulo": "Dashboard",
+      "menu": "Dashboard menu",
+      "abrirMenu": "Open the menu",
+      "fecharMenu": "Close the menu",
+      "verSite": "View site",
+      "sair": "Sign out",
+      "aCarregar": "Loading the dashboard…",
+      "aRedirecionar": "Redirecting…",
+      "erro": "The dashboard could not be loaded: {erro}",
+      "administrador": "Platform administrator",
+      "plataforma": "Platform",
+      "entidades": "Organisations",
+      "tipos": "Organisation types",
+      "entidade": "Organisation",
+      "verPainelComo": "View the dashboard as",
+      "verComo": "View as: {funcao}",
+      "verComoAdministrador": "View as: administrator",
+      "aVerComo": "You are viewing the dashboard as <b>{funcao}</b> of this {entidade}. Only the menu changes: you can still do everything.",
+      "voltarAoMeu": "Back to mine",
+      "naoEncontrada": "Page not found",
+      "naoExiste": "This page does not exist in the dashboard.",
+      "semAcesso": "No access",
+      "semAcessoEm": "You don't have access to this part of {entidade}.",
+      "semAcessoTexto": "You don't have access to this part.",
+      "semEntidade": "You don't belong to any organisation yet.",
+      "semEntidadeTexto": "You don't belong to any organisation yet. When someone gives you a role, it will show up here.",
+      "voltar": "Back to the dashboard"
+    },
+    "menu": {
+      "inicio": "Dashboard",
+      "aprovacoes": "Approvals",
+      "membros": "Members",
+      "modelos": "3D models",
+      "videos": "Background videos",
+      "criador": "Video creator",
+      "termos": "Terms",
+      "notificacoes": "Notifications",
+      "perfil": "Profile"
+    },
+    "funcoes": {
+      "nenhuma": "You don't have any roles in this {entidade} yet. Contact whoever manages the {entidade}.",
+      "administrador": "You have no roles in this {entidade} but, as a platform administrator, you see and manage everything."
+    },
+    "inicio": {
+      "ola": "Hello, {nome}",
+      "olaSemNome": "Hello",
+      "funcoes": "Your roles in this {entidade}",
+      "aVerComo": "Viewing as <b>{funcao}</b>: the menu only shows what this role can do.",
+      "porFazer": "To do",
+      "porAprovar": "{trabalhos} to review",
+      "enviado": "{trabalho} sent by you, awaiting approval",
+      "enviados": "{trabalhos} sent by you, awaiting approval",
+      "numeros": "Figures",
+      "naBiblioteca": "{trabalhos} in the {biblioteca}",
+      "verNoSite": "View the {entidade} on the site →"
+    },
+    "trabalho": {
+      "estados": {
+        "pessoal": "Personal",
+        "pendente": "Pending",
+        "aprovado": "Approved",
+        "rejeitado": "Rejected"
+      },
+      "semPrevisualizacao": "No preview",
+      "semFicheiro": "No file",
+      "modelo": "3D model: {titulo}",
+      "retirado": "“{titulo}” was removed from the {biblioteca}.",
+      "erroRetirar": "It could not be removed. See the message above the list.",
+      "retirarTitulo": "Remove from the {biblioteca}",
+      "retirarPergunta": "Remove <b>{titulo}</b> from the {biblioteca}?"
+    },
+    "aprovacoes": {
+      "titulo": "Approvals",
+      "descricao": "{trabalhos} sent to the {modulos} where you approve. Approving publishes them in the {biblioteca}; rejecting asks for a reason.",
+      "estado": "Status",
+      "separadores": {
+        "pendente": "Pending",
+        "aprovado": "Approved",
+        "rejeitado": "Rejected"
+      },
+      "vazio": {
+        "pendente": "There are no {trabalhos} to review. When someone submits one, it will show up here.",
+        "aprovado": "There are no approved {trabalhos} yet.",
+        "rejeitado": "There are no rejected {trabalhos} yet."
+      },
+      "semModulos": "You don't approve {trabalhos} in any {modulo} of this {entidade}.",
+      "todos": "{modulo}: all",
+      "novo": "New",
+      "autor": "Author: {nome}",
+      "pendentes": "{n} pending {trabalhos} in your {modulos}",
+      "detalhe": "Details",
+      "nota": "Approved {trabalhos} appear on the {modulo} page, under “{comunidade}”. <ligacao>View on the site</ligacao>",
+      "oAutor": "The author",
+      "aprovado": "“{titulo}” was approved. {autor} has been notified.",
+      "rejeitado": "“{titulo}” was rejected. {autor} will receive the reason.",
+      "jaNaoPodes": "Could not save: you may no longer be able to decide this request.",
+      "retirarTexto": "It will no longer be public. It goes back to whoever submitted it, who gets a notification.",
+      "aprovar": "Approve",
+      "rejeitar": "Reject",
+      "motivo": "Reason for rejection:",
+      "motivoObrigatorio": "Reason for rejection (required)",
+      "motivoOpcional": "Reason for rejection (optional)",
+      "motivoExemplo": "E.g. The texture is missing. Fix it and submit again.",
+      "motivoEmFalta": "Write the reason: it is sent to whoever submitted it.",
+      "semMigracao": "For the reason to be included in the notification, run the migration {ficheiro}.",
+      "confirmarRejeicao": "Confirm rejection"
+    },
+    "trabalhos": {
+      "descricao": "Only the approved ones appear on the site. Only you can see the personal ones.",
+      "vazio": "You don't have any {trabalhos} yet.",
+      "vazioTexto": "Upload a 3D model, an image or a video. You can keep it to yourself or submit it for approval right away.",
+      "filtrar": "Filter by status",
+      "todos": "All",
+      "ordenar": "Sort:",
+      "nenhumNesteEstado": "You have no {trabalhos} with this status.",
+      "motivoNoCartao": "Reason: {motivo}",
+      "veANotificacao": "see the notification",
+      "semModulos": "You can't send {trabalhos} for approval in any {modulo} of this {entidade}. You can save them as personal.",
+      "erroAlterar": "The change could not be saved.",
+      "erroGuardar": "It could not be saved. See the message above the list.",
+      "erroApagar": "It could not be deleted.",
+      "avisos": {
+        "enviadoEm": "“{titulo}” was submitted for approval in {modulo}.",
+        "enviado": "“{titulo}” was submitted for approval.",
+        "cancelado": "“{titulo}” is no longer awaiting approval: it is personal again.",
+        "apagado": "“{titulo}” was deleted.",
+        "alterado": "“{titulo}”: changes saved.",
+        "guardado": "“{titulo}” was saved as personal."
+      },
+      "retirarTexto": "It will no longer be public and becomes personal again. You can submit it for approval again.",
+      "apagarTitulo": "Delete {trabalho}",
+      "apagarPergunta": "Delete <b>{titulo}</b>?",
+      "apagarTexto": "The file is deleted too. This cannot be undone.",
+      "editarTitulo": "Edit {trabalho}",
+      "form": {
+        "titulo": "Title",
+        "tituloExemplo": "E.g. Low-poly character",
+        "tipo": "Type",
+        "ficheiro": "File",
+        "trocarFicheiro": "Replace the file (optional)",
+        "arrasta": "Drag the {tipo, select, modelo3d {.glb file} imagem_externa {image} other {video}} here",
+        "ouClica": "or click to choose one (max. {mb} MB)",
+        "envio": "File upload",
+        "cancelarEnvio": "Cancel the upload",
+        "tirar": "Remove the file",
+        "semModulo": "No {modulo} (stays personal)",
+        "escolheModulo": "Choose the {modulo}…",
+        "soAparecem": "Only the {modulos} where you can send {trabalhos} are listed.",
+        "descricao": "Description (optional)",
+        "descricaoExemplo": "E.g. Character made in Blender, 4,000 triangles, with a hand-painted texture.",
+        "previsualizacao": "Preview",
+        "escolheFicheiro": "Choose a file to see it here before you submit.",
+        "dicaRodar": "Drag with the mouse to rotate the model.",
+        "aoEnviar": "When you submit, whoever approves in that {modulo} gets a notification, and the {trabalho} stays pending until there is a decision.",
+        "guardarPessoal": "Save as personal",
+        "enviar": "Submit for approval",
+        "aEnviar": "Submitting…"
+      },
+      "detalhe": {
+        "explicacao": {
+          "pessoal": "Only you can see the {trabalho}. When it is ready, submit it for approval.",
+          "pendente": "It is waiting for a decision from whoever approves in the {modulo}. It can't be changed while it waits; if you need to, withdraw it.",
+          "aprovado": "It is public on the {modulo} page. To change it, remove it first.",
+          "rejeitado": "Fix what is missing and submit it again."
+        },
+        "motivo": "Reason:",
+        "motivoNaNotificacao": "see the notification you received.",
+        "semMotivo": "none was given.",
+        "enviarPara": "Submit to {modulo}",
+        "confirmarEnvio": "Confirm submission",
+        "enviarDeNovo": "Submit again",
+        "cancelarPedido": "Withdraw"
+      }
+    },
+    "ordens": {
+      "recentes": "newest first",
+      "antigos": "oldest first",
+      "titulo": "title (A–Z)"
+    },
+    "ficheiro": {
+      "tipos": {
+        "modelo3d": "3D model (GLB)",
+        "imagem_externa": "Image",
+        "video_externo": "Video"
+      },
+      "formato": "This format is not accepted. Use GLB, PNG, JPG, GIF, MP4, WEBM or MOV.",
+      "vazio": "The file is empty.",
+      "grande": "The file is over the {mb} MB limit.",
+      "grandeReduz": "The file is over the {mb} MB limit. Make the {tipo, select, modelo3d {model} imagem_externa {image} other {video}} smaller and try again.",
+      "ligacao": "The connection failed. Check your internet and try again.",
+      "semArmazenamento": "File storage is not set up yet. Let whoever manages the site know.",
+      "sessaoTerminou": "Your session has ended. Sign in again to upload the file.",
+      "sessaoPorConfirmar": "Your session could not be verified. Sign in again and try once more.",
+      "repetido": "A file with this name already exists. Try again.",
+      "naoEnviado": "The file could not be uploaded. Try again in a moment.",
+      "naoApagado": "The file could not be deleted.",
+      "semSessao": "You need to sign in.",
+      "semEndereco": "The file URL is missing.",
+      "naoPodesApagar": "You can't delete this file."
+    },
+    "biblioteca": {
+      "descricao": "The approved {trabalhos} in the {modulos} of this {entidade}. They are the same ones shown on the site, on each {modulo} page.",
+      "desligada": "The {biblioteca} is turned off for this type of {entidade}.",
+      "vazio": "There are no approved {trabalhos} in the {biblioteca} yet.",
+      "enviarPrimeiro": "Submit the first one",
+      "procurar": "Search",
+      "procurarPor": "Search by title or author",
+      "osTeus": "Your {modulos}",
+      "todosOs": "All {modulos}",
+      "verTodosOs": "See all {modulos}",
+      "tipo": "Type",
+      "todosOsTipos": "All types",
+      "tipos": {
+        "modelo": "3D models",
+        "imagem": "Images",
+        "video": "Videos"
+      },
+      "ordenar": "Sort",
+      "ordenarPor": "Sort: {ordem}",
+      "limparFiltros": "Clear filters",
+      "vazioNosTeus": "There are no approved {trabalhos} in your {modulos} yet.",
+      "nadaEncontrado": "Nothing found with these filters.",
+      "teu": "Yours"
+    },
+    "notificacoes": {
+      "titulo": "Notifications",
+      "tituloPagina": "Notifications · Dashboard",
+      "comPorLer": "Notifications ({n} unread)",
+      "descricao": "Approval requests and decisions on submitted content.",
+      "marcarTodas": "Mark all as read",
+      "todas": "All",
+      "porLer": "Unread",
+      "nPorLer": "{n} unread",
+      "aCarregar": "Loading notifications…",
+      "erro": "The notifications could not be loaded.",
+      "tudoLido": "You're all caught up",
+      "vazio": "You have no notifications yet",
+      "vazioTexto": "News about submissions will show up here.",
+      "lida": "Read",
+      "marcarLida": "Mark as read",
+      "marcarPorLer": "Mark as unread",
+      "apagar": "Delete notification",
+      "semNotificacoes": "No notifications",
+      "avisamos": "We'll let you know here when there is news.",
+      "verTodas": "See all notifications",
+      "semTempoReal": "No real-time connection: updating every 30 seconds",
+      "nova": "New notification: {titulo}",
+      "fecharAviso": "Close notification",
+      "ha": {
+        "agora": "just now",
+        "minutos": "{n} min ago",
+        "horas": "{n} h ago",
+        "ontem": "yesterday",
+        "dias": "{n} days ago"
+      },
+      "tipos": {
+        "submissao_pendente": "Approval request",
+        "conteudo_aprovado": "Approved",
+        "conteudo_rejeitado": "Not approved",
+        "conteudo_removido": "Removed"
+      },
+      "textos": {
+        "umAutor": "A student",
+        "submissao_pendente": {
+          "titulo": "New approval request",
+          "mensagem": "{autor} submitted \"{trabalho}\"{comModulo, select, sim { in {modulo}} other {}}."
+        },
+        "sem_gestor": {
+          "titulo": "Approval request with no one to review it",
+          "mensagem": "{autor} submitted \"{trabalho}\"{comModulo, select, sim { in {modulo}} other {}}, but no one approves work in this module yet."
+        },
+        "conteudo_aprovado": {
+          "titulo": "Content approved",
+          "mensagem": "\"{trabalho}\" was approved{comModulo, select, sim { in {modulo}} other {}} and is now visible in the gallery."
+        },
+        "conteudo_rejeitado": {
+          "titulo": "Content not approved",
+          "mensagem": "\"{trabalho}\" was not approved{comModulo, select, sim { in {modulo}} other {}}{comMotivo, select, sim {. Reason: {motivo}} other {}}. You can revise it and submit it again."
+        },
+        "conteudo_removido": {
+          "titulo": "Content removed from the gallery",
+          "mensagem": "\"{trabalho}\" was removed from the gallery{comModulo, select, sim { of {modulo}} other {}} and is back in your library."
+        }
+      }
+    },
+    "perfil": {
+      "titulo": "Profile",
+      "descricao": "Your details, your place in this {entidade} and your password.",
+      "descricaoSemEntidade": "Your details and your password.",
+      "guardado": "Saved.",
+      "dados": {
+        "titulo": "Personal details",
+        "nome": "Name",
+        "semNome": "No name",
+        "email": "Email",
+        "emailAjuda": "If you change it, the new email only becomes active after you open the confirmation link we send you.",
+        "emailPendente": "New email awaiting confirmation: <b>{email}</b>",
+        "guardadoComEmail": "Saved. We sent a confirmation link to {email}: the email only changes after you open it (you may also have to confirm on your current email).",
+        "erroNome": "The name could not be saved: {erro}",
+        "erroEmail": "The email could not be changed: {erro}"
+      },
+      "funcoes": "Your roles",
+      "numero": {
+        "quemGere": "whoever manages {pessoas}",
+        "privacidade": "It isn't shown on the site. Only people who manage {pessoas} or approve {trabalhos} in this {entidade} can see it.",
+        "jaRegistado": "Could not save: your {numero} may already be registered. Refresh the page.",
+        "guardado": "{numero} saved.",
+        "semLigacao": "You are not a member of this {entidade}, so you have no {numero} here.",
+        "seErrado": "If it is wrong, ask {quem} to correct it.",
+        "pede": "The {entidade} asks for your {numero}. Enter it here.",
+        "opcional": "{numero} (optional)",
+        "ajuda": "Check it before you save: after that, only {quem} can change it.",
+        "exemplo": "E.g. 29899"
+      },
+      "outras": {
+        "titulo": "In other organisations",
+        "descricao": "To change something in one of them, open it.",
+        "nenhum": "none yet"
+      },
+      "palavraPasse": {
+        "titulo": "Password",
+        "atual": "Current password",
+        "nova": "New password",
+        "confirmar": "Confirm the new one",
+        "minimo": "At least {n} characters.",
+        "mudar": "Change password",
+        "aMudar": "Changing…",
+        "mudada": "Your password was changed.",
+        "atualErrada": "The current password is not correct.",
+        "erro": "The password could not be changed: {erro}"
+      },
+      "validar": {
+        "nomeEmFalta": "Enter your name.",
+        "nomeComprido": "The name can have at most {n} characters.",
+        "emailEmFalta": "Enter your email.",
+        "emailInvalido": "This email doesn't look valid.",
+        "numeroEmFalta": "Enter the number.",
+        "numeroComprido": "The number can have at most {n} characters.",
+        "atualEmFalta": "Enter your current password.",
+        "novaCurta": "The new password must have at least {n} characters.",
+        "novaIgual": "The new password must be different from the current one.",
+        "confirmacao": "The confirmation doesn't match the new password.",
+        "numeroRepetido": "This {numero} is already registered to someone else. Check that you typed it correctly.",
+        "numeroInvalido": "The {numero} can't be empty or have more than {n} characters.",
+        "semPermissao": "You don't have permission to change this number.",
+        "naoGuardado": "The number could not be saved."
+      }
+    },
+    "erros": {
+      "motivoObrigatorio": "Write the reason for the rejection: it is sent to whoever submitted it.",
+      "trabalhoBloqueado": "This work is pending or approved: to change it, withdraw or remove it first.",
+      "naoPodesSubmeter": "You don't have permission to submit work in this module.",
+      "soQuemAprova": "Only whoever approves work in this module can approve or reject this content.",
+      "soQuemGere": "Only whoever manages the content can publish this type of content.",
+      "numeroRegistado": "Your number is already registered: to change it, contact whoever manages the members."
+    },
+    "pecas": {
+      "generoM": "masc.",
+      "generoF": "fem.",
+      "idiomaDosNomes": "Language of the names",
+      "partesDoTipo": "Parts of the type",
+      "porGuardar": "There are unsaved changes.",
+      "tudoGuardado": "Everything is saved.",
+      "descartar": "Discard"
+    }
   }
 }

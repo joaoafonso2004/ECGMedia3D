@@ -214,5 +214,390 @@
         "criada": "Conta criada. A abrir o painel…"
       }
     }
+  },
+  "painel": {
+    "geral": {
+      "aCarregar": "A carregar…",
+      "erroCarregar": "Não foi possível carregar: {erro}",
+      "cancelar": "Cancelar",
+      "guardar": "Guardar",
+      "aGuardar": "A guardar…",
+      "editar": "Editar",
+      "apagar": "Apagar",
+      "abrir": "Abrir",
+      "retirar": "Retirar",
+      "umMomento": "Um momento…",
+      "carregarMais": "Carregar mais",
+      "aMostrar": "A mostrar {n} de {total} {trabalhos}",
+      "verNoSite": "Ver no site",
+      "autorDesconhecido": "Autor desconhecido",
+      "osMembros": "os membros"
+    },
+    "estrutura": {
+      "titulo": "Painel",
+      "menu": "Menu do painel",
+      "abrirMenu": "Abrir o menu",
+      "fecharMenu": "Fechar o menu",
+      "verSite": "Ver site",
+      "sair": "Terminar sessão",
+      "aCarregar": "A carregar o painel…",
+      "aRedirecionar": "A redirecionar…",
+      "erro": "Não foi possível carregar o painel: {erro}",
+      "administrador": "Administrador da plataforma",
+      "plataforma": "Plataforma",
+      "entidades": "Entidades",
+      "tipos": "Tipos de entidade",
+      "entidade": "Entidade",
+      "verPainelComo": "Ver o painel como",
+      "verComo": "Ver como: {funcao}",
+      "verComoAdministrador": "Ver como: administrador",
+      "aVerComo": "Estás a ver o painel como <b>{funcao}</b> {genero, select, f {desta} other {deste}} {entidade}. Só o menu muda: continuas a poder tudo.",
+      "voltarAoMeu": "Voltar ao meu",
+      "naoEncontrada": "Página não encontrada",
+      "naoExiste": "Esta página não existe no painel.",
+      "semAcesso": "Sem acesso",
+      "semAcessoEm": "Não tens acesso a esta parte em {entidade}.",
+      "semAcessoTexto": "Não tens acesso a esta parte.",
+      "semEntidade": "Ainda não pertences a nenhuma entidade.",
+      "semEntidadeTexto": "Ainda não pertences a nenhuma entidade. Quando alguém te der uma função, ela aparece aqui.",
+      "voltar": "Voltar ao painel"
+    },
+    "menu": {
+      "inicio": "Painel",
+      "aprovacoes": "Aprovações",
+      "membros": "Membros",
+      "modelos": "Modelos 3D",
+      "videos": "Vídeos de fundo",
+      "criador": "Criador de vídeo",
+      "termos": "Termos",
+      "notificacoes": "Notificações",
+      "perfil": "Perfil"
+    },
+    "funcoes": {
+      "nenhuma": "Ainda não tens funções {genero, select, f {nesta} other {neste}} {entidade}. Fala com quem gere {genero, select, f {a} other {o}} {entidade}.",
+      "administrador": "Não tens funções {genero, select, f {nesta} other {neste}} {entidade}, mas, como administrador da plataforma, vês e geres tudo."
+    },
+    "inicio": {
+      "ola": "Olá, {nome}",
+      "olaSemNome": "Olá",
+      "funcoes": "As tuas funções {genero, select, f {nesta} other {neste}} {entidade}",
+      "aVerComo": "A ver como <b>{funcao}</b>: o menu mostra só o que esta função pode fazer.",
+      "porFazer": "Por fazer",
+      "porAprovar": "{trabalhos} por aprovar",
+      "enviado": "{trabalho} {genero, select, f {enviada} other {enviado}} por ti, à espera de aprovação",
+      "enviados": "{trabalhos} {genero, select, f {enviadas} other {enviados}} por ti, à espera de aprovação",
+      "numeros": "Números",
+      "naBiblioteca": "{trabalhos} {genero, select, f {na} other {no}} {biblioteca}",
+      "verNoSite": "Ver {genero, select, f {a} other {o}} {entidade} no site →"
+    },
+    "trabalho": {
+      "estados": {
+        "pessoal": "Pessoal",
+        "pendente": "Pendente",
+        "aprovado": "{genero, select, f {Aprovada} other {Aprovado}}",
+        "rejeitado": "{genero, select, f {Rejeitada} other {Rejeitado}}"
+      },
+      "semPrevisualizacao": "Sem pré-visualização",
+      "semFicheiro": "Sem ficheiro",
+      "modelo": "Modelo 3D: {titulo}",
+      "retirado": "«{titulo}» saiu {genero, select, f {da} other {do}} {biblioteca}.",
+      "erroRetirar": "Não foi possível retirar. Vê a mensagem por cima da lista.",
+      "retirarTitulo": "Retirar {genero, select, f {da} other {do}} {biblioteca}",
+      "retirarPergunta": "Retirar <b>{titulo}</b> {genero, select, f {da} other {do}} {biblioteca}?"
+    },
+    "aprovacoes": {
+      "titulo": "Aprovações",
+      "descricao": "{trabalhos} {genero, select, f {enviadas} other {enviados}} {generoModulo, select, f {nas} other {nos}} {modulos} onde aprovas. Aprovar publica-{genero, select, f {a} other {o}} {generoBiblioteca, select, f {na} other {no}} {biblioteca}; rejeitar pede um motivo.",
+      "estado": "Estado",
+      "separadores": {
+        "pendente": "Pendentes",
+        "aprovado": "{genero, select, f {Aprovadas} other {Aprovados}}",
+        "rejeitado": "{genero, select, f {Rejeitadas} other {Rejeitados}}"
+      },
+      "vazio": {
+        "pendente": "Não há {trabalhos} por aprovar. Quando alguém enviar, aparece aqui.",
+        "aprovado": "Ainda não há {trabalhos} {genero, select, f {aprovadas} other {aprovados}}.",
+        "rejeitado": "Ainda não há {trabalhos} {genero, select, f {rejeitadas} other {rejeitados}}."
+      },
+      "semModulos": "Não aprovas {trabalhos} em {generoModulo, select, f {nenhuma} other {nenhum}} {modulo} {genero, select, f {desta} other {deste}} {entidade}.",
+      "todos": "{modulo}: {genero, select, f {todas} other {todos}}",
+      "novo": "Novo",
+      "autor": "Autor: {nome}",
+      "pendentes": "{n, plural, one {# {trabalhos} pendente} other {# {trabalhos} pendentes}} {genero, select, f {nas tuas} other {nos teus}} {modulos}",
+      "detalhe": "Detalhe",
+      "nota": "{genero, select, f {As} other {Os}} {trabalhos} {genero, select, f {aprovadas} other {aprovados}} aparecem na página {generoModulo, select, f {da} other {do}} {modulo}, em «{comunidade}». <ligacao>Ver no site</ligacao>",
+      "oAutor": "O autor",
+      "aprovado": "«{titulo}» {genero, select, f {foi aprovada} other {foi aprovado}}. {autor} já foi avisado.",
+      "rejeitado": "«{titulo}» {genero, select, f {foi rejeitada} other {foi rejeitado}}. {autor} recebe o motivo.",
+      "jaNaoPodes": "Não foi possível guardar: talvez já não possas decidir este pedido.",
+      "retirarTexto": "Deixa de ser {genero, select, f {pública} other {público}} e volta para quem {genero, select, f {a} other {o}} enviou, que recebe uma notificação.",
+      "aprovar": "Aprovar",
+      "rejeitar": "Rejeitar",
+      "motivo": "Motivo da rejeição:",
+      "motivoObrigatorio": "Motivo da rejeição (obrigatório)",
+      "motivoOpcional": "Motivo da rejeição (opcional)",
+      "motivoExemplo": "Ex.: A textura está em falta. Corrige e submete de novo.",
+      "motivoEmFalta": "Escreve o motivo: é enviado a quem submeteu.",
+      "semMigracao": "Para o motivo seguir na notificação, corre a migração {ficheiro}.",
+      "confirmarRejeicao": "Confirmar rejeição"
+    },
+    "trabalhos": {
+      "descricao": "Só {genero, select, f {as aprovadas} other {os aprovados}} aparecem no site. {genero, select, f {As pessoais} other {Os pessoais}} só tu vês.",
+      "vazio": "Ainda não tens {trabalhos}.",
+      "vazioTexto": "Envia um modelo 3D, uma imagem ou um vídeo. Podes guardá-lo só para ti ou enviá-lo logo para aprovação.",
+      "filtrar": "Filtrar por estado",
+      "todos": "{genero, select, f {Todas} other {Todos}}",
+      "ordenar": "Ordenar:",
+      "nenhumNesteEstado": "Não tens {trabalhos} neste estado.",
+      "motivoNoCartao": "Motivo: {motivo}",
+      "veANotificacao": "vê a notificação",
+      "semModulos": "Não podes enviar {trabalhos} para aprovação em {generoModulo, select, f {nenhuma} other {nenhum}} {modulo} {generoEntidade, select, f {desta} other {deste}} {entidade}. Podes guardá-{genero, select, f {las} other {los}} como pessoais.",
+      "erroAlterar": "Não foi possível guardar a alteração.",
+      "erroGuardar": "Não foi possível guardar. Vê a mensagem por cima da lista.",
+      "erroApagar": "Não foi possível apagar.",
+      "avisos": {
+        "enviadoEm": "«{titulo}» {genero, select, f {foi enviada} other {foi enviado}} para aprovação em {modulo}.",
+        "enviado": "«{titulo}» {genero, select, f {foi enviada} other {foi enviado}} para aprovação.",
+        "cancelado": "«{titulo}» já não está à espera de aprovação: voltou a ser pessoal.",
+        "apagado": "«{titulo}» {genero, select, f {foi apagada} other {foi apagado}}.",
+        "alterado": "«{titulo}»: alterações guardadas.",
+        "guardado": "«{titulo}» {genero, select, f {ficou guardada} other {ficou guardado}} como pessoal."
+      },
+      "retirarTexto": "Deixa de ser {genero, select, f {pública} other {público}} e volta a ser pessoal. Podes enviá-{genero, select, f {la} other {lo}} de novo para aprovação.",
+      "apagarTitulo": "Apagar {trabalho}",
+      "apagarPergunta": "Apagar <b>{titulo}</b>?",
+      "apagarTexto": "O ficheiro também se apaga. Não se pode desfazer.",
+      "editarTitulo": "Editar {trabalho}",
+      "form": {
+        "titulo": "Título",
+        "tituloExemplo": "Ex.: Personagem low-poly",
+        "tipo": "Tipo",
+        "ficheiro": "Ficheiro",
+        "trocarFicheiro": "Trocar o ficheiro (opcional)",
+        "arrasta": "Arrasta {tipo, select, modelo3d {o ficheiro .glb} imagem_externa {a imagem} other {o vídeo}} para aqui",
+        "ouClica": "ou clica para escolher (máx. {mb} MB)",
+        "envio": "Envio do ficheiro",
+        "cancelarEnvio": "Cancelar o envio",
+        "tirar": "Tirar o ficheiro",
+        "semModulo": "Sem {modulo} (fica pessoal)",
+        "escolheModulo": "Escolhe {genero, select, f {a} other {o}} {modulo}…",
+        "soAparecem": "Só aparecem {generoModulo, select, f {as} other {os}} {modulos} onde podes enviar {trabalhos}.",
+        "descricao": "Descrição (opcional)",
+        "descricaoExemplo": "Ex.: Personagem criada em Blender, 4 000 triângulos, com textura pintada à mão.",
+        "previsualizacao": "Pré-visualização",
+        "escolheFicheiro": "Escolhe um ficheiro para o veres aqui antes de enviar.",
+        "dicaRodar": "Roda com o rato para rodar o modelo.",
+        "aoEnviar": "Ao enviar, quem aprova {generoModulo, select, f {nessa} other {nesse}} {modulo} recebe uma notificação, e {genero, select, f {a} other {o}} {trabalho} fica pendente até haver decisão.",
+        "guardarPessoal": "Guardar como pessoal",
+        "enviar": "Enviar para aprovação",
+        "aEnviar": "A enviar…"
+      },
+      "detalhe": {
+        "explicacao": {
+          "pessoal": "Só tu vês {genero, select, f {a} other {o}} {trabalho}. Quando estiver {genero, select, f {pronta, envia-a} other {pronto, envia-o}} para aprovação.",
+          "pendente": "Está à espera da decisão de quem aprova {generoModulo, select, f {na} other {no}} {modulo}. Enquanto espera, não se pode mudar; se precisares, cancela o envio.",
+          "aprovado": "Está {genero, select, f {pública} other {público}} na página {generoModulo, select, f {da} other {do}} {modulo}. Para {genero, select, f {a mudares, retira-a} other {o mudares, retira-o}} primeiro.",
+          "rejeitado": "Corrige o que falta e envia de novo."
+        },
+        "motivo": "Motivo:",
+        "motivoNaNotificacao": "vê a notificação que recebeste.",
+        "semMotivo": "não foi indicado.",
+        "enviarPara": "Enviar para {modulo}",
+        "confirmarEnvio": "Confirmar envio",
+        "enviarDeNovo": "Enviar de novo",
+        "cancelarPedido": "Cancelar o envio"
+      }
+    },
+    "ordens": {
+      "recentes": "mais recentes",
+      "antigos": "mais antigos",
+      "titulo": "título (A–Z)"
+    },
+    "ficheiro": {
+      "tipos": {
+        "modelo3d": "Modelo 3D (GLB)",
+        "imagem_externa": "Imagem",
+        "video_externo": "Vídeo"
+      },
+      "formato": "Este formato não é aceite. Usa GLB, PNG, JPG, GIF, MP4, WEBM ou MOV.",
+      "vazio": "O ficheiro está vazio.",
+      "grande": "Ficheiro acima do limite de {mb} MB.",
+      "grandeReduz": "Ficheiro acima do limite de {mb} MB. Reduz {tipo, select, modelo3d {o modelo} imagem_externa {a imagem} other {o vídeo}} e tenta de novo.",
+      "ligacao": "A ligação falhou. Verifica a internet e tenta de novo.",
+      "semArmazenamento": "O armazenamento de ficheiros ainda não está preparado. Avisa quem gere o site.",
+      "sessaoTerminou": "A tua sessão terminou. Entra outra vez para enviar o ficheiro.",
+      "sessaoPorConfirmar": "Não foi possível confirmar a tua sessão. Entra outra vez e tenta de novo.",
+      "repetido": "Já existe um ficheiro com este nome. Tenta de novo.",
+      "naoEnviado": "Não foi possível enviar o ficheiro. Tenta de novo daqui a pouco.",
+      "naoApagado": "Não foi possível apagar o ficheiro.",
+      "semSessao": "É preciso iniciar sessão.",
+      "semEndereco": "URL do ficheiro em falta.",
+      "naoPodesApagar": "Não podes apagar este ficheiro."
+    },
+    "biblioteca": {
+      "descricao": "{genero, select, f {As} other {Os}} {trabalhos} {genero, select, f {aprovadas} other {aprovados}} {generoModulo, select, f {nas} other {nos}} {modulos} {generoEntidade, select, f {desta} other {deste}} {entidade}. São {genero, select, f {as mesmas} other {os mesmos}} que aparecem no site, na página de cada {modulo}.",
+      "desligada": "{genero, select, f {A} other {O}} {biblioteca} está {genero, select, f {desligada} other {desligado}} neste tipo de {entidade}.",
+      "vazio": "Ainda não há {trabalhos} {genero, select, f {aprovadas} other {aprovados}} {generoBiblioteca, select, f {na} other {no}} {biblioteca}.",
+      "enviarPrimeiro": "Enviar {genero, select, f {a primeira} other {o primeiro}}",
+      "procurar": "Procurar",
+      "procurarPor": "Procurar por título ou autor",
+      "osTeus": "{genero, select, f {As tuas} other {Os teus}} {modulos}",
+      "todosOs": "{genero, select, f {Todas as} other {Todos os}} {modulos}",
+      "verTodosOs": "Ver {genero, select, f {todas as} other {todos os}} {modulos}",
+      "tipo": "Tipo",
+      "todosOsTipos": "Todos os tipos",
+      "tipos": {
+        "modelo": "Modelos 3D",
+        "imagem": "Imagens",
+        "video": "Vídeos"
+      },
+      "ordenar": "Ordenar",
+      "ordenarPor": "Ordenar: {ordem}",
+      "limparFiltros": "Limpar filtros",
+      "vazioNosTeus": "Ainda não há {trabalhos} {genero, select, f {aprovadas} other {aprovados}} {generoModulo, select, f {nas tuas} other {nos teus}} {modulos}.",
+      "nadaEncontrado": "Nada encontrado com estes filtros.",
+      "teu": "{genero, select, f {Tua} other {Teu}}"
+    },
+    "notificacoes": {
+      "titulo": "Notificações",
+      "tituloPagina": "Notificações · Painel",
+      "comPorLer": "Notificações ({n} por ler)",
+      "descricao": "Pedidos de aprovação e decisões sobre os conteúdos submetidos.",
+      "marcarTodas": "Marcar todas como lidas",
+      "todas": "Todas",
+      "porLer": "Por ler",
+      "nPorLer": "{n} por ler",
+      "aCarregar": "A carregar notificações…",
+      "erro": "Não foi possível carregar as notificações.",
+      "tudoLido": "Está tudo lido",
+      "vazio": "Ainda não tens notificações",
+      "vazioTexto": "Quando houver novidades sobre submissões, aparecem aqui.",
+      "lida": "Lida",
+      "marcarLida": "Marcar como lida",
+      "marcarPorLer": "Marcar como por ler",
+      "apagar": "Apagar notificação",
+      "semNotificacoes": "Sem notificações",
+      "avisamos": "Avisamos-te aqui quando houver novidades.",
+      "verTodas": "Ver todas as notificações",
+      "semTempoReal": "Sem ligação em tempo real: a atualizar a cada 30 segundos",
+      "nova": "Nova notificação: {titulo}",
+      "fecharAviso": "Fechar aviso",
+      "ha": {
+        "agora": "agora",
+        "minutos": "há {n} min",
+        "horas": "há {n} h",
+        "ontem": "ontem",
+        "dias": "há {n} dias"
+      },
+      "tipos": {
+        "submissao_pendente": "Pedido de aprovação",
+        "conteudo_aprovado": "Aprovado",
+        "conteudo_rejeitado": "Não aprovado",
+        "conteudo_removido": "Removido"
+      },
+      "textos": {
+        "umAutor": "Um aluno",
+        "submissao_pendente": {
+          "titulo": "Novo pedido de aprovação",
+          "mensagem": "{autor} submeteu \"{trabalho}\"{comModulo, select, sim { em {modulo}} other {}}."
+        },
+        "sem_gestor": {
+          "titulo": "Pedido de aprovação sem gestor",
+          "mensagem": "{autor} submeteu \"{trabalho}\"{comModulo, select, sim { em {modulo}} other {}}, mas ainda ninguém aprova trabalhos neste módulo."
+        },
+        "conteudo_aprovado": {
+          "titulo": "Conteúdo aprovado",
+          "mensagem": "\"{trabalho}\" foi aprovado{comModulo, select, sim { em {modulo}} other {}} e já está visível na galeria."
+        },
+        "conteudo_rejeitado": {
+          "titulo": "Conteúdo não aprovado",
+          "mensagem": "\"{trabalho}\" não foi aprovado{comModulo, select, sim { em {modulo}} other {}}{comMotivo, select, sim {. Motivo: {motivo}} other {}}. Podes rever o trabalho e voltar a submeter."
+        },
+        "conteudo_removido": {
+          "titulo": "Conteúdo removido da galeria",
+          "mensagem": "\"{trabalho}\" foi removido da galeria{comModulo, select, sim { de {modulo}} other {}} e voltou à tua biblioteca."
+        }
+      }
+    },
+    "perfil": {
+      "titulo": "Perfil",
+      "descricao": "Os teus dados, o teu lugar {genero, select, f {nesta} other {neste}} {entidade} e a tua palavra-passe.",
+      "descricaoSemEntidade": "Os teus dados e a tua palavra-passe.",
+      "guardado": "Guardado.",
+      "dados": {
+        "titulo": "Dados pessoais",
+        "nome": "Nome",
+        "semNome": "Sem nome",
+        "email": "Email",
+        "emailAjuda": "Se o mudares, o email novo só fica ativo depois de abrires o link de confirmação que te enviamos.",
+        "emailPendente": "Email novo à espera de confirmação: <b>{email}</b>",
+        "guardadoComEmail": "Guardado. Enviámos um link de confirmação para {email}: o email só muda depois de o abrires (pode ser pedido também no email atual).",
+        "erroNome": "Não foi possível guardar o nome: {erro}",
+        "erroEmail": "Não foi possível mudar o email: {erro}"
+      },
+      "funcoes": "As tuas funções",
+      "numero": {
+        "quemGere": "quem gere {pessoas}",
+        "privacidade": "Não aparece no site. Só {generoNumero, select, f {a} other {o}} veem as pessoas que gerem {pessoas} ou aprovam {trabalhos} {genero, select, f {nesta} other {neste}} {entidade}.",
+        "jaRegistado": "Não foi possível guardar: {genero, select, f {a tua} other {o teu}} {numero} pode já estar {genero, select, f {registada} other {registado}}. Atualiza a página.",
+        "guardado": "{numero} {genero, select, f {guardada} other {guardado}}.",
+        "semLigacao": "Não és membro {genero, select, f {desta} other {deste}} {entidade}, por isso não tens {numero} aqui.",
+        "seErrado": "Se estiver errado, pede a {quem} que {genero, select, f {a} other {o}} corrija.",
+        "pede": "{genero, select, f {A} other {O}} {entidade} pede {generoNumero, select, f {a tua} other {o teu}} {numero}. Escreve-{generoNumero, select, f {a} other {o}} aqui.",
+        "opcional": "{numero} (opcional)",
+        "ajuda": "Confirma antes de guardar: depois, só {quem} {genero, select, f {a} other {o}} pode mudar.",
+        "exemplo": "Ex.: 29899"
+      },
+      "outras": {
+        "titulo": "Noutras entidades",
+        "descricao": "Para mudares alguma coisa numa delas, abre-a.",
+        "nenhum": "{genero, select, f {ainda nenhuma} other {ainda nenhum}}"
+      },
+      "palavraPasse": {
+        "titulo": "Palavra-passe",
+        "atual": "Palavra-passe atual",
+        "nova": "Nova palavra-passe",
+        "confirmar": "Confirmar a nova",
+        "minimo": "Mínimo de {n} caracteres.",
+        "mudar": "Mudar a palavra-passe",
+        "aMudar": "A mudar…",
+        "mudada": "A palavra-passe foi mudada.",
+        "atualErrada": "A palavra-passe atual não está certa.",
+        "erro": "Não foi possível mudar a palavra-passe: {erro}"
+      },
+      "validar": {
+        "nomeEmFalta": "Escreve o teu nome.",
+        "nomeComprido": "O nome tem no máximo {n} caracteres.",
+        "emailEmFalta": "Escreve o teu email.",
+        "emailInvalido": "Este email não parece válido.",
+        "numeroEmFalta": "Escreve o número.",
+        "numeroComprido": "O número tem no máximo {n} caracteres.",
+        "atualEmFalta": "Escreve a palavra-passe atual.",
+        "novaCurta": "A nova palavra-passe tem de ter pelo menos {n} caracteres.",
+        "novaIgual": "A nova palavra-passe tem de ser diferente da atual.",
+        "confirmacao": "A confirmação não é igual à nova palavra-passe.",
+        "numeroRepetido": "{genero, select, f {Esta} other {Este}} {numero} já está {genero, select, f {registada} other {registado}} por outra pessoa. Confirma se {genero, select, f {a} other {o}} escreveste bem.",
+        "numeroInvalido": "{genero, select, f {A} other {O}} {numero} não pode ficar {genero, select, f {vazia} other {vazio}} nem ter mais de {n} caracteres.",
+        "semPermissao": "Não tens permissão para mudar este número.",
+        "naoGuardado": "Não foi possível guardar o número."
+      }
+    },
+    "erros": {
+      "motivoObrigatorio": "Escreve o motivo da rejeição: é enviado a quem submeteu.",
+      "trabalhoBloqueado": "Este trabalho está pendente ou aprovado: para o mudares, retira-o primeiro.",
+      "naoPodesSubmeter": "Não tens permissão para submeter trabalhos neste módulo.",
+      "soQuemAprova": "Só quem aprova trabalhos neste módulo pode aprovar ou rejeitar este conteúdo.",
+      "soQuemGere": "Só quem gere o conteúdo pode publicar este tipo de conteúdo.",
+      "numeroRegistado": "O teu número já está registado: para o mudares, fala com quem gere os membros."
+    },
+    "pecas": {
+      "generoM": "masc.",
+      "generoF": "fem.",
+      "idiomaDosNomes": "Idioma dos nomes",
+      "partesDoTipo": "Partes do tipo",
+      "porGuardar": "Há alterações por guardar.",
+      "tudoGuardado": "Tudo guardado.",
+      "descartar": "Descartar"
+    }
   }
 }

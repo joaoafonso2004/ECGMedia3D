@@ -3,6 +3,7 @@
 /* Peças pequenas do editor de tipos (campos, interruptor, modal, separadores) */
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 
 export const inputCls = `w-full rounded-lg border border-linha bg-papel px-3 py-2 text-sm text-tinta
@@ -40,9 +41,10 @@ export function Interruptor({ ligado, onChange, rotulo, disabled = false }) {
 
 /** Masculino / feminino, como dois botões lado a lado */
 export function EscolhaGenero({ valor, onChange, rotulo }) {
+  const pecas = useTranslations('painel.pecas');
   return (
     <div role="radiogroup" aria-label={rotulo} className="inline-flex rounded-lg border border-linha bg-papel p-0.5">
-      {[['m', 'masc.'], ['f', 'fem.']].map(([v, texto]) => (
+      {[['m', pecas('generoM')], ['f', pecas('generoF')]].map(([v, texto]) => (
         <button
           key={v}
           type="button"
@@ -61,10 +63,11 @@ export function EscolhaGenero({ valor, onChange, rotulo }) {
 
 /** PT | EN */
 export function EscolhaIdioma({ idioma, onChange }) {
+  const pecas = useTranslations('painel.pecas');
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs text-cinza">Idioma dos nomes</span>
-      <div role="radiogroup" aria-label="Idioma dos nomes" className="inline-flex rounded-full border border-linha bg-papel p-0.5">
+      <span className="text-xs text-cinza">{pecas('idiomaDosNomes')}</span>
+      <div role="radiogroup" aria-label={pecas('idiomaDosNomes')} className="inline-flex rounded-full border border-linha bg-papel p-0.5">
         {['pt', 'en'].map(i => (
           <button
             key={i}
@@ -84,6 +87,7 @@ export function EscolhaIdioma({ idioma, onChange }) {
 }
 
 export function Modal({ titulo, onClose, children, largura = 'max-w-lg' }) {
+  const comum = useTranslations('comum');
   useEffect(() => {
     const fechar = e => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', fechar);
@@ -96,7 +100,7 @@ export function Modal({ titulo, onClose, children, largura = 'max-w-lg' }) {
       <div className={`relative z-10 flex max-h-[90vh] w-full ${largura} flex-col rounded-2xl border border-linha bg-superficie shadow-2xl`}>
         <div className="flex items-center justify-between border-b border-linha px-6 py-4">
           <h2 className="text-base font-semibold text-tinta">{titulo}</h2>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="text-xl leading-none text-cinza/80 transition hover:text-tinta">×</button>
+          <button type="button" onClick={onClose} aria-label={comum('fechar')} className="text-xl leading-none text-cinza/80 transition hover:text-tinta">×</button>
         </div>
         <div className="overflow-y-auto px-6 py-5">{children}</div>
       </div>
@@ -106,8 +110,9 @@ export function Modal({ titulo, onClose, children, largura = 'max-w-lg' }) {
 
 /** Separadores com contagem de erros em cada um */
 export function Separadores({ itens, ativo, onChange }) {
+  const pecas = useTranslations('painel.pecas');
   return (
-    <div role="tablist" aria-label="Partes do tipo" className="flex min-w-0 max-w-full gap-1 overflow-x-auto">
+    <div role="tablist" aria-label={pecas('partesDoTipo')} className="flex min-w-0 max-w-full gap-1 overflow-x-auto">
 
       {itens.map(({ id, titulo, erros = 0 }) => (
         <button
@@ -143,19 +148,21 @@ export function Aviso({ tipo = 'info', children }) {
 }
 
 /** Barra fixa no fundo: estado das alterações, Descartar e Guardar */
-export function BarraGuardar({ sujo, aGuardar, onGuardar, onDescartar, erro, textoGuardar = 'Guardar' }) {
+export function BarraGuardar({ sujo, aGuardar, onGuardar, onDescartar, erro, textoGuardar }) {
+  const geral = useTranslations('painel.geral');
+  const pecas = useTranslations('painel.pecas');
   return (
     <div className="sticky bottom-0 z-30 -mx-4 mt-8 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <p className={`text-sm ${erro ? 'text-ecgm-r' : sujo ? 'text-acao' : 'text-cinza'}`} role="status">
-          {erro || (sujo ? 'Há alterações por guardar.' : 'Tudo guardado.')}
+          {erro || (sujo ? pecas('porGuardar') : pecas('tudoGuardado'))}
         </p>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={onDescartar} disabled={!sujo || aGuardar} className="botao disabled:cursor-not-allowed disabled:opacity-40">
-            Descartar
+            {pecas('descartar')}
           </button>
           <button type="button" onClick={onGuardar} disabled={!sujo || aGuardar} className="botao-acao disabled:cursor-not-allowed disabled:opacity-50">
-            {aGuardar ? 'A guardar…' : textoGuardar}
+            {aGuardar ? geral('aGuardar') : textoGuardar ?? geral('guardar')}
           </button>
         </div>
       </div>
@@ -186,6 +193,7 @@ export function useSuperadmin() {
 
 /** Mensagem curta que desaparece sozinha */
 export function useAviso() {
+  const comum = useTranslations('comum');
   const [aviso, setAviso] = useState(null);
   useEffect(() => {
     if (!aviso || aviso.erro) return;
@@ -197,7 +205,7 @@ export function useAviso() {
     <div role="status" className={`fixed right-5 top-5 z-[60] flex max-w-sm items-start gap-3 rounded-lg border px-4 py-2.5 text-sm text-tinta shadow-xl
       ${aviso.erro ? 'border-ecgm-r/30 bg-superficie' : 'border-linha bg-superficie'}`}>
       <span className={aviso.erro ? 'text-ecgm-r' : ''}>{aviso.texto}</span>
-      <button type="button" onClick={() => setAviso(null)} aria-label="Fechar" className="text-lg leading-none text-cinza hover:text-tinta">×</button>
+      <button type="button" onClick={() => setAviso(null)} aria-label={comum('fechar')} className="text-lg leading-none text-cinza hover:text-tinta">×</button>
     </div>
   );
 

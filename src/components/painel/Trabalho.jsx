@@ -8,6 +8,7 @@
  */
 
 import dynamic from 'next/dynamic';
+import { useFormatter, useTranslations } from 'next-intl';
 import { tipoMedia } from '@/lib/media';
 import { IconeCubo, IconePlay, IconeImagem } from '@/components/Icones';
 
@@ -16,18 +17,10 @@ const VisualizadorModelo = dynamic(() => import('@/components/VisualizadorModelo
   loading: () => <div className="size-full bg-mosaico" />,
 });
 
-/** Concordância com o género do termo */
-export const g = (t, masculino, feminino) => (t.genero === 'f' ? feminino : masculino);
-export const data = d => (d ? new Date(d).toLocaleDateString('pt-PT') : '');
-
-/** O nome do estado, com o género do termo do trabalho ("Aprovada" num hospital) */
-export function nomeEstado(estado, t) {
-  return {
-    pessoal: 'Pessoal',
-    pendente: 'Pendente',
-    aprovado: g(t, 'Aprovado', 'Aprovada'),
-    rejeitado: g(t, 'Rejeitado', 'Rejeitada'),
-  }[estado] ?? '';
+/** data(d) → "14/12/2026" ('' se não houver data) */
+export function useData() {
+  const formato = useFormatter();
+  return d => (d ? formato.dateTime(new Date(d), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 }
 
 const ESTILO_ESTADO = {
@@ -44,14 +37,16 @@ const SIMBOLO_ESTADO = {
   rejeitado: <path d="m4.5 4.5 7 7m0-7-7 7" />,
 };
 
+/** O nome do estado segue o género do termo do trabalho ("Aprovada" num hospital) */
 export function Estado({ estado, t }) {
+  const texto = useTranslations('painel.trabalho');
   if (!ESTILO_ESTADO[estado]) return null;
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${ESTILO_ESTADO[estado]}`}>
       <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {SIMBOLO_ESTADO[estado]}
       </svg>
-      {nomeEstado(estado, t)}
+      {texto(`estados.${estado}`, { genero: t.genero })}
     </span>
   );
 }
@@ -70,6 +65,8 @@ export function Miniatura({ item }) {
 
 /** Capa larga (cartões): a imagem, o primeiro fragmento do vídeo, ou o cubo do modelo 3D */
 export function Capa({ item }) {
+  const texto = useTranslations('painel.trabalho');
+  const comum = useTranslations('comum');
   const tipo = tipoMedia(item);
   if (tipo === 'imagem' && item.url) {
     return <img src={item.url} alt="" className="size-full object-cover" loading="lazy" />;
@@ -80,17 +77,18 @@ export function Capa({ item }) {
   return (
     <span className="flex size-full flex-col items-center justify-center gap-2 text-cinza">
       {tipo === 'modelo' ? <IconeCubo tamanho={34} /> : <IconeImagem tamanho={30} />}
-      <span className="text-xs">{tipo === 'modelo' ? 'Modelo 3D' : 'Sem pré-visualização'}</span>
+      <span className="text-xs">{tipo === 'modelo' ? comum('tipos.modelo') : texto('semPrevisualizacao')}</span>
     </span>
   );
 }
 
 /** O ficheiro em grande: modelo 3D (roda com o rato), vídeo ou imagem */
 export function Previsualizacao({ item }) {
+  const texto = useTranslations('painel.trabalho');
   const tipo = tipoMedia(item);
   const caixa = 'aspect-[4/3] w-full overflow-hidden rounded-xl border border-linha bg-mosaico';
-  if (!item.url) return <div className={`${caixa} grid place-items-center text-sm text-cinza`}>Sem ficheiro</div>;
-  if (tipo === 'modelo') return <VisualizadorModelo key={item.url} url={item.url} titulo={`Modelo 3D: ${item.titulo ?? ''}`} className={caixa} />;
+  if (!item.url) return <div className={`${caixa} grid place-items-center text-sm text-cinza`}>{texto('semFicheiro')}</div>;
+  if (tipo === 'modelo') return <VisualizadorModelo key={item.url} url={item.url} titulo={texto('modelo', { titulo: item.titulo ?? '' })} className={caixa} />;
   if (tipo === 'video') return <video key={item.url} src={item.url} className={`${caixa} object-contain`} controls playsInline />;
   return <img src={item.url} alt={item.titulo ?? ''} className={`${caixa} object-contain`} />;
 }

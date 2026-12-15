@@ -12,19 +12,21 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { contar, minuscula, maiuscula } from '@/lib/terminologia';
+import { minuscula, maiuscula } from '@/lib/terminologia';
 import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
+import { erroDaBase } from '@/lib/erros';
 import { usePainel } from '../PainelContexto';
-import { Estado, Miniatura, g, data } from '@/components/painel/Trabalho';
+import { Estado, Miniatura, useData } from '@/components/painel/Trabalho';
 import { Confirmar } from '@/components/painel/Pagina';
 import { Detalhe } from './pecas';
 
 const COLUNAS = 'id_media_items, titulo, tipo, url, status, id_modulo, created_at, id_autor, autor:id_autor (nome)';
 const COLUNAS_DECISAO = ', motivo_rejeicao, decidido_em';
-
+const SEPARADORES = ['pendente', 'aprovado', 'rejeitado'];
 
 /* ─── Ecrã largo (computador) ou estreito (telemóvel) ─────────────── */
 const LARGO = '(min-width: 1024px)';
@@ -89,6 +91,13 @@ async function buscar({ idEntidade, papel, superadmin }) {
 /* ─── Página ──────────────────────────────────────────────────────── */
 
 export default function PainelAprovacoes() {
+  const texto = useTranslations('painel.aprovacoes');
+  const doTrabalho = useTranslations('painel.trabalho');
+  const geral = useTranslations('painel.geral');
+  const erros = useTranslations('painel.erros');
+  const comum = useTranslations('comum');
+  const doSite = useTranslations('site.modulo');
+  const data = useData();
   const p = usePainel();
   const largo = useEcraLargo();
   const t = p.termos;
@@ -142,41 +151,44 @@ export default function PainelAprovacoes() {
   const selecionado = lista.find(i => i.id_media_items === aberto) ?? (largo ? lista[0] : null);
   const moduloDe = id => dados?.modulos.find(m => m.id_modulo === id);
 
-  async function decidir(item, alteracao, texto) {
+  async function decidir(item, alteracao, mensagem) {
     setATratar(true);
     setAviso(null);
     const { data: linhas, error } = await createSupabaseBrowser()
       .from('media_items').update(alteracao).eq('id_media_items', item.id_media_items).select('id_media_items');
     setATratar(false);
     if (error || !linhas?.length) {
-      setAviso({ erro: true, texto: error?.message ?? 'Não foi possível guardar: talvez já não possas decidir este pedido.' });
+      setAviso({ erro: true, texto: error ? erroDaBase(error, erros) : texto('jaNaoPodes') });
       return false;
     }
-    setAviso({ texto });
+    setAviso({ texto: mensagem });
     setAberto(null);
     setDados(await pedido());
     return true;
   }
 
-  const nome = item => `«${item.titulo || 'Sem título'}»`;
+  // Os termos desta entidade, como as frases os pedem
+  const trabalhos = minuscula(t.trabalho.plural);
+  const modulo = minuscula(t.modulo.singular);
+  const modulos = minuscula(t.modulo.plural);
+  const biblioteca = minuscula(t.biblioteca.singular);
+  const genero = t.trabalho.genero;
+  const generoModulo = t.modulo.genero;
+  const naBiblioteca = { biblioteca, genero: t.biblioteca.genero };
+  const tituloDe = item => item.titulo || comum('semTitulo');
+
+  const autorDe = item => item.autor?.nome ?? texto('oAutor');
   const onAprovar = item => decidir(item, { status: 'aprovado' },
-    `${nome(item)} ${g(t.trabalho, 'foi aprovado', 'foi aprovada')}. ${item.autor?.nome ?? 'O autor'} já foi avisado.`);
+    texto('aprovado', { titulo: tituloDe(item), autor: autorDe(item), genero }));
   const onRejeitar = (item, motivo) => decidir(item,
     dados?.semMigracao ? { status: 'rejeitado' } : { status: 'rejeitado', motivo_rejeicao: motivo },
-    `${nome(item)} ${g(t.trabalho, 'foi rejeitado', 'foi rejeitada')}. ${item.autor?.nome ?? 'O autor'} recebe o motivo.`);
+    texto('rejeitado', { titulo: tituloDe(item), autor: autorDe(item), genero }));
   // Retirar pede confirmação na janela do site (Confirmar), como nas outras páginas do painel
   const onRetirar = item => setRetirar(item);
   async function confirmarRetirar(item) {
-    const ok = await decidir(item, { status: 'pessoal' }, `${nome(item)} saiu ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}.`);
-    if (!ok) throw new Error('Não foi possível retirar. Vê a mensagem por cima da lista.');
+    const ok = await decidir(item, { status: 'pessoal' }, doTrabalho('retirado', { titulo: tituloDe(item), ...naBiblioteca }));
+    if (!ok) throw new Error(doTrabalho('erroRetirar'));
   }
-
-  const trabalhos = minuscula(t.trabalho.plural);
-  const SEPARADORES = [
-    { id: 'pendente', titulo: 'Pendentes' },
-    { id: 'aprovado', titulo: g(t.trabalho, 'Aprovados', 'Aprovadas') },
-    { id: 'rejeitado', titulo: g(t.trabalho, 'Rejeitados', 'Rejeitadas') },
-  ];
 
   const detalhe = item => (
     <Detalhe
@@ -196,10 +208,11 @@ export default function PainelAprovacoes() {
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
-      <h1 className="text-2xl font-bold text-tinta">Aprovações</h1>
+      <h1 className="text-2xl font-bold text-tinta">{texto('titulo')}</h1>
       <p className="mt-1 text-sm text-cinza">
-        {maiuscula(trabalhos)} {g(t.trabalho, 'enviados', 'enviadas')} {g(t.modulo, 'nos', 'nas')} {minuscula(t.modulo.plural)} onde aprovas.
-        Aprovar publica-{g(t.trabalho, 'o', 'a')} {g(t.biblioteca, 'no', 'na')} {minuscula(t.biblioteca.singular)}; rejeitar pede um motivo.
+        {texto('descricao', {
+          trabalhos: maiuscula(trabalhos), modulos, biblioteca, genero, generoModulo, generoBiblioteca: t.biblioteca.genero,
+        })}
       </p>
 
       {aviso && (
@@ -209,29 +222,29 @@ export default function PainelAprovacoes() {
       )}
 
       {!dados ? (
-        <p className="mt-8 text-sm text-cinza">A carregar…</p>
+        <p className="mt-8 text-sm text-cinza">{geral('aCarregar')}</p>
       ) : dados.erro ? (
-        <p className="mt-8 text-sm text-ecgm-r">Não foi possível carregar: {dados.erro}</p>
+        <p className="mt-8 text-sm text-ecgm-r">{geral('erroCarregar', { erro: dados.erro })}</p>
       ) : dados.ids.length === 0 ? (
         <div className="mt-8 rounded-xl border border-linha bg-superficie p-6 text-sm text-cinza">
-          Não aprovas {trabalhos} em {g(t.modulo, 'nenhum', 'nenhuma')} {minuscula(t.modulo.singular)} {g(t.entidade, 'deste', 'desta')} {minuscula(t.entidade.singular)}.
+          {texto('semModulos', { trabalhos, modulo, entidade: minuscula(t.entidade.singular), genero: t.entidade.genero, generoModulo })}
         </div>
       ) : (
         <>
           {/* Separadores e filtro */}
           <div className="mt-6 flex flex-wrap items-end justify-between gap-3 shadow-[inset_0_-1px_0_var(--color-linha)]">
-            <div role="tablist" aria-label="Estado" className="flex min-w-0 max-w-full gap-1 overflow-x-auto">
+            <div role="tablist" aria-label={texto('estado')} className="flex min-w-0 max-w-full gap-1 overflow-x-auto">
               {SEPARADORES.map(s => (
                 <button
-                  key={s.id}
+                  key={s}
                   type="button"
                   role="tab"
-                  aria-selected={separador === s.id}
-                  onClick={() => { setSeparador(s.id); setAberto(null); }}
+                  aria-selected={separador === s}
+                  onClick={() => { setSeparador(s); setAberto(null); }}
                   className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition sm:px-4
-                    ${separador === s.id ? 'border-acao text-tinta' : 'border-transparent text-cinza hover:text-tinta'}`}
+                    ${separador === s ? 'border-acao text-tinta' : 'border-transparent text-cinza hover:text-tinta'}`}
                 >
-                  {s.titulo} ({porEstado[s.id].length})
+                  {texto(`separadores.${s}`, { genero })} ({porEstado[s].length})
                 </button>
               ))}
             </div>
@@ -244,7 +257,7 @@ export default function PainelAprovacoes() {
                   onChange={e => { setFiltroModulo(e.target.value); setAberto(null); }}
                   className="h-9 rounded-[10px] border border-linha-2 bg-superficie pl-3 pr-8 text-[14px] text-tinta focus:border-acao focus:outline-none"
                 >
-                  <option value="">{t.modulo.singular}: {g(t.modulo, 'todos', 'todas')}</option>
+                  <option value="">{texto('todos', { modulo: t.modulo.singular, genero: generoModulo })}</option>
                   {dados.modulos.filter(m => dados.ids.includes(m.id_modulo)).map(m => (
                     <option key={m.id_modulo} value={m.id_modulo}>{m.nome}</option>
                   ))}
@@ -255,16 +268,13 @@ export default function PainelAprovacoes() {
 
           {lista.length === 0 ? (
             <div className="mt-6 rounded-xl border border-linha bg-superficie p-8 text-center text-sm text-cinza">
-              {separador === 'pendente'
-                ? `Não há ${trabalhos} por aprovar. Quando alguém enviar, aparece aqui.`
-                : `Ainda não há ${trabalhos} ${minuscula(SEPARADORES.find(s => s.id === separador).titulo)}.`}
+              {texto(`vazio.${separador}`, { trabalhos, genero })}
             </div>
           ) : (
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
               <ul className="space-y-3">
                 {lista.map(item => {
                   const ativo = selecionado?.id_media_items === item.id_media_items;
-                  const modulo = moduloDe(item.id_modulo);
                   return (
                     <li key={item.id_media_items}>
                       <button
@@ -277,16 +287,16 @@ export default function PainelAprovacoes() {
                         <Miniatura item={item} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-start justify-between gap-2">
-                            <span className="truncate font-medium text-tinta">{item.titulo || 'Sem título'}</span>
+                            <span className="truncate font-medium text-tinta">{tituloDe(item)}</span>
                             <span className="flex shrink-0 items-center gap-1.5">
                               {novos.includes(item.id_media_items) && (
-                                <span className="rounded-full bg-acao px-2 py-0.5 text-[11px] font-semibold text-white">Novo</span>
+                                <span className="rounded-full bg-acao px-2 py-0.5 text-[11px] font-semibold text-white">{texto('novo')}</span>
                               )}
                               <Estado estado={item.status} t={t.trabalho} />
                             </span>
                           </span>
-                          <span className="mt-0.5 block truncate text-sm text-cinza">Autor: {item.autor?.nome ?? '—'}</span>
-                          <span className="block truncate text-sm text-cinza">{modulo?.nome}</span>
+                          <span className="mt-0.5 block truncate text-sm text-cinza">{texto('autor', { nome: item.autor?.nome ?? '—' })}</span>
+                          <span className="block truncate text-sm text-cinza">{moduloDe(item.id_modulo)?.nome}</span>
                           <span className="block text-xs text-cinza/90">{data(item.created_at)}</span>
                         </span>
                       </button>
@@ -297,15 +307,17 @@ export default function PainelAprovacoes() {
                 })}
                 {separador === 'pendente' && (
                   <li className="pt-1 text-sm text-cinza">
-                    {contar(t.trabalho, porEstado.pendente.length)} {porEstado.pendente.length === 1 ? 'pendente' : 'pendentes'}{' '}
-                    {g(t.modulo, 'nos teus', 'nas tuas')} {minuscula(t.modulo.plural)}
+                    {texto('pendentes', {
+                      n: porEstado.pendente.length, modulos, genero: generoModulo,
+                      trabalhos: porEstado.pendente.length === 1 ? minuscula(t.trabalho.singular) : trabalhos,
+                    })}
                   </li>
                 )}
               </ul>
 
               {/* Computador: o detalhe fica à direita */}
               {largo && selecionado && (
-                <aside className="rounded-xl border border-linha bg-superficie p-5 lg:sticky lg:top-24" aria-label="Detalhe">
+                <aside className="rounded-xl border border-linha bg-superficie p-5 lg:sticky lg:top-24" aria-label={texto('detalhe')}>
                   {detalhe(selecionado)}
                 </aside>
               )}
@@ -313,22 +325,24 @@ export default function PainelAprovacoes() {
           )}
 
           <p className="mt-8 text-xs text-cinza">
-            {maiuscula(g(t.trabalho, 'os', 'as'))} {trabalhos} {g(t.trabalho, 'aprovados', 'aprovadas')} aparecem na página{' '}
-            {g(t.modulo, 'do', 'da')} {minuscula(t.modulo.singular)}, em «{t.biblioteca.singular} da comunidade».{' '}
-            <Link href={`/${p.entidade.slug}`} className="text-acao hover:underline">Ver no site</Link>
+            {texto.rich('nota', {
+              trabalhos, modulo, genero, generoModulo,
+              comunidade: maiuscula(doSite('daComunidade', { biblioteca })),
+              ligacao: partes => <Link href={`/${p.entidade.slug}`} className="text-acao hover:underline">{partes}</Link>,
+            })}
           </p>
         </>
       )}
 
       {retirar && (
         <Confirmar
-          titulo={`Retirar ${g(t.biblioteca, 'do', 'da')} ${minuscula(t.biblioteca.singular)}`}
-          botao="Retirar"
+          titulo={doTrabalho('retirarTitulo', naBiblioteca)}
+          botao={geral('retirar')}
           onConfirmar={() => confirmarRetirar(retirar)}
           onClose={() => setRetirar(null)}
         >
-          <p>Retirar <b>{retirar.titulo || 'Sem título'}</b> {g(t.biblioteca, 'do', 'da')} {minuscula(t.biblioteca.singular)}?</p>
-          <p>Deixa de ser públic{g(t.trabalho, 'o', 'a')} e volta para quem {g(t.trabalho, 'o', 'a')} enviou, que recebe uma notificação.</p>
+          <p>{doTrabalho.rich('retirarPergunta', { titulo: tituloDe(retirar), ...naBiblioteca, b: partes => <b>{partes}</b> })}</p>
+          <p>{texto('retirarTexto', { genero })}</p>
         </Confirmar>
       )}
     </div>

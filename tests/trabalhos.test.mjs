@@ -8,10 +8,13 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
+import { tradutor } from './mensagens.mjs';
 import {
   trabalhosDaEntidade, contarPorEstado, ordenar, acoesDoTrabalho, tipoDoFicheiro, ACEITES,
-  aceites, erroDoFicheiro, LIMITE_MB,
+  aceites, erroDoFicheiro as erroTraduzido, LIMITE_MB,
 } from '../src/lib/trabalhos.js';
+
+const erroDoFicheiro = (ficheiro, idioma) => erroTraduzido(ficheiro, tradutor('painel.ficheiro', idioma));
 
 const ADMIN = u(1), PROF = u(2), ALUNA = u(3), COLEGA = u(4);
 const ESCOLA = 1, P1 = 1, M1 = 1;
@@ -160,5 +163,6 @@ describe('Os meus trabalhos: a página', () => {
     assert.match(erroDoFicheiro({ name: 'capa.png', size: 60 * MB }), /Reduz a imagem/);
     assert.match(erroDoFicheiro({ name: 'notas.pdf', size: MB }), /não é aceite/, 'o formato vem antes do tamanho');
     assert.equal(erroDoFicheiro({ name: 'vazio.glb', size: 0 }), 'O ficheiro está vazio.');
+    assert.equal(erroDoFicheiro({ name: 'capa.png', size: 60 * MB }, 'en'), 'The file is over the 50 MB limit. Make the image smaller and try again.');
   });
 });

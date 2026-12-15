@@ -7,10 +7,16 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
-import {
-  normalizarNumero, validarNumero, validarDados, validarPalavraPasse,
-  estadoDoNumero, membroNaEntidade, erroDoNumero, MIN_PALAVRA_PASSE,
-} from '../src/lib/perfil.js';
+import { tradutor } from './mensagens.mjs';
+import * as perfil from '../src/lib/perfil.js';
+
+const { normalizarNumero, estadoDoNumero, membroNaEntidade, MIN_PALAVRA_PASSE } = perfil;
+const validar = tradutor('painel.perfil.validar');
+const validarNumero = escrito => perfil.validarNumero(escrito, validar);
+const validarDados = dados => perfil.validarDados(dados, validar);
+const validarPalavraPasse = dados => perfil.validarPalavraPasse(dados, validar);
+const erroDoNumero = (erro, termo, idioma = 'pt') =>
+  perfil.erroDoNumero(erro, termo ?? { singular: 'Número', genero: 'm' }, tradutor('painel.perfil.validar', idioma), tradutor('painel.erros', idioma));
 
 const ADMIN = u(1), DIRETOR = u(2), PROF = u(3), ALUNA = u(4), COLEGA = u(5);
 const ESCOLA = 1, OUTRA = 2, P1 = 1, M1 = 1, P2 = 2, M2 = 2;
@@ -147,5 +153,8 @@ describe('Perfil: as funções da página', () => {
       'Esta matrícula já está registada por outra pessoa. Confirma se a escreveste bem.');
     assert.match(erroDoNumero({ code: '42501', message: 'O teu número já está registado.' }), /já está registado/);
     assert.equal(erroDoNumero(null), '');
+    assert.equal(erroDoNumero(repetido, { singular: 'Student number', genero: 'm' }, 'en'),
+      'This student number is already registered to someone else. Check that you typed it correctly.');
+    assert.match(erroDoNumero({ code: '42501', message: 'O teu número já está registado: para o mudares, fala com quem gere os membros.' }, null, 'en'), /^Your number is already registered/);
   });
 });

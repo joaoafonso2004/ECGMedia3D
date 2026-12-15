@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useFormatter, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import {
   NOTIFICACOES_POR_PAGINA,
@@ -11,6 +12,7 @@ import {
   marcarComoLida,
   marcarTodasComoLidas,
   tempoRelativo,
+  textoDaNotificacao,
 } from '@/lib/notificacoes';
 import { IconTipoNotificacao } from './NotificacoesSino';
 
@@ -18,6 +20,10 @@ import { IconTipoNotificacao } from './NotificacoesSino';
  * Histórico completo de notificações (a página /painel/notificacoes).
  */
 export default function NotificacoesPagina({ accent = '#12616d' }) {
+  const texto = useTranslations('painel.notificacoes');
+  const geral = useTranslations('painel.geral');
+  const comum = useTranslations('comum');
+  const formato = useFormatter();
   const router = useRouter();
   const [userId, setUserId] = useState(null);
   const [filtro, setFiltro] = useState('todas'); // 'todas' | 'nao_lidas'
@@ -25,7 +31,7 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
   const [loading, setLoading] = useState(true);
   const [aCarregarMais, setACarregarMais] = useState(false);
   const [haMais, setHaMais] = useState(false);
-  const [erro, setErro] = useState(null);
+  const [erro, setErro] = useState(false);
 
   const carregar = useCallback(async (id, modo) => {
     try {
@@ -34,9 +40,9 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
       });
       setLista(dados);
       setHaMais(dados.length === NOTIFICACOES_POR_PAGINA);
-      setErro(null);
+      setErro(false);
     } catch (e) {
-      setErro('Não foi possível carregar as notificações.');
+      setErro(true);
       console.error('Notificações:', e.message);
     } finally {
       setLoading(false);
@@ -58,11 +64,11 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
         if (!ativo) return;
         setLista(dados);
         setHaMais(dados.length === NOTIFICACOES_POR_PAGINA);
-        setErro(null);
+        setErro(false);
       })
       .catch(e => {
         if (!ativo) return;
-        setErro('Não foi possível carregar as notificações.');
+        setErro(true);
         console.error('Notificações:', e.message);
       })
       .finally(() => { if (ativo) setLoading(false); });
@@ -128,8 +134,8 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
     <div className="p-8 max-w-3xl mx-auto">
       <div className="flex items-start justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-tinta">Notificações</h1>
-          <p className="text-sm text-cinza mt-1">Pedidos de aprovação e decisões sobre os conteúdos submetidos.</p>
+          <h1 className="text-2xl font-bold text-tinta">{texto('titulo')}</h1>
+          <p className="text-sm text-cinza mt-1">{texto('descricao')}</p>
         </div>
         <button
           type="button"
@@ -137,12 +143,12 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
           disabled={!temNaoLidas}
           className="h-9 px-4 rounded-lg border border-linha text-sm font-medium text-tinta-2 hover:bg-papel hover:text-tinta transition disabled:opacity-30 disabled:cursor-default shrink-0"
         >
-          Marcar todas como lidas
+          {texto('marcarTodas')}
         </button>
       </div>
 
       <div className="flex items-center gap-6 mb-6 border-b border-linha">
-        {[['todas', 'Todas'], ['nao_lidas', 'Por ler']].map(([valor, label]) => (
+        {[['todas', texto('todas')], ['nao_lidas', texto('porLer')]].map(([valor, label]) => (
           <button
             key={valor}
             onClick={() => {
@@ -163,32 +169,34 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
       </div>
 
       {loading ? (
-        <p className="py-20 text-center text-sm text-cinza/80">A carregar notificações…</p>
+        <p className="py-20 text-center text-sm text-cinza/80">{texto('aCarregar')}</p>
       ) : erro ? (
-        <p className="py-20 text-center text-sm text-ecgm-r">{erro}</p>
+        <p className="py-20 text-center text-sm text-ecgm-r">{texto('erro')}</p>
       ) : lista.length === 0 ? (
         <div className="rounded-xl border border-linha bg-superficie py-20 text-center">
           <p className="text-lg font-semibold text-tinta">
-            {filtro === 'nao_lidas' ? 'Está tudo lido' : 'Ainda não tens notificações'}
+            {filtro === 'nao_lidas' ? texto('tudoLido') : texto('vazio')}
           </p>
-          <p className="text-sm text-cinza mt-2">Quando houver novidades sobre submissões, aparecem aqui.</p>
+          <p className="text-sm text-cinza mt-2">{texto('vazioTexto')}</p>
         </div>
       ) : (
         <>
           <ul className="rounded-xl border border-linha bg-superficie divide-y divide-linha overflow-hidden">
-            {lista.map(n => (
+            {lista.map(n => {
+              const { titulo, mensagem } = textoDaNotificacao(n, texto, comum('semTitulo'));
+              return (
               <li key={n.id_notificacao} className={`group flex items-start gap-3 px-5 py-4 ${n.lida ? '' : 'bg-papel'}`}>
                 <IconTipoNotificacao tipo={n.tipo} />
                 <button type="button" onClick={() => abrir(n)} className="flex-1 min-w-0 text-left">
                   <span className="flex items-center gap-2">
-                    <span className={`text-sm ${n.lida ? 'text-tinta-2' : 'text-tinta font-medium'}`}>{n.titulo}</span>
+                    <span className={`text-sm ${n.lida ? 'text-tinta-2' : 'text-tinta font-medium'}`}>{titulo}</span>
                     <span className={`text-[10px] uppercase tracking-wider font-semibold ${TIPOS_NOTIFICACAO[n.tipo]?.cor ?? 'text-cinza'}`}>
-                      {TIPOS_NOTIFICACAO[n.tipo]?.label}
+                      {n.tipo in TIPOS_NOTIFICACAO && texto(`tipos.${n.tipo}`)}
                     </span>
                   </span>
-                  {n.mensagem && <span className="block text-sm text-cinza mt-1 leading-relaxed">{n.mensagem}</span>}
+                  {mensagem && <span className="block text-sm text-cinza mt-1 leading-relaxed">{mensagem}</span>}
                   <span className="block text-xs text-cinza/80 mt-1.5">
-                    {tempoRelativo(n.created_at)} · {new Date(n.created_at).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}
+                    {tempoRelativo(n.created_at, texto, formato)} · {formato.dateTime(new Date(n.created_at), { dateStyle: 'short', timeStyle: 'short' })}
                   </span>
                 </button>
                 <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition shrink-0">
@@ -196,16 +204,16 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
                     type="button"
                     onClick={() => alternarLida(n)}
                     className="h-8 px-2.5 rounded-md text-xs text-cinza hover:bg-papel hover:text-tinta transition"
-                    title={n.lida ? 'Marcar como por ler' : 'Marcar como lida'}
+                    title={n.lida ? texto('marcarPorLer') : texto('marcarLida')}
                   >
-                    {n.lida ? 'Por ler' : 'Lida'}
+                    {n.lida ? texto('porLer') : texto('lida')}
                   </button>
                   <button
                     type="button"
                     onClick={() => apagar(n)}
                     className="h-8 w-8 flex items-center justify-center rounded-md text-cinza hover:bg-ecgm-r/10 hover:text-ecgm-r transition"
-                    title="Apagar notificação"
-                    aria-label="Apagar notificação"
+                    title={texto('apagar')}
+                    aria-label={texto('apagar')}
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -213,7 +221,8 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
                   </button>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
 
           {haMais && (
@@ -224,7 +233,7 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
                 disabled={aCarregarMais}
                 className="h-9 px-5 rounded-lg border border-linha text-sm text-tinta-2 hover:bg-papel hover:text-tinta transition disabled:opacity-50"
               >
-                {aCarregarMais ? 'A carregar…' : 'Carregar mais'}
+                {aCarregarMais ? geral('aCarregar') : geral('carregarMais')}
               </button>
             </div>
           )}

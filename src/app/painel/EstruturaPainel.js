@@ -9,6 +9,7 @@
 
 import { Fragment, useEffect, useId } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import PainelEstrutura, { PainelAviso } from '@/components/painel/PainelEstrutura';
 import { minuscula } from '@/lib/terminologia';
 import { chaveDaPagina } from '@/lib/painel';
@@ -19,20 +20,21 @@ const SELECT =
   'focus:border-acao focus:outline-none focus:ring-3 focus:ring-acao/15';
 
 /** Itens da área "Plataforma" (só o administrador da plataforma) */
-const PLATAFORMA = [
+const itensDaPlataforma = texto => [
   { divider: true },
-  { secao: 'Plataforma' },
-  { label: 'Entidades', href: '/painel/plataforma/entidades', icone: 'edificio' },
-  { label: 'Tipos de entidade', href: '/painel/plataforma/tipos', icone: 'camadas' },
+  { secao: texto('plataforma') },
+  { label: texto('entidades'), href: '/painel/plataforma/entidades', icone: 'edificio' },
+  { label: texto('tipos'), href: '/painel/plataforma/tipos', icone: 'camadas' },
 ];
 
 function SeletorEntidade() {
+  const texto = useTranslations('painel.estrutura');
   const { entidades, entidade, mudarEntidade } = usePainel();
   const id = useId(); // a barra aparece duas vezes (computador e telemóvel)
   if (entidades.length < 2) return null;
   return (
     <>
-      <label className="sr-only" htmlFor={id}>Entidade</label>
+      <label className="sr-only" htmlFor={id}>{texto('entidade')}</label>
       <select
         id={id}
         className={SELECT}
@@ -47,21 +49,22 @@ function SeletorEntidade() {
 
 /** O administrador da plataforma pode ver o menu como cada função do tipo o vê */
 function SeletorVerComo() {
+  const texto = useTranslations('painel.estrutura');
   const { superadmin, funcoesDoTipo, verComo, setVerComo, termos } = usePainel();
   const id = useId();
   if (!superadmin || funcoesDoTipo.length === 0) return null;
   return (
     <>
-      <label className="sr-only" htmlFor={id}>Ver o painel como</label>
+      <label className="sr-only" htmlFor={id}>{texto('verPainelComo')}</label>
       <select
         id={id}
         className={SELECT}
         value={verComo?.slug ?? ''}
         onChange={e => setVerComo(e.target.value || null)}
       >
-        <option value="">Ver como: administrador</option>
+        <option value="">{texto('verComoAdministrador')}</option>
         {funcoesDoTipo.map(f => (
-          <option key={f.slug} value={f.slug}>Ver como: {termos[`funcao.${f.slug}`]?.singular ?? f.slug}</option>
+          <option key={f.slug} value={f.slug}>{texto('verComo', { funcao: termos[`funcao.${f.slug}`]?.singular ?? f.slug })}</option>
         ))}
       </select>
     </>
@@ -69,6 +72,7 @@ function SeletorVerComo() {
 }
 
 export default function EstruturaPainel({ children }) {
+  const texto = useTranslations('painel.estrutura');
   const p = usePainel();
   const router = useRouter();
   const caminho = usePathname();
@@ -77,22 +81,22 @@ export default function EstruturaPainel({ children }) {
     if (p.semSessao) router.replace('/admin/login');
   }, [p.semSessao, router]);
 
-  if (p.aCarregar) return <PainelAviso>A carregar o painel…</PainelAviso>;
-  if (p.semSessao) return <PainelAviso>A redirecionar…</PainelAviso>;
-  if (p.erro) return <PainelAviso>Não foi possível carregar o painel: {p.erro}</PainelAviso>;
+  if (p.aCarregar) return <PainelAviso>{texto('aCarregar')}</PainelAviso>;
+  if (p.semSessao) return <PainelAviso>{texto('aRedirecionar')}</PainelAviso>;
+  if (p.erro) return <PainelAviso>{texto('erro', { erro: p.erro })}</PainelAviso>;
 
   const itens = p.itens.map(i => (i.divisor
     ? { divider: true }
     : { label: i.rotulo, href: i.href, icone: i.icone, exato: i.href === '/painel' }));
-  if (!p.entidade) itens.push({ label: 'Painel', href: '/painel', icone: 'grelha', exato: true });
-  if (p.superadmin) itens.push(...PLATAFORMA);
+  if (!p.entidade) itens.push({ label: texto('titulo'), href: '/painel', icone: 'grelha', exato: true });
+  if (p.superadmin) itens.push(...itensDaPlataforma(texto));
 
   // Por baixo da marca: o tipo e a função principal ("Hospital · Diretor de serviço")
   const funcao = p.verComo ?? p.papel.atribuicoes[0]?.funcao;
   const nomeFuncao = funcao
     ? p.termos[`funcao.${funcao.slug}`]?.singular ?? funcao.slug
-    : p.superadmin ? 'Administrador da plataforma' : null;
-  const area = [p.tipo?.nome, nomeFuncao].filter(Boolean).join(' · ') || 'Painel';
+    : p.superadmin ? texto('administrador') : null;
+  const area = [p.tipo && p.nomeDoTipo, nomeFuncao].filter(Boolean).join(' · ') || texto('titulo');
 
   return (
     <PainelEstrutura
@@ -104,11 +108,13 @@ export default function EstruturaPainel({ children }) {
       {p.verComo && (
         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-acao/20 bg-acao/8 px-4 py-2.5 text-[14px] text-tinta md:px-8">
           <span>
-            Estás a ver o painel como <b>{nomeFuncao}</b> {p.termos.entidade.genero === 'f' ? 'desta' : 'deste'}{' '}
-            {minuscula(p.termos.entidade.singular)}. Só o menu muda: continuas a poder tudo.
+            {texto.rich('aVerComo', {
+              funcao: nomeFuncao, entidade: minuscula(p.termos.entidade.singular), genero: p.termos.entidade.genero,
+              b: partes => <b>{partes}</b>,
+            })}
           </span>
           <button type="button" onClick={() => p.setVerComo(null)} className="font-medium text-acao hover:underline">
-            Voltar ao meu
+            {texto('voltarAoMeu')}
           </button>
         </div>
       )}

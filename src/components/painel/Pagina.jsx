@@ -6,6 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFormatter, useTranslations } from 'next-intl';
 import { usePainel } from '@/app/painel/PainelContexto';
 import { Modal } from '@/components/tipos/ui';
 import { IconeCubo } from '@/components/Icones';
@@ -30,14 +31,15 @@ export function Cabecalho({ titulo, descricao, children }) {
  * página vazia a quem não a pode usar.
  */
 export function Restrito({ item, children }) {
+  const texto = useTranslations('painel.estrutura');
   const p = usePainel();
   if (!p.entidade) {
-    return <Pagina><Cabecalho titulo="Painel" descricao="Ainda não pertences a nenhuma entidade." /></Pagina>;
+    return <Pagina><Cabecalho titulo={texto('titulo')} descricao={texto('semEntidade')} /></Pagina>;
   }
   if (!p.superadmin && !p.itens.some(i => i.id === item)) {
     return (
       <Pagina>
-        <Cabecalho titulo="Sem acesso" descricao={`Não tens acesso a esta parte em ${p.entidade.nome}.`} />
+        <Cabecalho titulo={texto('semAcesso')} descricao={texto('semAcessoEm', { entidade: p.entidade.nome })} />
       </Pagina>
     );
   }
@@ -50,8 +52,9 @@ export function Pagina({ children, largura = 'max-w-6xl' }) {
 
 /** A carregar, o erro, ou a lista vazia */
 export function EstadoDados({ dados, vazio = null, children }) {
-  if (!dados) return <p className="mt-8 text-sm text-cinza">A carregar…</p>;
-  if (dados.erro) return <p className="mt-8 text-sm text-ecgm-r">Não foi possível carregar: {dados.erro}</p>;
+  const texto = useTranslations('painel.geral');
+  if (!dados) return <p className="mt-8 text-sm text-cinza">{texto('aCarregar')}</p>;
+  if (dados.erro) return <p className="mt-8 text-sm text-ecgm-r">{texto('erroCarregar', { erro: dados.erro })}</p>;
   if (vazio) return <div className="mt-8 rounded-xl border border-linha bg-superficie p-8 text-center">{vazio}</div>;
   return children;
 }
@@ -81,7 +84,8 @@ export function useDados(buscar, deps) {
 }
 
 /** Pergunta antes de apagar */
-export function Confirmar({ titulo, children, botao = 'Apagar', onConfirmar, onClose }) {
+export function Confirmar({ titulo, children, botao, onConfirmar, onClose }) {
+  const texto = useTranslations('painel.geral');
   const [aFazer, setAFazer] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -102,14 +106,14 @@ export function Confirmar({ titulo, children, botao = 'Apagar', onConfirmar, onC
       <div className="space-y-3 text-sm text-tinta-2">{children}</div>
       {erro && <p className="mt-3 text-sm text-ecgm-r" role="alert">{erro}</p>}
       <div className="mt-6 flex justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={aFazer} className="botao">Cancelar</button>
+        <button type="button" onClick={onClose} disabled={aFazer} className="botao">{texto('cancelar')}</button>
         <button
           type="button"
           onClick={confirmar}
           disabled={aFazer}
           className="botao-acao border-ecgm-r bg-ecgm-r hover:border-ecgm-r hover:bg-ecgm-r/90 disabled:opacity-60"
         >
-          {aFazer ? 'Um momento…' : botao}
+          {aFazer ? texto('umMomento') : botao ?? texto('apagar')}
         </button>
       </div>
     </Modal>
@@ -117,13 +121,14 @@ export function Confirmar({ titulo, children, botao = 'Apagar', onConfirmar, onC
 }
 
 /** Botões do fundo de um formulário */
-export function BotoesForm({ onCancelar, aGuardar, texto = 'Guardar', erro }) {
+export function BotoesForm({ onCancelar, aGuardar, rotulo, erro }) {
+  const texto = useTranslations('painel.geral');
   return (
     <>
       {erro && <p className="mt-4 text-sm text-ecgm-r" role="alert">{erro}</p>}
       <div className="mt-6 flex justify-end gap-2">
-        <button type="button" onClick={onCancelar} disabled={aGuardar} className="botao">Cancelar</button>
-        <button type="submit" disabled={aGuardar} className="botao-acao disabled:opacity-60">{aGuardar ? 'A guardar…' : texto}</button>
+        <button type="button" onClick={onCancelar} disabled={aGuardar} className="botao">{texto('cancelar')}</button>
+        <button type="submit" disabled={aGuardar} className="botao-acao disabled:opacity-60">{aGuardar ? texto('aGuardar') : rotulo ?? texto('guardar')}</button>
       </div>
     </>
   );
@@ -154,7 +159,8 @@ export function Procura({ valor, onChange, rotulo }) {
  * tamanho e a barra de progresso enquanto é enviado.
  */
 export function CampoFicheiro({ id, aceita, ficheiro, onEscolher, progresso = null, ajuda }) {
-  const mb = f => `${(f.size / 1024 / 1024).toFixed(1)} MB`;
+  const formato = useFormatter();
+  const mb = f => `${formato.number(f.size / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
   return (
     <div>
       <input

@@ -10,6 +10,7 @@
  */
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { contar, minuscula, novo, oTermo } from '@/lib/terminologia';
 import { erroPrograma, podeNaEntidade, programasOndePode } from '@/lib/estrutura';
@@ -191,6 +192,7 @@ function FormPrograma({ programa, onClose, onGuardado }) {
 
 /** O logo 3D do programa: enviar o GLB, acertar a escala e a animação, ou tirá-lo */
 function EditorLogo({ programa, onClose, onMudou }) {
+  const textoFicheiro = useTranslations('painel.ficheiro');
   const [logo, setLogo] = useState(programa.logo);
   const [ajustes, setAjustes] = useState(() => ajustesDoItem(programa.logo ?? {}, 'logo'));
   const [ficheiro, setFicheiro] = useState(null);
@@ -200,7 +202,7 @@ function EditorLogo({ programa, onClose, onMudou }) {
   const [aGuardar, setAGuardar] = useState(false);
 
   function escolher(f) {
-    const problema = f && (erroDoFicheiro(f) || (!/\.glb$/i.test(f.name) ? 'O logo tem de ser um modelo GLB.' : ''));
+    const problema = f && (erroDoFicheiro(f, textoFicheiro) || (!/\.glb$/i.test(f.name) ? 'O logo tem de ser um modelo GLB.' : ''));
     setErro(problema || '');
     if (local) URL.revokeObjectURL(local);
     setFicheiro(problema ? null : f);
@@ -214,7 +216,7 @@ function EditorLogo({ programa, onClose, onMudou }) {
     try {
       let url = logo?.url ?? null;
       if (ficheiro) {
-        ({ url } = await enviarFicheiro(ficheiro, { onProgresso: setProgresso }));
+        ({ url } = await enviarFicheiro(ficheiro, { onProgresso: setProgresso, texto: textoFicheiro }));
         setProgresso(null);
       }
       const linha = { ...colunasDosAjustes(ajustes), url, tipo: 'logo3d', titulo: `Logo ${programa.nome}`, id_programa: programa.id_programa };

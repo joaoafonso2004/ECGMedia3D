@@ -22,14 +22,15 @@ export class EnvioCancelado extends Error {
  * Envia o ficheiro para a pasta da pessoa e devolve { url, caminho }.
  *   onProgresso: fração enviada, de 0 a 1
  *   sinal:       AbortSignal para cancelar
+ *   texto:       as mensagens de painel.ficheiro, no idioma escolhido (para os erros)
  */
-export async function enviarFicheiro(ficheiro, { onProgresso, sinal } = {}) {
+export async function enviarFicheiro(ficheiro, { onProgresso, sinal, texto }) {
   const tipo = mimeDoFicheiro(ficheiro?.name);
-  if (!tipo) throw new Error(mensagemDoEnvio(400, '{"message":"invalid_mime_type"}'));
+  if (!tipo) throw new Error(texto('formato'));
 
   const sb = createSupabaseBrowser();
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) throw new Error('A tua sessão terminou. Entra outra vez para enviar o ficheiro.');
+  if (!session) throw new Error(texto('sessaoTerminou'));
   if (sinal?.aborted) throw new EnvioCancelado();
 
   const caminho = caminhoNovo(session.user.id, ficheiro.name);
@@ -46,8 +47,8 @@ export async function enviarFicheiro(ficheiro, { onProgresso, sinal } = {}) {
     xhr.upload.onprogress = e => { if (e.lengthComputable) onProgresso?.(e.loaded / e.total); };
     xhr.onload = () => (xhr.status >= 200 && xhr.status < 300
       ? resolve()
-      : reject(new Error(mensagemDoEnvio(xhr.status, xhr.responseText))));
-    xhr.onerror = () => reject(new Error(mensagemDoEnvio(0)));
+      : reject(new Error(mensagemDoEnvio(xhr.status, xhr.responseText, texto))));
+    xhr.onerror = () => reject(new Error(mensagemDoEnvio(0, '', texto)));
     xhr.onabort = () => reject(new EnvioCancelado());
     sinal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.send(ficheiro);
@@ -61,7 +62,8 @@ export async function enviarFicheiro(ficheiro, { onProgresso, sinal } = {}) {
 /**
  * Apaga o ficheiro deste endereço, se for nosso (links externos e o bucket
  * "demo" ficam como estão). O que está na pasta da pessoa apaga-se logo;
- * o de outra pessoa passa pelo servidor, que confirma se pode.
+ * o de outra pessoa passa pelo servidor, que confirma se pode (e responde
+ * no idioma escolhido).
  */
 export async function apagarFicheiro(url) {
   const caminho = caminhoNoStorage(url, process.env.NEXT_PUBLIC_SUPABASE_URL);
@@ -82,6 +84,6 @@ export async function apagarFicheiro(url) {
   });
   if (!res.ok) {
     const resposta = await res.json().catch(() => null);
-    throw new Error(resposta?.error ?? 'Não foi possível apagar o ficheiro.');
+    throw new Error(resposta?.error ?? `HTTP ${res.status}`);
   }
 }

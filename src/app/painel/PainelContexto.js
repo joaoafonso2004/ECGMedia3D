@@ -8,13 +8,18 @@
  * A entidade escolhida fica guardada no browser. O administrador da
  * plataforma vê todas as entidades e pode ver o painel como uma função
  * do tipo (só o menu muda; o que pode fazer continua a ser tudo).
+ *
+ * Os termos leem-se nos dois idiomas: mudar de PT para EN muda logo o
+ * painel, sem voltar à base de dados nem perder o que se está a fazer.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { resolverTermos } from '@/lib/terminologia';
+import { maiuscula, resolverTermos } from '@/lib/terminologia';
 import { normalizarConfig } from '@/lib/tipos';
 import { itensDoMenu } from '@/lib/menuPainel';
+import { idiomaDoLocale, IDIOMA_PADRAO } from '@/lib/idiomas';
 import { escolherEntidade, idsDasEntidades, papelNaEntidade } from '@/lib/painel';
 
 export const PainelCtx = createContext(null);
@@ -79,7 +84,7 @@ async function buscar(slugPedido) {
       entidade.tipo
         ? sb.from('tipos_entidade').select('id_tipo, slug, nome, config').eq('slug', entidade.tipo).maybeSingle()
         : Promise.resolve({ data: null }),
-      sb.from('terminologia').select(COLUNAS_TERMOS).eq('idioma', 'pt'),
+      sb.from('terminologia').select(COLUNAS_TERMOS),
     ]);
     tipo = rTipo.data ?? null;
     linhas = rTermos.data ?? [];
@@ -95,6 +100,8 @@ async function buscar(slugPedido) {
 export function PainelProvider({ children }) {
   const [dados, setDados] = useState({ aCarregar: true });
   const [verComo, setVerComo] = useState(null); // slug de uma função do tipo (só superadmin)
+  const idioma = idiomaDoLocale(useLocale());
+  const textoMenu = useTranslations('painel.menu');
 
   const aplicar = useCallback(r => {
     setDados(r);
@@ -118,8 +125,8 @@ export function PainelProvider({ children }) {
 
   const valor = useMemo(() => {
     if (dados.aCarregar || dados.semSessao || dados.erro) return { ...dados, mudarEntidade, recarregar };
-    return { ...derivarPainel(dados, verComo), setVerComo, mudarEntidade, recarregar };
-  }, [dados, verComo, mudarEntidade, recarregar]);
+    return { ...derivarPainel(dados, { verComo, idioma, textoMenu }), setVerComo, mudarEntidade, recarregar };
+  }, [dados, verComo, idioma, textoMenu, mudarEntidade, recarregar]);
 
   return <PainelCtx.Provider value={valor}>{children}</PainelCtx.Provider>;
 }
@@ -127,10 +134,14 @@ export function PainelProvider({ children }) {
 /**
  * Do que se leu da base de dados para o que o painel mostra: os termos e a
  * configuração do tipo, o papel da pessoa na entidade e os itens do menu.
+ *   verComo:   o slug da função como o superadmin quer ver o menu
+ *   idioma:    'pt' ou 'en'
+ *   textoMenu: os textos de painel.menu nesse idioma
  */
-export function derivarPainel(dados, verComo = null) {
+export function derivarPainel(dados, { verComo = null, idioma = IDIOMA_PADRAO, textoMenu }) {
   const { entidade, tipo, linhas, funcoes, superadmin } = dados;
-  const termos = resolverTermos(linhas, entidade, 'pt');
+  // Uma função que só tenha nome em português aparece com esse nome
+  const termos = { ...resolverTermos(linhas, entidade, IDIOMA_PADRAO), ...resolverTermos(linhas, entidade, idioma) };
   const config = normalizarConfig(tipo?.config);
   const funcoesDoTipo = tipo ? funcoes.filter(f => f.id_tipo === tipo.id_tipo).sort((a, b) => b.nivel - a.nivel) : [];
   const funcaoBase = funcoesDoTipo.find(f => f.e_base)?.slug ?? null;
@@ -143,10 +154,13 @@ export function derivarPainel(dados, verComo = null) {
       })
     : { permissoes: [], atribuicoes: [] };
 
-  const itens = entidade ? itensDoMenu({ permissoes: papel.permissoes, config, termos, funcaoBase }) : [];
+  const itens = entidade ? itensDoMenu({ permissoes: papel.permissoes, config, termos, funcaoBase, texto: textoMenu }) : [];
+
+  // O nome do tipo é o que se escreveu ao criá-lo, em português; em inglês, serve o termo da entidade
+  const nomeDoTipo = idioma === IDIOMA_PADRAO && tipo ? tipo.nome : maiuscula(termos.entidade.singular);
 
   return {
-    ...dados, termos, config, funcoesDoTipo, funcaoBase, papel, itens,
+    ...dados, idioma, termos, config, nomeDoTipo, funcoesDoTipo, funcaoBase, papel, itens,
     verComo: comoFuncao,
     tem: permissao => papel.permissoes.includes(permissao),
   };

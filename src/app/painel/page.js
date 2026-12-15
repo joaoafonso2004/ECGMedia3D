@@ -4,8 +4,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { minuscula, maiuscula, nesteTermo, oTermo } from '@/lib/terminologia';
+import { minuscula } from '@/lib/terminologia';
 import { ondeVale } from '@/lib/painel';
 import { usePainel } from './PainelContexto';
 
@@ -49,6 +50,9 @@ function Numero({ valor, rotulo, href }) {
 }
 
 export default function PainelInicio() {
+  const texto = useTranslations('painel.inicio');
+  const estrutura = useTranslations('painel.estrutura');
+  const textoFuncoes = useTranslations('painel.funcoes');
   const p = usePainel();
   const [numeros, setNumeros] = useState(null);
 
@@ -65,37 +69,39 @@ export default function PainelInicio() {
   }, [idEntidade, p.utilizador.id, aprova, submete]);
 
   const t = p.termos;
-  const primeiroNome = p.utilizador.nome.split(/\s+/)[0] || 'olá';
+  const primeiroNome = p.utilizador.nome.trim().split(/\s+/)[0];
+  const ola = primeiroNome ? texto('ola', { nome: primeiroNome }) : texto('olaSemNome');
 
   if (!p.entidade) {
     return (
       <div className="mx-auto max-w-3xl p-4 sm:p-8">
-        <h1 className="text-2xl font-bold text-tinta">Olá, {primeiroNome}</h1>
-        <p className="mt-2 text-sm text-cinza">
-          Ainda não pertences a nenhuma entidade. Quando alguém te der uma função, ela aparece aqui.
-        </p>
+        <h1 className="text-2xl font-bold text-tinta">{ola}</h1>
+        <p className="mt-2 text-sm text-cinza">{estrutura('semEntidadeTexto')}</p>
       </div>
     );
   }
 
   // Plural com concordância: "1 trabalho por aprovar", "2 submissões por aprovar"
-  const quantos = (n, termo) => `${n === 1 ? termo.singular : termo.plural}`;
+  const quantos = (n, termo) => minuscula(n === 1 ? termo.singular : termo.plural);
   const n = numeros;
+  const entidade = { entidade: minuscula(t.entidade.singular), genero: t.entidade.genero };
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
-      <p className="text-sm text-cinza">{p.tipo?.nome ?? maiuscula(t.entidade.singular)} · {p.entidade.nome}</p>
-      <h1 className="mt-1 text-2xl font-bold text-tinta">Olá, {primeiroNome}</h1>
+      <p className="text-sm text-cinza">{p.nomeDoTipo} · {p.entidade.nome}</p>
+      <h1 className="mt-1 text-2xl font-bold text-tinta">{ola}</h1>
 
       {/* As funções da pessoa nesta entidade */}
       <section aria-labelledby="titulo-funcoes" className="mt-6 rounded-xl border border-linha bg-superficie p-5">
         <h2 id="titulo-funcoes" className="text-sm font-semibold text-tinta">
-          As tuas funções {nesteTermo(t.entidade)}
+          {texto('funcoes', entidade)}
         </h2>
         {p.verComo ? (
           <p className="mt-2 text-sm text-cinza">
-            A ver como <b className="font-medium text-tinta">{t[`funcao.${p.verComo.slug}`]?.singular ?? p.verComo.slug}</b>:
-            o menu mostra só o que esta função pode fazer.
+            {texto.rich('aVerComo', {
+              funcao: t[`funcao.${p.verComo.slug}`]?.singular ?? p.verComo.slug,
+              b: partes => <b className="font-medium text-tinta">{partes}</b>,
+            })}
           </p>
         ) : p.papel.atribuicoes.length > 0 ? (
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -108,29 +114,27 @@ export default function PainelInicio() {
           </ul>
         ) : (
           <p className="mt-2 text-sm text-cinza">
-            {p.superadmin
-              ? `Não tens funções ${nesteTermo(t.entidade)}, mas, como administrador da plataforma, vês e geres tudo.`
-              : `Ainda não tens funções ${nesteTermo(t.entidade)}. Fala com quem gere ${oTermo(t.entidade)}.`}
+            {p.superadmin ? textoFuncoes('administrador', entidade) : textoFuncoes('nenhuma', entidade)}
           </p>
         )}
       </section>
 
       {/* O que espera pela pessoa */}
       {(aprova || submete) && (
-        <section aria-label="Por fazer" className="mt-6 grid gap-4 sm:grid-cols-2">
+        <section aria-label={texto('porFazer')} className="mt-6 grid gap-4 sm:grid-cols-2">
           {aprova && (
             <Numero
               valor={n?.porAprovar}
-              rotulo={`${minuscula(quantos(n?.porAprovar, t.trabalho))} por aprovar`}
+              rotulo={texto('porAprovar', { trabalhos: quantos(n?.porAprovar, t.trabalho) })}
               href="/painel/aprovacoes"
             />
           )}
           {submete && (
             <Numero
               valor={n?.meusPendentes}
-              rotulo={`${minuscula(quantos(n?.meusPendentes, t.trabalho))} ${
-                (t.trabalho.genero === 'f' ? 'enviada' : 'enviado') + (n?.meusPendentes === 1 ? '' : 's')
-              } por ti, à espera de aprovação`}
+              rotulo={n?.meusPendentes === 1
+                ? texto('enviado', { trabalho: minuscula(t.trabalho.singular), genero: t.trabalho.genero })
+                : texto('enviados', { trabalhos: minuscula(t.trabalho.plural), genero: t.trabalho.genero })}
               href="/painel/trabalhos"
             />
           )}
@@ -138,19 +142,21 @@ export default function PainelInicio() {
       )}
 
       {/* Os números da entidade, com os termos do tipo */}
-      <section aria-label="Números" className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Numero valor={n?.programas} rotulo={minuscula(quantos(n?.programas, t.programa))} />
-        <Numero valor={n?.modulos} rotulo={minuscula(quantos(n?.modulos, t.modulo))} />
-        <Numero valor={n?.projetos} rotulo={minuscula(quantos(n?.projetos, t.projeto))} />
+      <section aria-label={texto('numeros')} className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Numero valor={n?.programas} rotulo={quantos(n?.programas, t.programa)} />
+        <Numero valor={n?.modulos} rotulo={quantos(n?.modulos, t.modulo)} />
+        <Numero valor={n?.projetos} rotulo={quantos(n?.projetos, t.projeto)} />
         <Numero
           valor={n?.aprovados}
-          rotulo={`${minuscula(quantos(n?.aprovados, t.trabalho))} ${t.biblioteca.genero === 'f' ? 'na' : 'no'} ${minuscula(t.biblioteca.singular)}`}
+          rotulo={texto('naBiblioteca', {
+            trabalhos: quantos(n?.aprovados, t.trabalho), biblioteca: minuscula(t.biblioteca.singular), genero: t.biblioteca.genero,
+          })}
         />
       </section>
 
       <p className="mt-8 text-sm">
         <Link href={`/${p.entidade.slug}`} className="font-medium text-acao hover:underline">
-          Ver {oTermo(t.entidade)} no site →
+          {texto('verNoSite', entidade)}
         </Link>
       </p>
     </div>

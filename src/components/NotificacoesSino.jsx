@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import {
   EVENTO_NOTIFICACAO_NOVA,
@@ -12,6 +13,7 @@ import {
   marcarComoLida,
   marcarTodasComoLidas,
   tempoRelativo,
+  textoDaNotificacao,
 } from '@/lib/notificacoes';
 
 const LIMITE_SINO = 8;
@@ -52,13 +54,19 @@ export function IconTipoNotificacao({ tipo }) {
  * @param {string} accent     cor de destaque do painel (hex)
  */
 export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
+  const texto = useTranslations('painel.notificacoes');
+  const geral = useTranslations('painel.geral');
+  const comum = useTranslations('comum');
+  const formato = useFormatter();
+  const locale = useLocale();
+  const textoDe = n => textoDaNotificacao(n, texto, comum('semTitulo'));
   const router = useRouter();
   const [userId, setUserId] = useState(null);
   const [aberto, setAberto] = useState(false);
   const [notificacoes, setNotificacoes] = useState([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [erro, setErro] = useState(null);
+  const [erro, setErro] = useState(false);
   const [, setRelogio] = useState(0); // força o "há x min" a atualizar
   const [tempoReal, setTempoReal] = useState(null); // null = a ligar, true = ligado, false = em baixo
   const [aviso, setAviso] = useState(null);         // notificação acabada de chegar (aviso no ecrã)
@@ -75,9 +83,9 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
       ]);
       setNotificacoes(lista);
       setNaoLidas(total);
-      setErro(null);
+      setErro(false);
     } catch (e) {
-      setErro('Não foi possível carregar as notificações.');
+      setErro(true);
       console.error('Notificações:', e.message);
     } finally {
       setLoading(false);
@@ -152,7 +160,7 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
   useEffect(() => {
     const semContador = document.title.replace(/^\(\d+\+?\)\s*/, '');
     document.title = naoLidas > 0 ? `(${naoLidas > 99 ? '99+' : naoLidas}) ${semContador}` : semContador;
-  }, [naoLidas, pathname]);
+  }, [naoLidas, pathname, locale]); // mudar de idioma também muda o título
 
   // Volta a sincronizar quando a janela recupera o foco (ex.: depois de uma suspensão)
   useEffect(() => {
@@ -219,7 +227,7 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
         onClick={() => setAberto(a => !a)}
         className={`relative flex items-center justify-center w-9 h-9 rounded-lg border transition-all
           ${aberto ? 'bg-mosaico border-linha text-tinta' : 'border-transparent text-cinza hover:bg-papel hover:text-tinta'}`}
-        aria-label={naoLidas > 0 ? `Notificações (${naoLidas} por ler)` : 'Notificações'}
+        aria-label={naoLidas > 0 ? texto('comPorLer', { n: naoLidas }) : texto('titulo')}
         aria-expanded={aberto}
         aria-haspopup="true"
       >
@@ -235,14 +243,14 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
         {tempoReal === false && (
           <span
             className="absolute bottom-0.5 right-0.5 w-2 h-2 rounded-full bg-cinza/60 ring-2 ring-papel"
-            title="Sem ligação em tempo real: a atualizar a cada 30 segundos"
+            title={texto('semTempoReal')}
           />
         )}
       </button>
 
       {/* Leitores de ecrã anunciam as notificações novas */}
       <span className="sr-only" aria-live="polite">
-        {aviso ? `Nova notificação: ${aviso.titulo}` : ''}
+        {aviso ? texto('nova', { titulo: textoDe(aviso).titulo }) : ''}
       </span>
 
       {/* Aviso no canto do ecrã quando chega uma notificação */}
@@ -251,15 +259,15 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
           <div className="flex items-start gap-3 rounded-xl border border-linha bg-superficie p-4 shadow-2xl shadow-tinta/10">
             <IconTipoNotificacao tipo={aviso.tipo} />
             <button type="button" onClick={() => { const n = aviso; setAviso(null); abrirNotificacao(n); }} className="flex-1 min-w-0 text-left">
-              <span className="block text-sm font-medium text-tinta">{aviso.titulo}</span>
-              {aviso.mensagem && <span className="block text-xs text-cinza mt-0.5 line-clamp-2 leading-relaxed">{aviso.mensagem}</span>}
-              <span className="block text-[11px] font-medium mt-1.5" style={{ color: accent }}>Abrir</span>
+              <span className="block text-sm font-medium text-tinta">{textoDe(aviso).titulo}</span>
+              {aviso.mensagem && <span className="block text-xs text-cinza mt-0.5 line-clamp-2 leading-relaxed">{textoDe(aviso).mensagem}</span>}
+              <span className="block text-[11px] font-medium mt-1.5" style={{ color: accent }}>{geral('abrir')}</span>
             </button>
             <button
               type="button"
               onClick={() => setAviso(null)}
               className="text-cinza/80 hover:text-tinta-2 transition text-lg leading-none"
-              aria-label="Fechar aviso"
+              aria-label={texto('fecharAviso')}
             >
               ×
             </button>
@@ -274,10 +282,10 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
         >
           <div className="flex items-center justify-between px-4 py-3 border-b border-linha">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-tinta">Notificações</span>
+              <span className="text-sm font-semibold text-tinta">{texto('titulo')}</span>
               {naoLidas > 0 && (
                 <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ color: accent, backgroundColor: `${accent}1a` }}>
-                  {naoLidas} por ler
+                  {texto('nPorLer', { n: naoLidas })}
                 </span>
               )}
             </div>
@@ -287,22 +295,22 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
               disabled={naoLidas === 0}
               className="text-xs font-medium text-cinza hover:text-tinta transition disabled:opacity-30 disabled:cursor-default"
             >
-              Marcar todas como lidas
+              {texto('marcarTodas')}
             </button>
           </div>
 
           <div className="max-h-[420px] overflow-y-auto">
             {loading ? (
-              <p className="px-4 py-10 text-center text-sm text-cinza/80">A carregar…</p>
+              <p className="px-4 py-10 text-center text-sm text-cinza/80">{geral('aCarregar')}</p>
             ) : erro ? (
-              <p className="px-4 py-10 text-center text-sm text-ecgm-r">{erro}</p>
+              <p className="px-4 py-10 text-center text-sm text-ecgm-r">{texto('erro')}</p>
             ) : notificacoes.length === 0 ? (
               <div className="px-4 py-12 flex flex-col items-center text-center">
                 <span className="flex items-center justify-center w-12 h-12 rounded-full bg-papel text-cinza/80 mb-3">
                   <IconSino className="w-6 h-6" />
                 </span>
-                <p className="text-sm font-medium text-tinta-2">Sem notificações</p>
-                <p className="text-xs text-cinza mt-1">Avisamos-te aqui quando houver novidades.</p>
+                <p className="text-sm font-medium text-tinta-2">{texto('semNotificacoes')}</p>
+                <p className="text-xs text-cinza mt-1">{texto('avisamos')}</p>
               </div>
             ) : (
               <ul className="divide-y divide-linha">
@@ -318,15 +326,15 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
                       <IconTipoNotificacao tipo={n.tipo} />
                       <span className="flex-1 min-w-0">
                         <span className={`block text-sm truncate ${n.lida ? 'text-tinta-2' : 'text-tinta font-medium'}`}>
-                          {n.titulo}
+                          {textoDe(n).titulo}
                         </span>
                         {n.mensagem && (
-                          <span className="block text-xs text-cinza mt-0.5 line-clamp-2 leading-relaxed">{n.mensagem}</span>
+                          <span className="block text-xs text-cinza mt-0.5 line-clamp-2 leading-relaxed">{textoDe(n).mensagem}</span>
                         )}
-                        <span className="block text-[11px] text-cinza/80 mt-1">{tempoRelativo(n.created_at)}</span>
+                        <span className="block text-[11px] text-cinza/80 mt-1">{tempoRelativo(n.created_at, texto, formato)}</span>
                       </span>
                       {!n.lida && (
-                        <span className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ backgroundColor: accent }} aria-label="Por ler" />
+                        <span className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ backgroundColor: accent }} aria-label={texto('porLer')} />
                       )}
                     </button>
                   </li>
@@ -342,7 +350,7 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
               className="block px-4 py-2.5 text-center text-xs font-medium border-t border-linha hover:bg-papel transition"
               style={{ color: accent }}
             >
-              Ver todas as notificações
+              {texto('verTodas')}
             </Link>
           )}
         </div>

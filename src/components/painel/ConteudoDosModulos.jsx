@@ -11,6 +11,7 @@
  */
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula } from '@/lib/terminologia';
 import { anoSemestre, agrupamentos } from '@/lib/rotulos';
@@ -157,6 +158,7 @@ function Lista({ caso }) {
 }
 
 function Editor({ caso, modulo, onClose, onGuardado }) {
+  const textoFicheiro = useTranslations('painel.ficheiro');
   const c = CASOS[caso];
   const atual = modulo.conteudo;
   const [titulo, setTitulo] = useState(atual?.titulo ?? '');
@@ -168,7 +170,7 @@ function Editor({ caso, modulo, onClose, onGuardado }) {
   const [aGuardar, setAGuardar] = useState(false);
 
   function escolher(f) {
-    const problema = f && (erroDoFicheiro(f) || (tipoOficial(f.name) !== c.tipo ? c.formato : ''));
+    const problema = f && (erroDoFicheiro(f, textoFicheiro) || (tipoOficial(f.name) !== c.tipo ? c.formato : ''));
     setErro(problema || '');
     if (local) URL.revokeObjectURL(local);
     setFicheiro(problema ? null : f);
@@ -183,7 +185,7 @@ function Editor({ caso, modulo, onClose, onGuardado }) {
     let enviado = null;
     try {
       if (ficheiro) {
-        enviado = (await enviarFicheiro(ficheiro, { onProgresso: setProgresso })).url;
+        enviado = (await enviarFicheiro(ficheiro, { onProgresso: setProgresso, texto: textoFicheiro })).url;
         setProgresso(null);
       }
       const linha = {
