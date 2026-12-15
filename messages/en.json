@@ -231,7 +231,25 @@
       "aMostrar": "Showing {n} of {total} {trabalhos}",
       "verNoSite": "View on the site",
       "autorDesconhecido": "Unknown author",
-      "osMembros": "the members"
+      "osMembros": "the members",
+      "nadaEncontrado": "Nothing found.",
+      "semPermissao": "You don't have permission to save.",
+      "alteracoesGuardadas": "Changes saved.",
+      "guardado": "Saved.",
+      "escolhe": "Choose…",
+      "tirar": "Remove",
+      "criar": "Create",
+      "nome": "Name",
+      "codigo": "Code",
+      "descricao": "Description",
+      "desfazer": "Undo",
+      "filtroTodos": "{termo}: all",
+      "criado": "{termo} created.",
+      "apagado": "{termo} deleted.",
+      "naoPodesApagar": "You don't have permission to delete the {termo}.",
+      "apagarTitulo": "Delete {termo}",
+      "editarTitulo": "Edit {termo}",
+      "apagarPergunta": "Delete <b>{nome}</b>?"
     },
     "estrutura": {
       "titulo": "Dashboard",
@@ -598,6 +616,275 @@
       "porGuardar": "There are unsaved changes.",
       "tudoGuardado": "Everything is saved.",
       "descartar": "Discard"
+    },
+    "validar": {
+      "nome": "Enter the name.",
+      "nomeLongo": "The name is too long (up to {n} characters).",
+      "onde": "Choose where it goes.",
+      "agrupamentos": "Groupings are numbers from 1 to 99 (or left empty).",
+      "titulo": "Enter the title.",
+      "link": "The link must start with http:// or https://.",
+      "endereco": "Enter the address (letters, numbers and hyphens).",
+      "reservado": "The address /{endereco} is already a page of the site. Choose another one.",
+      "termo": "Enter the singular and the plural.",
+      "termoLongo": "Use at most {n} letters."
+    },
+    "membros": {
+      "descricao": "Who is in {entidade} and what they can do.",
+      "juntar": "Add member",
+      "vazio": "There are no members here yet.",
+      "procurar": "Search by name, email or {numero}",
+      "funcao": "Role",
+      "funcaoTodas": "Role: all",
+      "contagem": "{n} of {total} {total, plural, one {person} other {people}}",
+      "pessoa": "Person",
+      "funcoes": "Roles",
+      "por": "Add",
+      "tirarFuncaoAria": "Remove the role {funcao}",
+      "semFuncoes": "No roles",
+      "numeroGuardado": "Number saved.",
+      "funcaoTirada": "Role removed.",
+      "naoPodesTirarFuncao": "You can't remove this role.",
+      "naoPodesTirarPessoa": "You can't remove this person.",
+      "saiu": "{nome} was removed from {entidade}.",
+      "tirarFuncaoTitulo": "Remove role",
+      "tirarFuncaoPergunta": "Remove the role <b>{funcao}</b>{comOnde, select, sim { ({onde})} other {}} from <b>{nome}</b>?",
+      "tirarFuncaoTexto": "The person stays in {entidade}; their work is kept.",
+      "tirarMembroTitulo": "Remove from the organisation",
+      "tirarMembroPergunta": "Remove <b>{nome}</b> from {entidade}?",
+      "tirarMembroTexto": "They lose all their roles here. Their account and work are kept.",
+      "escolheFuncao": "Choose the role.",
+      "escolheOnde": "Choose the {onde} where it applies.",
+      "jaTem": "This person already has this role here.",
+      "naoPodesDar": "You can't give this role here.",
+      "dada": "{funcao} given to {nome}.",
+      "naoJuntou": "This person could not be added.",
+      "contaCriada": "Account created for {email}. Give them the password: they can change it in their Profile.",
+      "juntouSe": "{email} joined as {funcao}.",
+      "darTitulo": "Give a role to {nome}",
+      "email": "Email",
+      "emailAjuda": "If they already have an account, they are added straight away. If not, an account is created with the name and password below.",
+      "onde": "Where ({onde})",
+      "nomeNova": "Name (new accounts only)",
+      "passeNova": "Password (new accounts only)",
+      "pelosMenos": "At least {n} characters.",
+      "opcional": "{numero} (optional)",
+      "darFuncao": "Give the role",
+      "juntarBotao": "Add",
+      "naoPodesMudarNumero": "You can't change this number.",
+      "api": {
+        "semSessao": "You need to sign in.",
+        "emailInvalido": "Enter a valid email.",
+        "escolheFuncao": "Choose the role.",
+        "escolheOnde": "Choose where the role applies.",
+        "passeCurta": "The password must have at least {n} characters.",
+        "naoPodesDar": "You can't give this role here.",
+        "semNome": "There is no one with this email. Enter the name to create the account.",
+        "semPasse": "There is no one with this email. Choose a password to create the account.",
+        "semPerfil": "There is already an account with this email, but without a profile. Ask the person to sign in once.",
+        "jaTem": "This person already has this role here."
+      }
+    },
+    "modulos": {
+      "descricao": "{modulos} of each {programa}, as they appear on the site.",
+      "vazio": "There are no {modulos} yet.",
+      "procurar": "Search by name, code or description",
+      "modelo": "3D model",
+      "video": "background video",
+      "nota": "The 3D model and the video of each card are changed in <modelos>3D models</modelos> and <videos>Background videos</videos>.",
+      "apagarTexto": "{projetos} and the links to 3D models are deleted too. This cannot be undone.",
+      "soImagem": "Only the image goes here. The card's video and 3D model have their own pages.",
+      "semPermissaoCartao": "You don't have permission to change the card.",
+      "numero": "{grupo} (number)",
+      "cartao": "Card image",
+      "cartaoAjuda": "The card's cover on the site, before the 3D model or the video appear.",
+      "semImagem": "The card will have no image when you save."
+    },
+    "projetos": {
+      "descricao": "{projetos} of each {modulo}, with the cover and the files shown on the site.",
+      "vazio": "There are no {projetos} yet.",
+      "procurar": "Search by title, authors or description",
+      "naGaleria": "{n, plural, one {# file} other {# files}} in the gallery",
+      "criado": "{projeto} created. You can now add files to the gallery.",
+      "apagarTexto": "The cover and {n, plural, one {the file} other {the # files}} in the gallery are deleted too. This cannot be undone.",
+      "semPermissao": "You don't have permission to save here.",
+      "titulo": "Title",
+      "autores": "Authors",
+      "autoresAjuda": "The names, separated by commas.",
+      "capa": "Cover",
+      "capaAjuda": "An image, a video or a 3D model (GLB). Upload a file or paste a link.",
+      "linkCapa": "Cover link",
+      "galeria": "Gallery",
+      "galeriaTexto": "Images, videos and 3D models shown on the public page. They are added and removed straight away, without waiting for Save.",
+      "juntarGaleria": "Add files to the gallery",
+      "aEnviar": "Uploading {i} of {n}…",
+      "semPermissaoGaleria": "You don't have permission to add files here.",
+      "semFicheiros": "No files yet."
+    },
+    "programas": {
+      "descricao": "{programas} of {entidade}, with {modulos} and the 3D logo.",
+      "vazio": "There are no {programas} yet.",
+      "procurar": "Search by name or code",
+      "comLogo": "with 3D logo",
+      "temLogo": "Has a 3D logo",
+      "logo": "3D logo",
+      "apagarTexto": "{modulos} and their {projetos} are deleted too. {trabalhos} already submitted stay with whoever made them. This cannot be undone.",
+      "codigoAjuda": "For example, ECGM.",
+      "tipo": "Type",
+      "tipoAjuda": "For example, bachelor's degree.",
+      "soGlb": "The logo must be a GLB model.",
+      "semPermissaoLogo": "You don't have permission to change the logo.",
+      "logoGuardado": "Logo saved.",
+      "logoTirado": "Logo removed.",
+      "logoTitulo": "3D logo · {programa}",
+      "trocarGlb": "Replace the file (GLB)",
+      "ficheiroGlb": "Logo file (GLB)",
+      "escolheGlb": "Choose a GLB to see the logo.",
+      "tirarLogo": "Remove the logo"
+    },
+    "conteudo": {
+      "titulo": "{caso, select, modelo {3D models} other {Background videos}}",
+      "descricao": "{caso, select, modelo {The 3D model shown on each {modulo} card, with its scale, animation and position.} other {The video that plays on each {modulo} card on hover.}}",
+      "formato": "{caso, select, modelo {GLB files only.} other {MP4, WEBM or MOV videos only.}}",
+      "tirado": "{caso, select, modelo {3D model removed.} other {Video removed.}}",
+      "naoPodesTirar": "You don't have permission to remove {caso, select, modelo {the 3D model} other {the video}}.",
+      "vazio": "There are no {modulos} yet where you can add {caso, select, modelo {the 3D model} other {the video}}.",
+      "procurar": "Search {modulo}",
+      "mostrar": "Show",
+      "mostrarTodos": "Show: all",
+      "com": "With {caso, select, modelo {3D model} other {video}}",
+      "sem": "No {caso, select, modelo {3D model} other {video}}",
+      "ajustar": "Adjust",
+      "trocar": "Replace",
+      "por": "Add {caso, select, modelo {3D model} other {video}}",
+      "tirarTitulo": "Remove {caso, select, modelo {the 3D model} other {the video}}",
+      "tirarPergunta": "Remove {caso, select, modelo {the 3D model} other {the video}} from <b>{nome}</b>? The file is deleted and this cannot be undone.",
+      "semPermissaoMudar": "You don't have permission to change this.",
+      "semPermissaoPor": "You don't have permission to add this here.",
+      "ficheiro": "File",
+      "trocarFicheiro": "Replace the file",
+      "escolheFicheiro": "Choose the file to see it here."
+    },
+    "ajustes": {
+      "escala": "Scale",
+      "animacao": "Animation",
+      "rotacaoPosicao": "Rotation and position",
+      "repor": "Reset",
+      "rotacao": "Rotation {eixo}",
+      "posicao": "Position {eixo}",
+      "animacoes": {
+        "none": {
+          "nome": "No animation",
+          "descricao": "Stays still in the centre"
+        },
+        "zoom": {
+          "nome": "Zoom",
+          "descricao": "Moves forward, turns 360° and moves back"
+        },
+        "rotation": {
+          "nome": "Rotation",
+          "descricao": "Keeps turning in place"
+        },
+        "float": {
+          "nome": "Float",
+          "descricao": "Slowly goes up and down"
+        },
+        "pulse": {
+          "nome": "Pulse",
+          "descricao": "Grows and shrinks"
+        },
+        "custom": {
+          "nome": "From the file",
+          "descricao": "The animation that comes in the GLB"
+        }
+      }
+    },
+    "entidade": {
+      "descricao": "The details of {entidade} on the site.",
+      "membros": "{n, plural, one {# member} other {# members}}",
+      "endereco": "Address",
+      "enderecoAjuda": "The site will be at /{endereco}. Changing the address breaks old links.",
+      "tipo": "Organisation type",
+      "tipoAjuda": "The type sets the terms, the roles and the parts that are turned on. It can only be changed when no roles are assigned.",
+      "semTipo": "No type",
+      "soAdmin": "Only the platform administrator can change the address (/{endereco}) and the type{comTipo, select, sim { ({tipo})} other {}}.",
+      "jaHaEndereco": "There is already another organisation with this address.",
+      "semPermissao": "You don't have permission to change these details.",
+      "guardados": "Details saved."
+    },
+    "termos": {
+      "origens": {
+        "proprio": "Own",
+        "tipo": "From the type",
+        "predefinicao": "From the default",
+        "incorporado": "Original"
+      },
+      "chaves": {
+        "entidade": {
+          "nome": "Organisation",
+          "ajuda": "The organisation (school, hospital, company…)"
+        },
+        "programa": {
+          "nome": "Programme",
+          "ajuda": "The 1st level inside the organisation (degree, department…)"
+        },
+        "modulo": {
+          "nome": "Module",
+          "ajuda": "The 2nd level (course, service, team…)"
+        },
+        "projeto": {
+          "nome": "Project",
+          "ajuda": "What is shown inside each module"
+        },
+        "trabalho": {
+          "nome": "Work",
+          "ajuda": "What members send for approval"
+        },
+        "biblioteca": {
+          "nome": "Library",
+          "ajuda": "The page with the approved work"
+        },
+        "grupo1": {
+          "nome": "Grouping 1",
+          "ajuda": "Sorts the modules (year, floor…)"
+        },
+        "grupo2": {
+          "nome": "Grouping 2",
+          "ajuda": "Inside the 1st (semester, room…)"
+        },
+        "identificador": {
+          "nome": "ID number",
+          "ajuda": "Each member's number in the organisation"
+        }
+      },
+      "funcao": "Role: {nome}",
+      "funcaoBase": "The role of whoever joins the organisation",
+      "funcaoDoTipo": "Role from the type ({slug})",
+      "guardados": "Terms saved.",
+      "semPermissao": "You don't have permission to change these terms.",
+      "reposto": "Term reset.",
+      "semPermissaoRepor": "You don't have permission to reset this term.",
+      "descricaoEntidade": "The words the site and the dashboard use in {entidade}. The terms you don't change come from the organisation type.",
+      "descricaoPredefinicao": "The terms of every organisation that has neither its own term nor one from its type.",
+      "idioma": "Language",
+      "oQueMudar": "What to change",
+      "so": "Only {entidade}",
+      "predefinicao": "The default (all)",
+      "termo": "Term",
+      "singular": "Singular",
+      "plural": "Plural",
+      "genero": "Gender",
+      "exemplo": "Example",
+      "repor": "Reset",
+      "voltaA": "Goes back to {singular} / {plural}",
+      "reporOriginal": "Reset to the original",
+      "ariaSingular": "{nome}: singular",
+      "ariaPlural": "{nome}: plural",
+      "ariaGenero": "{nome}: gender",
+      "masculino": "Masculine",
+      "feminino": "Feminine",
+      "sairSemGuardar": "Leave without saving",
+      "sairTexto": "There are unsaved changes to these terms. If you switch now, they will be lost."
     }
   }
 }

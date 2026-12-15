@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { minuscula, novo, oTermo } from '@/lib/terminologia';
+import { minuscula, novo } from '@/lib/terminologia';
 import { modulosOndePode } from '@/lib/painel';
 import { erroProjeto, tipoOficial } from '@/lib/estrutura';
 import { enviarFicheiro, apagarFicheiro } from '@/lib/envio';
@@ -45,11 +45,13 @@ export default function ProjetosPage() {
 }
 
 function Projetos() {
+  const texto = useTranslations('painel.projetos');
+  const geral = useTranslations('painel.geral');
   const p = usePainel();
   const t = p.termos;
   const idEntidade = p.entidade.id_entidade;
   const [dados, recarregar] = useDados(() => buscar(idEntidade), [idEntidade]);
-  const [texto, setTexto] = useState('');
+  const [procura, setProcura] = useState('');
   const [modulo, setModulo] = useState('');
   const [form, setForm] = useState(null);    // { projeto | null }
   const [apagar, setApagar] = useState(null);
@@ -62,7 +64,7 @@ function Projetos() {
   const projetos = (dados?.projetos ?? []).filter(pj => ondePode.includes(pj.id_modulo));
   const filtrados = projetos.filter(pj =>
     (!modulo || String(pj.id_modulo) === modulo) &&
-    (!texto || [pj.titulo, pj.autores, pj.descricao].some(v => normalizar(v).includes(normalizar(texto)))));
+    (!procura || [pj.titulo, pj.autores, pj.descricao].some(v => normalizar(v).includes(normalizar(procura)))));
 
   async function apagarProjeto(pj) {
     const sb = createSupabaseBrowser();
@@ -72,30 +74,30 @@ function Projetos() {
     if (pj.projeto_url) await apagarFicheiro(pj.projeto_url).catch(() => {});
     const { data, error } = await sb.from('projetos').delete().eq('id_projetos', pj.id_projetos).select('id_projetos');
     if (error) throw new Error(error.message);
-    if (!data?.length) throw new Error(`Não tens permissão para apagar ${oTermo(t.projeto)}.`);
-    avisar(`${t.projeto.singular} apagad${t.projeto.genero === 'f' ? 'a' : 'o'}.`);
+    if (!data?.length) throw new Error(geral('naoPodesApagar', { termo: minuscula(t.projeto.singular), genero: t.projeto.genero }));
+    avisar(geral('apagado', { termo: t.projeto.singular, genero: t.projeto.genero }));
     recarregar();
   }
 
   return (
     <Pagina>
       {aviso}
-      <Cabecalho titulo={t.projeto.plural} descricao={`${t.projeto.plural} de cada ${minuscula(t.modulo.singular)}, com a capa e os ficheiros que aparecem no site.`}>
+      <Cabecalho titulo={t.projeto.plural} descricao={texto('descricao', { projetos: t.projeto.plural, modulo: minuscula(t.modulo.singular) })}>
         {meusModulos.length > 0 && <button type="button" onClick={() => setForm({ projeto: null })} className="botao-acao">+ {novo(t.projeto)}</button>}
       </Cabecalho>
 
-      <EstadoDados dados={dados} vazio={dados?.projetos && projetos.length === 0 && <p className="text-sm text-cinza">Ainda não há {minuscula(t.projeto.plural)}.</p>}>
+      <EstadoDados dados={dados} vazio={dados?.projetos && projetos.length === 0 && <p className="text-sm text-cinza">{texto('vazio', { projetos: minuscula(t.projeto.plural) })}</p>}>
         <div className="mt-6 flex flex-wrap gap-2">
-          <Procura valor={texto} onChange={setTexto} rotulo="Procurar por título, autores ou descrição" />
+          <Procura valor={procura} onChange={setProcura} rotulo={texto('procurar')} />
           {meusModulos.length > 1 && (
             <Escolha valor={modulo} onChange={setModulo} rotulo={t.modulo.singular}>
-              <option value="">{t.modulo.singular}: tod{t.modulo.genero === 'f' ? 'as' : 'os'}</option>
+              <option value="">{geral('filtroTodos', { termo: t.modulo.singular, genero: t.modulo.genero })}</option>
               {meusModulos.map(m => <option key={m.id_modulo} value={m.id_modulo}>{m.nome}</option>)}
             </Escolha>
           )}
         </div>
 
-        {filtrados.length === 0 && <p className="mt-6 text-sm text-cinza">Nada encontrado.</p>}
+        {filtrados.length === 0 && <p className="mt-6 text-sm text-cinza">{geral('nadaEncontrado')}</p>}
         <ul className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filtrados.map(pj => (
             <li key={pj.id_projetos} className="flex flex-col overflow-hidden rounded-xl border border-linha bg-superficie">
@@ -104,11 +106,11 @@ function Projetos() {
                 <p className="text-xs text-cinza">{nomeModulo(pj.id_modulo)}</p>
                 <h3 className="font-semibold text-tinta">{pj.titulo}</h3>
                 <p className="mt-0.5 text-xs text-cinza">
-                  {[pj.autores, pj.nFicheiros ? `${pj.nFicheiros} ficheiro${pj.nFicheiros > 1 ? 's' : ''} na galeria` : null].filter(Boolean).join(' · ')}
+                  {[pj.autores, pj.nFicheiros ? texto('naGaleria', { n: pj.nFicheiros }) : null].filter(Boolean).join(' · ')}
                 </p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                  <button type="button" onClick={() => setForm({ projeto: pj })} className="botao h-9 text-[13.5px]">Editar</button>
-                  <button type="button" onClick={() => setApagar(pj)} className="botao h-9 text-[13.5px] text-ecgm-r">Apagar</button>
+                  <button type="button" onClick={() => setForm({ projeto: pj })} className="botao h-9 text-[13.5px]">{geral('editar')}</button>
+                  <button type="button" onClick={() => setApagar(pj)} className="botao h-9 text-[13.5px] text-ecgm-r">{geral('apagar')}</button>
                 </div>
               </div>
             </li>
@@ -123,14 +125,14 @@ function Projetos() {
           programas={dados.programas}
           modulos={meusModulos}
           onClose={() => { setForm(null); recarregar(); }}
-          onCriado={pj => { avisar(`${t.projeto.singular} criad${t.projeto.genero === 'f' ? 'a' : 'o'}. Já podes juntar ficheiros à galeria.`); setForm({ projeto: pj }); recarregar(); }}
-          onGuardado={() => { setForm(null); avisar('Alterações guardadas.'); recarregar(); }}
+          onCriado={pj => { avisar(texto('criado', { projeto: t.projeto.singular, genero: t.projeto.genero })); setForm({ projeto: pj }); recarregar(); }}
+          onGuardado={() => { setForm(null); avisar(geral('alteracoesGuardadas')); recarregar(); }}
         />
       )}
       {apagar && (
-        <Confirmar titulo={`Apagar ${minuscula(t.projeto.singular)}`} onConfirmar={() => apagarProjeto(apagar)} onClose={() => setApagar(null)}>
-          <p>Apagar <b>{apagar.titulo}</b>?</p>
-          <p>Também se apagam a capa e {apagar.nFicheiros === 1 ? 'o ficheiro' : `os ${apagar.nFicheiros} ficheiros`} da galeria. Não se pode desfazer.</p>
+        <Confirmar titulo={geral('apagarTitulo', { termo: minuscula(t.projeto.singular) })} onConfirmar={() => apagarProjeto(apagar)} onClose={() => setApagar(null)}>
+          <p>{geral.rich('apagarPergunta', { nome: apagar.titulo, b: partes => <b>{partes}</b> })}</p>
+          <p>{texto('apagarTexto', { n: apagar.nFicheiros })}</p>
         </Confirmar>
       )}
     </Pagina>
@@ -139,6 +141,9 @@ function Projetos() {
 
 function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardado }) {
   const textoFicheiro = useTranslations('painel.ficheiro');
+  const texto = useTranslations('painel.projetos');
+  const geral = useTranslations('painel.geral');
+  const validar = useTranslations('painel.validar');
   const p = usePainel();
   const t = p.termos;
   const [campos, setCampos] = useState({
@@ -163,7 +168,7 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
 
   async function guardar(e) {
     e.preventDefault();
-    const problema = erroProjeto(campos);
+    const problema = erroProjeto(campos, validar);
     if (problema) { setErro(problema); return; }
     setAGuardar(true);
     setErro('');
@@ -185,7 +190,7 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
         ? await sb.from('projetos').update(linha).eq('id_projetos', projeto.id_projetos).select()
         : await sb.from('projetos').insert(linha).select();
       if (r.error) throw new Error(r.error.message);
-      if (!r.data?.length) throw new Error('Não tens permissão para guardar aqui.');
+      if (!r.data?.length) throw new Error(texto('semPermissao'));
       // A capa antiga, se era um ficheiro nosso e foi trocada
       if (projeto?.projeto_url && projeto.projeto_url !== linha.projeto_url) await apagarFicheiro(projeto.projeto_url).catch(() => {});
       if (projeto) onGuardado();
@@ -199,11 +204,11 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
   }
 
   return (
-    <Modal titulo={projeto ? `Editar ${minuscula(t.projeto.singular)}` : novo(t.projeto)} onClose={aGuardar ? () => {} : onClose} largura="max-w-2xl">
+    <Modal titulo={projeto ? geral('editarTitulo', { termo: minuscula(t.projeto.singular) }) : novo(t.projeto)} onClose={aGuardar ? () => {} : onClose} largura="max-w-2xl">
       <form onSubmit={guardar} className="space-y-4">
         <Campo rotulo={t.modulo.singular} htmlFor="pj-modulo">
           <select id="pj-modulo" value={campos.id_modulo} onChange={mudar('id_modulo')} className={inputCls} required>
-            <option value="">Escolhe…</option>
+            <option value="">{geral('escolhe')}</option>
             {gruposDeModulos.map(pr => (
               <optgroup key={pr.id_programa} label={pr.nome}>
                 {pr.modulos.map(m => <option key={m.id_modulo} value={m.id_modulo}>{m.nome}</option>)}
@@ -211,27 +216,27 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
             ))}
           </select>
         </Campo>
-        <Campo rotulo="Título" htmlFor="pj-titulo">
+        <Campo rotulo={texto('titulo')} htmlFor="pj-titulo">
           <input id="pj-titulo" value={campos.titulo} onChange={mudar('titulo')} className={inputCls} required maxLength={200} />
         </Campo>
-        <Campo rotulo="Autores" htmlFor="pj-autores" ajuda="Os nomes, separados por vírgulas.">
+        <Campo rotulo={texto('autores')} htmlFor="pj-autores" ajuda={texto('autoresAjuda')}>
           <input id="pj-autores" value={campos.autores} onChange={mudar('autores')} className={inputCls} maxLength={300} />
         </Campo>
-        <Campo rotulo="Descrição" htmlFor="pj-descricao">
+        <Campo rotulo={geral('descricao')} htmlFor="pj-descricao">
           <textarea id="pj-descricao" value={campos.descricao} onChange={mudar('descricao')} rows={4} className={inputCls} maxLength={4000} />
         </Campo>
-        <Campo rotulo="Capa" htmlFor="pj-capa" ajuda="Uma imagem, um vídeo ou um modelo 3D (GLB). Envia um ficheiro ou cola um link.">
+        <Campo rotulo={texto('capa')} htmlFor="pj-capa" ajuda={texto('capaAjuda')}>
           <div className="flex gap-3">
             <div className="size-20 shrink-0 overflow-hidden rounded-lg border border-linha">
               <Miniatura item={campos.projeto_url ? { url: campos.projeto_url } : null} />
             </div>
             <div className="min-w-0 flex-1 space-y-2">
-              <input id="pj-capa-link" type="url" value={campos.projeto_url} onChange={mudar('projeto_url')} placeholder="https://…" aria-label="Link da capa" className={inputCls} disabled={!!ficheiro} />
+              <input id="pj-capa-link" type="url" value={campos.projeto_url} onChange={mudar('projeto_url')} placeholder="https://…" aria-label={texto('linkCapa')} className={inputCls} disabled={!!ficheiro} />
               <CampoFicheiro id="pj-capa" aceita={ACEITES} ficheiro={ficheiro} onEscolher={escolher} progresso={progresso} />
             </div>
           </div>
         </Campo>
-        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo={projeto ? 'Guardar' : 'Criar'} />
+        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo={projeto ? geral('guardar') : geral('criar')} />
       </form>
 
       {projeto && <Galeria projeto={projeto} />}
@@ -242,6 +247,8 @@ function FormProjeto({ projeto, programas, modulos, onClose, onCriado, onGuardad
 /** Os ficheiros da galeria do projeto: entram e saem logo, sem esperar pelo Guardar */
 function Galeria({ projeto }) {
   const textoFicheiro = useTranslations('painel.ficheiro');
+  const texto = useTranslations('painel.projetos');
+  const geral = useTranslations('painel.geral');
   const [ficheiros, setFicheiros] = useState(null);
   const [estado, setEstado] = useState('');
   const [progresso, setProgresso] = useState(null);
@@ -269,14 +276,14 @@ function Galeria({ projeto }) {
     for (const [i, f] of lista.entries()) {
       const problema = erroDoFicheiro(f, textoFicheiro);
       if (problema) { problemas.push(`${f.name}: ${problema}`); continue; }
-      setEstado(`A enviar ${i + 1} de ${lista.length}…`);
+      setEstado(texto('aEnviar', { i: i + 1, n: lista.length }));
       try {
         const { url } = await enviarFicheiro(f, { onProgresso: setProgresso, texto: textoFicheiro });
         const r = await sb.from('media_items')
           .insert({ id_projetos: projeto.id_projetos, url, tipo: tipoOficial(f.name), titulo: f.name }).select('id_media_items');
         if (r.error || !r.data?.length) {
           await apagarFicheiro(url).catch(() => {});
-          throw new Error(r.error?.message ?? 'Não tens permissão para juntar ficheiros aqui.');
+          throw new Error(r.error?.message ?? texto('semPermissaoGaleria'));
         }
       } catch (err) {
         problemas.push(`${f.name}: ${err.message}`);
@@ -301,10 +308,10 @@ function Galeria({ projeto }) {
 
   return (
     <section className="mt-8 border-t border-linha pt-6">
-      <h3 className="text-sm font-semibold text-tinta">Galeria</h3>
-      <p className="mt-0.5 text-xs text-cinza">Imagens, vídeos e modelos 3D que aparecem na página pública. Entram e saem logo, sem esperar pelo Guardar.</p>
+      <h3 className="text-sm font-semibold text-tinta">{texto('galeria')}</h3>
+      <p className="mt-0.5 text-xs text-cinza">{texto('galeriaTexto')}</p>
       <label className="mt-3 block">
-        <span className="sr-only">Juntar ficheiros à galeria</span>
+        <span className="sr-only">{texto('juntarGaleria')}</span>
         <input
           type="file"
           multiple
@@ -316,8 +323,8 @@ function Galeria({ projeto }) {
       </label>
       {estado && <p className="mt-2 text-xs text-cinza">{estado}{progresso != null && ` ${Math.round(progresso * 100)}%`}</p>}
       {erro && <p className="mt-2 text-xs text-ecgm-r" role="alert">{erro}</p>}
-      {ficheiros === null && <p className="mt-3 text-xs text-cinza">A carregar…</p>}
-      {ficheiros?.length === 0 && <p className="mt-3 text-xs text-cinza">Ainda sem ficheiros.</p>}
+      {ficheiros === null && <p className="mt-3 text-xs text-cinza">{geral('aCarregar')}</p>}
+      {ficheiros?.length === 0 && <p className="mt-3 text-xs text-cinza">{texto('semFicheiros')}</p>}
       {ficheiros?.length > 0 && (
         <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {ficheiros.map(f => (
@@ -325,7 +332,7 @@ function Galeria({ projeto }) {
               <div className="aspect-video"><Miniatura item={f} /></div>
               <div className="flex items-center justify-between gap-2 px-2 py-1.5">
                 <span className="truncate text-xs text-tinta-2" title={f.titulo}>{f.titulo || f.url.split('/').pop()}</span>
-                <button type="button" onClick={() => tirar(f)} className="shrink-0 text-xs text-ecgm-r hover:underline">Tirar</button>
+                <button type="button" onClick={() => tirar(f)} className="shrink-0 text-xs text-ecgm-r hover:underline">{geral('tirar')}</button>
               </div>
             </li>
           ))}

@@ -8,13 +8,14 @@
 
 import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
 import { ANIMACOES_LOGO, ANIMACOES_MODULO, LIMITES } from '@/lib/modelos3d';
 
 const Cena = dynamic(() => import('./CenaModelo'), { ssr: false, loading: () => <div className="size-full bg-mosaico" /> });
 const LogoModelo3D = dynamic(() => import('@/components/LogoModelo3D'), { ssr: false });
 
-function Deslizador({ rotulo, valor, onChange, limites, formato = v => v }) {
-  const id = `ajuste-${rotulo.replace(/\W+/g, '-')}`;
+function Deslizador({ campo, rotulo, valor, onChange, limites, formato = v => v }) {
+  const id = `ajuste-${campo}`;
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
@@ -36,6 +37,7 @@ function Deslizador({ rotulo, valor, onChange, limites, formato = v => v }) {
 }
 
 export default function AjustesModelo({ tipo = 'modulo', url, ajustes, onChange }) {
+  const texto = useTranslations('painel.ajustes');
   const animacoes = tipo === 'logo' ? ANIMACOES_LOGO : ANIMACOES_MODULO;
   const mudar = campo => valor => onChange({ ...ajustes, [campo]: valor });
   const graus = v => `${v}°`;
@@ -60,10 +62,10 @@ export default function AjustesModelo({ tipo = 'modulo', url, ajustes, onChange 
       </div>
 
       <div className="space-y-5">
-        <Deslizador rotulo="Escala" valor={ajustes.escala} onChange={mudar('escala')} limites={LIMITES.escala} formato={decimal} />
+        <Deslizador campo="escala" rotulo={texto('escala')} valor={ajustes.escala} onChange={mudar('escala')} limites={LIMITES.escala} formato={decimal} />
 
         <fieldset>
-          <legend className="mb-2 text-xs font-medium text-cinza">Animação</legend>
+          <legend className="mb-2 text-xs font-medium text-cinza">{texto('animacao')}</legend>
           <div className="grid grid-cols-2 gap-2">
             {animacoes.map(a => (
               <button
@@ -71,11 +73,11 @@ export default function AjustesModelo({ tipo = 'modulo', url, ajustes, onChange 
                 type="button"
                 aria-pressed={ajustes.animacao === a.valor}
                 onClick={() => mudar('animacao')(a.valor)}
-                title={a.descricao}
+                title={texto(`animacoes.${a.valor}.descricao`)}
                 className={`rounded-lg border px-3 py-2 text-left text-xs transition
                   ${ajustes.animacao === a.valor ? 'border-acao bg-acao/10 font-semibold text-acao' : 'border-linha text-tinta-2 hover:border-linha-2'}`}
               >
-                {a.nome}
+                {texto(`animacoes.${a.valor}.nome`)}
               </button>
             ))}
           </div>
@@ -83,21 +85,21 @@ export default function AjustesModelo({ tipo = 'modulo', url, ajustes, onChange 
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-cinza">Rotação e posição</span>
+            <span className="text-xs font-medium text-cinza">{texto('rotacaoPosicao')}</span>
             <button
               type="button"
               onClick={() => onChange({ ...ajustes, rotacaoX: 0, rotacaoY: 0, rotacaoZ: 0, posicaoX: 0, posicaoY: 0 })}
               className="text-xs text-cinza hover:text-tinta"
             >
-              Repor
+              {texto('repor')}
             </button>
           </div>
           <div className="space-y-3">
-            <Deslizador rotulo="Rotação X" valor={ajustes.rotacaoX} onChange={mudar('rotacaoX')} limites={LIMITES.rotacao} formato={graus} />
-            <Deslizador rotulo="Rotação Y" valor={ajustes.rotacaoY} onChange={mudar('rotacaoY')} limites={LIMITES.rotacao} formato={graus} />
-            <Deslizador rotulo="Rotação Z" valor={ajustes.rotacaoZ} onChange={mudar('rotacaoZ')} limites={LIMITES.rotacao} formato={graus} />
-            <Deslizador rotulo="Posição X" valor={ajustes.posicaoX} onChange={mudar('posicaoX')} limites={LIMITES.posicao} formato={decimal} />
-            <Deslizador rotulo="Posição Y" valor={ajustes.posicaoY} onChange={mudar('posicaoY')} limites={LIMITES.posicao} formato={decimal} />
+            <Deslizador campo="rotacaoX" rotulo={texto('rotacao', { eixo: 'X' })} valor={ajustes.rotacaoX} onChange={mudar('rotacaoX')} limites={LIMITES.rotacao} formato={graus} />
+            <Deslizador campo="rotacaoY" rotulo={texto('rotacao', { eixo: 'Y' })} valor={ajustes.rotacaoY} onChange={mudar('rotacaoY')} limites={LIMITES.rotacao} formato={graus} />
+            <Deslizador campo="rotacaoZ" rotulo={texto('rotacao', { eixo: 'Z' })} valor={ajustes.rotacaoZ} onChange={mudar('rotacaoZ')} limites={LIMITES.rotacao} formato={graus} />
+            <Deslizador campo="posicaoX" rotulo={texto('posicao', { eixo: 'X' })} valor={ajustes.posicaoX} onChange={mudar('posicaoX')} limites={LIMITES.posicao} formato={decimal} />
+            <Deslizador campo="posicaoY" rotulo={texto('posicao', { eixo: 'Y' })} valor={ajustes.posicaoY} onChange={mudar('posicaoY')} limites={LIMITES.posicao} formato={decimal} />
           </div>
         </div>
       </div>

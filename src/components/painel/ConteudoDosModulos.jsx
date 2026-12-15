@@ -26,17 +26,10 @@ import { usePainel } from '@/app/painel/PainelContexto';
 import AjustesModelo from './AjustesModelo';
 import { Cabecalho, CampoFicheiro, Confirmar, Escolha, EstadoDados, Miniatura, Pagina, Procura, Restrito, semErro, useDados } from './Pagina';
 
+/** Os dois casos (os textos estão nas mensagens, em painel.conteudo, escolhidos por {caso}) */
 const CASOS = {
-  modelo: {
-    item: 'modelos', tipo: 'modelo3d', titulo: 'Modelos 3D', nome: 'modelo 3D', oNome: 'o modelo 3D',
-    descricao: m => `O modelo 3D que aparece no cartão de cada ${m}, com a escala, a animação e a posição.`,
-    aceita: aceites('modelo3d'), formato: 'Só ficheiros GLB.',
-  },
-  video: {
-    item: 'videos', tipo: 'video', titulo: 'Vídeos de fundo', nome: 'vídeo', oNome: 'o vídeo',
-    descricao: m => `O vídeo que passa no cartão de cada ${m} quando se passa por cima.`,
-    aceita: aceites('video_externo'), formato: 'Só vídeos MP4, WEBM ou MOV.',
-  },
+  modelo: { item: 'modelos', tipo: 'modelo3d', aceita: aceites('modelo3d') },
+  video: { item: 'videos', tipo: 'video', aceita: aceites('video_externo') },
 };
 
 const COLUNAS = 'id_media_items, titulo, tipo, url, escala, offset_y, animacao_tipo, rotacao_x, rotacao_y, rotacao_z, posicao_x';
@@ -64,13 +57,14 @@ export default function ConteudoDosModulos({ caso }) {
 }
 
 function Lista({ caso }) {
-  const c = CASOS[caso];
+  const texto = useTranslations('painel.conteudo');
+  const geral = useTranslations('painel.geral');
   const p = usePainel();
   const t = p.termos;
   const grupos = agrupamentos(t, p.tipo?.config ?? null);
   const idEntidade = p.entidade.id_entidade;
   const [dados, recarregar] = useDados(() => buscar(idEntidade, caso), [idEntidade, caso]);
-  const [texto, setTexto] = useState('');
+  const [procura, setProcura] = useState('');
   const [mostrar, setMostrar] = useState('');   // '' | 'com' | 'sem'
   const [editar, setEditar] = useState(null);
   const [tirar, setTirar] = useState(null);
@@ -81,7 +75,7 @@ function Lista({ caso }) {
   const meus = modulos.filter(m => ondePode.includes(m.id_modulo));
   const filtrados = meus.filter(m =>
     (!mostrar || (mostrar === 'com') === Boolean(m.conteudo)) &&
-    (!texto || [m.nome, m.codigo].some(v => normalizar(v).includes(normalizar(texto)))));
+    (!procura || [m.nome, m.codigo].some(v => normalizar(v).includes(normalizar(procura)))));
   const porPrograma = (dados?.programas ?? [])
     .map(pr => ({ ...pr, modulos: filtrados.filter(m => m.id_programa === pr.id_programa) }))
     .filter(pr => pr.modulos.length);
@@ -91,27 +85,27 @@ function Lista({ caso }) {
     const { data, error } = await createSupabaseBrowser().from('media_items').delete()
       .eq('id_media_items', m.conteudo.id_media_items).select('id_media_items');
     if (error) throw new Error(error.message);
-    if (!data?.length) throw new Error(`Não tens permissão para tirar ${c.oNome}.`);
-    avisar(`${c.nome.charAt(0).toUpperCase()}${c.nome.slice(1)} tirado.`);
+    if (!data?.length) throw new Error(texto('naoPodesTirar', { caso }));
+    avisar(texto('tirado', { caso }));
     recarregar();
   }
 
   return (
     <Pagina>
       {aviso}
-      <Cabecalho titulo={c.titulo} descricao={c.descricao(minuscula(t.modulo.singular))} />
+      <Cabecalho titulo={texto('titulo', { caso })} descricao={texto('descricao', { caso, modulo: minuscula(t.modulo.singular) })} />
 
-      <EstadoDados dados={dados} vazio={dados?.modulos && meus.length === 0 && <p className="text-sm text-cinza">Ainda não há {minuscula(t.modulo.plural)} onde possas pôr {c.oNome}.</p>}>
+      <EstadoDados dados={dados} vazio={dados?.modulos && meus.length === 0 && <p className="text-sm text-cinza">{texto('vazio', { caso, modulos: minuscula(t.modulo.plural) })}</p>}>
         <div className="mt-6 flex flex-wrap gap-2">
-          <Procura valor={texto} onChange={setTexto} rotulo={`Procurar ${minuscula(t.modulo.singular)}`} />
-          <Escolha valor={mostrar} onChange={setMostrar} rotulo="Mostrar">
-            <option value="">Mostrar: tod{t.modulo.genero === 'f' ? 'as' : 'os'}</option>
-            <option value="com">Com {c.nome}</option>
-            <option value="sem">Sem {c.nome}</option>
+          <Procura valor={procura} onChange={setProcura} rotulo={texto('procurar', { modulo: minuscula(t.modulo.singular) })} />
+          <Escolha valor={mostrar} onChange={setMostrar} rotulo={texto('mostrar')}>
+            <option value="">{texto('mostrarTodos', { genero: t.modulo.genero })}</option>
+            <option value="com">{texto('com', { caso })}</option>
+            <option value="sem">{texto('sem', { caso })}</option>
           </Escolha>
         </div>
 
-        {porPrograma.length === 0 && <p className="mt-6 text-sm text-cinza">Nada encontrado.</p>}
+        {porPrograma.length === 0 && <p className="mt-6 text-sm text-cinza">{geral('nadaEncontrado')}</p>}
         {porPrograma.map(pr => (
           <section key={pr.id_programa} className="mt-8">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-cinza">{pr.nome}</h2>
@@ -124,14 +118,14 @@ function Lista({ caso }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-tinta">{m.nome}</p>
                     <p className="truncate text-xs text-cinza">
-                      {[anoSemestre(m.ano, m.semestre, grupos), m.conteudo ? (m.conteudo.titulo || m.conteudo.url.split('/').pop()) : `Sem ${c.nome}`].filter(Boolean).join(' · ')}
+                      {[anoSemestre(m.ano, m.semestre, grupos), m.conteudo ? (m.conteudo.titulo || m.conteudo.url.split('/').pop()) : texto('sem', { caso })].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setEditar(m)} className="botao h-9 text-[13.5px]">
-                      {m.conteudo ? (caso === 'modelo' ? 'Ajustar' : 'Trocar') : `Pôr ${c.nome}`}
+                      {m.conteudo ? (caso === 'modelo' ? texto('ajustar') : texto('trocar')) : texto('por', { caso })}
                     </button>
-                    {m.conteudo && <button type="button" onClick={() => setTirar(m)} className="botao h-9 text-[13.5px] text-ecgm-r">Tirar</button>}
+                    {m.conteudo && <button type="button" onClick={() => setTirar(m)} className="botao h-9 text-[13.5px] text-ecgm-r">{geral('tirar')}</button>}
                   </div>
                 </li>
               ))}
@@ -145,12 +139,12 @@ function Lista({ caso }) {
           caso={caso}
           modulo={editar}
           onClose={() => setEditar(null)}
-          onGuardado={() => { setEditar(null); avisar('Guardado.'); recarregar(); }}
+          onGuardado={() => { setEditar(null); avisar(geral('guardado')); recarregar(); }}
         />
       )}
       {tirar && (
-        <Confirmar titulo={`Tirar ${c.oNome}`} botao="Tirar" onConfirmar={() => tirarConteudo(tirar)} onClose={() => setTirar(null)}>
-          <p>Tirar {c.oNome} de <b>{tirar.nome}</b>? O ficheiro apaga-se e não se pode desfazer.</p>
+        <Confirmar titulo={texto('tirarTitulo', { caso })} botao={geral('tirar')} onConfirmar={() => tirarConteudo(tirar)} onClose={() => setTirar(null)}>
+          <p>{texto.rich('tirarPergunta', { caso, nome: tirar.nome, b: partes => <b>{partes}</b> })}</p>
         </Confirmar>
       )}
     </Pagina>
@@ -159,6 +153,8 @@ function Lista({ caso }) {
 
 function Editor({ caso, modulo, onClose, onGuardado }) {
   const textoFicheiro = useTranslations('painel.ficheiro');
+  const texto = useTranslations('painel.conteudo');
+  const geral = useTranslations('painel.geral');
   const c = CASOS[caso];
   const atual = modulo.conteudo;
   const [titulo, setTitulo] = useState(atual?.titulo ?? '');
@@ -170,7 +166,7 @@ function Editor({ caso, modulo, onClose, onGuardado }) {
   const [aGuardar, setAGuardar] = useState(false);
 
   function escolher(f) {
-    const problema = f && (erroDoFicheiro(f, textoFicheiro) || (tipoOficial(f.name) !== c.tipo ? c.formato : ''));
+    const problema = f && (erroDoFicheiro(f, textoFicheiro) || (tipoOficial(f.name) !== c.tipo ? texto('formato', { caso }) : ''));
     setErro(problema || '');
     if (local) URL.revokeObjectURL(local);
     setFicheiro(problema ? null : f);
@@ -196,13 +192,13 @@ function Editor({ caso, modulo, onClose, onGuardado }) {
       if (atual) {
         const r = await sb.from('media_items').update(linha).eq('id_media_items', atual.id_media_items).select('id_media_items');
         if (r.error) throw new Error(r.error.message);
-        if (!r.data?.length) throw new Error('Não tens permissão para mudar isto.');
+        if (!r.data?.length) throw new Error(texto('semPermissaoMudar'));
         if (enviado) await apagarFicheiro(atual.url).catch(() => {});
       } else {
         const r = await sb.from('media_items')
           .insert({ ...linha, tipo: c.tipo, id_programa: modulo.id_programa }).select('id_media_items');
         if (r.error) throw new Error(r.error.message);
-        if (!r.data?.length) throw new Error('Não tens permissão para pôr isto aqui.');
+        if (!r.data?.length) throw new Error(texto('semPermissaoPor'));
         const id = r.data[0].id_media_items;
         const ligacao = await sb.from('modulo_media').insert({ id_modulo: modulo.id_modulo, id_media_items: id });
         if (ligacao.error) {
@@ -221,17 +217,17 @@ function Editor({ caso, modulo, onClose, onGuardado }) {
 
   const url = local ?? atual?.url ?? null;
   return (
-    <Modal titulo={`${c.titulo} · ${modulo.nome}`} onClose={aGuardar ? () => {} : onClose} largura={caso === 'modelo' ? 'max-w-4xl' : 'max-w-xl'}>
+    <Modal titulo={`${texto('titulo', { caso })} · ${modulo.nome}`} onClose={aGuardar ? () => {} : onClose} largura={caso === 'modelo' ? 'max-w-4xl' : 'max-w-xl'}>
       <div className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo={atual ? 'Trocar o ficheiro' : 'Ficheiro'} htmlFor="conteudo-ficheiro" ajuda={c.formato}>
+          <Campo rotulo={atual ? texto('trocarFicheiro') : texto('ficheiro')} htmlFor="conteudo-ficheiro" ajuda={texto('formato', { caso })}>
             <CampoFicheiro id="conteudo-ficheiro" aceita={c.aceita} ficheiro={ficheiro} onEscolher={escolher} progresso={progresso} />
           </Campo>
-          <Campo rotulo="Nome" htmlFor="conteudo-titulo">
+          <Campo rotulo={geral('nome')} htmlFor="conteudo-titulo">
             <input id="conteudo-titulo" value={titulo} onChange={e => setTitulo(e.target.value)} className={inputCls} maxLength={200} placeholder={modulo.nome} />
           </Campo>
         </div>
-        {!url && <p className="rounded-xl border border-dashed border-linha p-6 text-center text-sm text-cinza">Escolhe o ficheiro para o veres aqui.</p>}
+        {!url && <p className="rounded-xl border border-dashed border-linha p-6 text-center text-sm text-cinza">{texto('escolheFicheiro')}</p>}
         {url && caso === 'modelo' && <AjustesModelo tipo="modulo" url={url} ajustes={ajustes} onChange={setAjustes} />}
         {url && caso === 'video' && (
           <video key={url} src={url} controls muted loop playsInline className="aspect-video w-full rounded-xl bg-mosaico object-cover" />
@@ -239,8 +235,8 @@ function Editor({ caso, modulo, onClose, onGuardado }) {
       </div>
       {erro && <p className="mt-4 text-sm text-ecgm-r" role="alert">{erro}</p>}
       <div className="mt-6 flex justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={aGuardar} className="botao">Cancelar</button>
-        <button type="button" onClick={guardar} disabled={aGuardar || !url} className="botao-acao disabled:opacity-60">{aGuardar ? 'A guardar…' : 'Guardar'}</button>
+        <button type="button" onClick={onClose} disabled={aGuardar} className="botao">{geral('cancelar')}</button>
+        <button type="button" onClick={guardar} disabled={aGuardar || !url} className="botao-acao disabled:opacity-60">{aGuardar ? geral('aGuardar') : geral('guardar')}</button>
       </div>
     </Modal>
   );

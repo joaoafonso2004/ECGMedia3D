@@ -21,12 +21,13 @@ import {
   idiomaValido, localeDe, idiomaDoLocale, cookieDoIdioma, juntarMensagens, escolherMensagens,
 } from '../src/lib/idiomas.js';
 import {
-  publicado, publicados, resolverTermos, maiuscula, minuscula, doTermo, aoTermo, nesteTermo, oTermo, osTermos,
+  CHAVES, publicado, publicados, resolverTermos, maiuscula, minuscula, doTermo, aoTermo, nesteTermo, oTermo, osTermos,
 } from '../src/lib/terminologia.js';
 import { agrupamentos, rotuloAno, rotuloSemestreCurto, anoSemestre } from '../src/lib/rotulos.js';
 import { erroDaBase } from '../src/lib/erros.js';
 import { ORDENS, TIPOS_FICHEIRO, ESTADOS } from '../src/lib/trabalhos.js';
 import { TIPOS_NOTIFICACAO } from '../src/lib/notificacoes.js';
+import { ANIMACOES_MODULO } from '../src/lib/modelos3d.js';
 
 const RAIZ = join(import.meta.dirname, '..');
 
@@ -165,22 +166,27 @@ const TRADUZIDOS = [
   ...['SiteHeader', 'SiteFooter', 'SeletorIdioma', 'BotaoTema', 'Localizacao', 'CampoPesquisa', 'DisciplinasGrid', 'DisciplinaCard',
     'GaleriaDisciplina', 'FicheirosProjeto', 'PalcoProjeto', 'Miniatura', 'Lightbox', 'VisualizadorModelo', 'LogoPrograma',
   ].map(c => `components/${c}.jsx`),
-  // O painel: estrutura, início, aprovações, trabalhos, biblioteca, perfil e notificações
+  // O painel: estrutura, início, aprovações, trabalhos, biblioteca, perfil, notificações e gestão
   ...['layout.js', 'EstruturaPainel.js', 'PainelContexto.js', 'page.js', '[...resto]/page.js', 'aprovacoes/page.js', 'aprovacoes/pecas.jsx',
     'trabalhos/page.js', 'trabalhos/pecas.jsx', 'biblioteca/page.js', 'perfil/page.js', 'notificacoes/page.js',
+    'membros/page.js', 'modulos/page.js', 'projetos/page.js', 'programas/page.js', 'modelos/page.js', 'videos/page.js',
+    'entidade/page.js', 'termos/page.js',
   ].map(f => `app/painel/${f}`),
-  ...['painel/PainelEstrutura', 'painel/Pagina', 'painel/Trabalho', 'tipos/ui', 'NotificacoesPagina', 'NotificacoesSino',
+  ...['painel/PainelEstrutura', 'painel/Pagina', 'painel/Trabalho', 'painel/ConteudoDosModulos', 'painel/AjustesModelo', 'tipos/ui',
+    'NotificacoesPagina', 'NotificacoesSino',
   ].map(c => `components/${c}.jsx`),
+  'app/api/membros/route.js',
 ];
 
 /** As funções que recebem os textos de quem as chama, e o grupo de onde eles vêm */
 const COM_TEXTO = {
-  'ficheiros.js': 'painel.ficheiro', 'envio.js': 'painel.ficheiro', 'trabalhos.js': 'painel.ficheiro',
-  'perfil.js': 'painel.perfil.validar', 'menuPainel.js': 'painel.menu', 'notificacoes.js': 'painel.notificacoes',
+  'ficheiros.js': ['painel.ficheiro'], 'envio.js': ['painel.ficheiro'], 'trabalhos.js': ['painel.ficheiro'],
+  'perfil.js': ['painel.perfil.validar'], 'menuPainel.js': ['painel.menu'], 'notificacoes.js': ['painel.notificacoes'],
+  'estrutura.js': ['painel.validar', 'painel.membros.api'], 'termosDoPainel.js': ['painel.validar'],
 };
 
 /** Nomes próprios e símbolos que são iguais em todos os idiomas */
-const IGUAIS = ['ECGMedia3D', 'unipvc', '3D', 'A → Z', 'Z → A'];
+const IGUAIS = ['ECGMedia3D', 'unipvc', '3D', 'A → Z', 'Z → A', 'https://…'];
 
 /** Os textos fixos de um ficheiro: com acentos, soltos entre etiquetas, ou em aria-label, placeholder… */
 function textosFixos(codigo) {
@@ -191,7 +197,7 @@ function textosFixos(codigo) {
   return [
     ...[...limpo.matchAll(/.*[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ].*/g)].map(m => m[0].trim()),
     ...[...limpo.matchAll(/\b(?:aria-label|placeholder|title|alt|titulo|rotulo)="([^"]*[A-Za-z][^"]*)"/g)].map(m => m[1]),
-    ...[...limpo.matchAll(/>([^<>{}=;()]*[A-Za-z][^<>{}=;()]*)[<{]/g)].map(m => m[1].trim()),
+    ...[...limpo.matchAll(/(?<!=)>([^<>{}=;()]*[A-Za-z][^<>{}=;()]*)[<{]/g)].map(m => m[1].trim()), // (?<!=): não as setas =>
     ...[...limpo.matchAll(/\}\s*([A-Za-z][^<>{}=;()'"`]*)</g)].map(m => m[1].trim()),
   ].filter(texto => !IGUAIS.includes(texto) && !/^:|&&|^return$|^,\s*\w+:$/.test(texto)); // ": icone ?", "0 && n", "return" e ", chave:" são código
 }
@@ -218,11 +224,11 @@ describe('Idiomas: os textos usados no código', () => {
   });
 
   it('as funções de src/lib que recebem os textos só pedem os que existem', () => {
-    for (const [ficheiro, grupo] of Object.entries(COM_TEXTO)) {
+    for (const [ficheiro, grupos] of Object.entries(COM_TEXTO)) {
       const codigo = readFileSync(join(RAIZ, 'src', 'lib', ficheiro), 'utf8');
       const chaves = [...codigo.matchAll(/(?<![\w.])texto\('([\w.]+)'/g)].map(m => m[1]);
       assert.ok(chaves.length > 0, ficheiro);
-      for (const c of chaves) assert.ok(`${grupo}.${c}` in TEXTOS.pt, `${ficheiro}: falta "${c}" em ${grupo}`);
+      for (const c of chaves) assert.ok(grupos.some(g => `${g}.${c}` in TEXTOS.pt), `${ficheiro}: falta "${c}" em ${grupos.join(' ou ')}`);
     }
   });
 
@@ -390,6 +396,47 @@ describe('Idiomas: o painel', () => {
       assert.equal(tradutor('painel.funcoes')('nenhuma', { entidade, genero: generoEntidade }),
         `Ainda não tens funções ${nesteTermo(t.entidade)}. Fala com quem gere ${oTermo(t.entidade)}.`);
       assert.equal(tradutor('painel.trabalho')('retirado', { titulo: 'Robô', biblioteca, genero: t.biblioteca.genero }), `«Robô» saiu ${doTermo(t.biblioteca)}.`);
+    }
+  });
+
+  it('na gestão, as frases com termos ficam iguais às que o painel já tinha', () => {
+    const geral = tradutor('painel.geral');
+    for (const t of Object.values(TIPOS)) {
+      const m = t.modulo, termo = m.singular, genero = m.genero;
+      assert.equal(geral('filtroTodos', { termo, genero }), `${termo}: tod${g(m, 'os', 'as')}`);
+      assert.equal(geral('criado', { termo, genero }), `${termo} criad${g(m, 'o', 'a')}.`);
+      assert.equal(geral('apagado', { termo, genero }), `${termo} apagad${g(m, 'o', 'a')}.`);
+      assert.equal(geral('naoPodesApagar', { termo: minuscula(termo), genero }), `Não tens permissão para apagar ${oTermo(m)}.`);
+      assert.equal(tradutor('painel.conteudo')('mostrarTodos', { genero }), `Mostrar: tod${g(m, 'os', 'as')}`);
+      assert.equal(
+        tradutor('painel.programas')('apagarTexto', { modulos: `3 ${minuscula(m.plural)}`, projetos: 'projetos', trabalhos: t.trabalho.plural, genero: t.trabalho.genero, generoProjeto: 'm' }),
+        `Também se apagam 3 ${minuscula(m.plural)} e os seus projetos. ${t.trabalho.plural} já ${g(t.trabalho, 'enviados', 'enviadas')} `
+        + `ficam com quem ${g(t.trabalho, 'os', 'as')} fez. Não se pode desfazer.`);
+    }
+    // O possessivo concorda com o termo do projeto (antes era sempre "os seus")
+    assert.match(tradutor('painel.programas')('apagarTexto', { modulos: '2 equipas', projetos: 'peças', trabalhos: 'Entregas', genero: 'f', generoProjeto: 'f' }), /as suas peças/);
+    const conteudo = tradutor('painel.conteudo');
+    assert.equal(conteudo('naoPodesTirar', { caso: 'modelo' }), 'Não tens permissão para tirar o modelo 3D.');
+    assert.equal(conteudo('tirado', { caso: 'video' }), 'Vídeo tirado.');
+    assert.equal(conteudo('por', { caso: 'video' }), 'Pôr vídeo');
+    // Antes dizia sempre "o módulo" ou "o programa"; agora usa o termo da entidade
+    assert.equal(tradutor('painel.membros')('escolheOnde', { onde: 'disciplina', genero: 'f' }), 'Escolhe a disciplina onde vale.');
+  });
+
+  it('em inglês, a gestão também leva os termos', () => {
+    const geral = tradutor('painel.geral', 'en');
+    assert.equal(geral('filtroTodos', { termo: 'Course', genero: 'f' }), 'Course: all');
+    assert.equal(geral('naoPodesApagar', { termo: 'course', genero: 'f' }), "You don't have permission to delete the course.");
+    assert.equal(tradutor('painel.conteudo', 'en')('vazio', { caso: 'modelo', modulos: 'courses' }), 'There are no courses yet where you can add the 3D model.');
+    assert.equal(tradutor('painel.projetos', 'en')('apagarTexto', { n: 3 }), 'The cover and the 3 files in the gallery are deleted too. This cannot be undone.');
+    assert.equal(tradutor('painel.membros', 'en')('contagem', { n: 1, total: 1 }), '1 of 1 person');
+  });
+
+  it('cada termo da página Termos e cada animação têm nome nos dois idiomas', () => {
+    for (const idioma of ['pt', 'en']) {
+      const { termos, ajustes } = MENSAGENS[idioma].painel;
+      for (const c of CHAVES) assert.ok(termos.chaves[c]?.nome && termos.chaves[c]?.ajuda, `${idioma}: ${c}`);
+      for (const { valor } of ANIMACOES_MODULO) assert.ok(ajustes.animacoes[valor]?.nome && ajustes.animacoes[valor]?.descricao, `${idioma}: ${valor}`);
     }
   });
 

@@ -11,6 +11,9 @@ import {
   chavesEditaveis, erroDoTermo, linhasParaGuardar, origemDoTermo, termoDe, termosAtuais, termosHerdados,
 } from '../src/lib/termosDoPainel.js';
 import { CHAVES } from '../src/lib/terminologia.js';
+import { tradutor } from './mensagens.mjs';
+
+const validar = tradutor('painel.validar');
 
 const entidade = { id_entidade: 7, tipo: 'hospital' };
 const linha = (alvo, chave, singular, plural, genero = 'm') => ({ idioma: 'pt', chave, singular, plural, genero, tipo_entidade: null, id_entidade: null, ...alvo });
@@ -88,7 +91,7 @@ describe('Guardar', () => {
   });
 
   it('singular e plural obrigatórios', () => {
-    assert.match(erroDoTermo({ singular: 'Piso', plural: ' ' }), /singular e o plural/);
-    assert.equal(erroDoTermo({ singular: 'Piso', plural: 'Pisos' }), '');
+    assert.match(erroDoTermo({ singular: 'Piso', plural: ' ' }, validar), /singular e o plural/);
+    assert.equal(erroDoTermo({ singular: 'Piso', plural: 'Pisos' }, validar), '');
   });
 });

@@ -12,6 +12,11 @@ import {
   membrosDaEntidade, filtrarMembros, erroPrograma, erroModulo, erroProjeto, numeroOuNulo,
   paraSlug, erroEntidade, tipoOficial, lerPedidoDeMembro,
 } from '../src/lib/estrutura.js';
+import { tradutor } from './mensagens.mjs';
+
+// As mensagens em português, como nas páginas
+const validar = tradutor('painel.validar');
+const api = tradutor('painel.membros.api');
 
 // A escola: o curso 10 (módulos 100 e 101) e o curso 20 (módulo 200)
 const entidade = { id_entidade: 1, nome: 'IPVC' };
@@ -120,20 +125,20 @@ describe('A lista de membros', () => {
 
 describe('Formulários', () => {
   it('programa', () => {
-    assert.equal(erroPrograma({ nome: '  ' }), 'Escreve o nome.');
-    assert.equal(erroPrograma({ nome: 'ECGM' }), null);
+    assert.equal(erroPrograma({ nome: '  ' }, validar), 'Escreve o nome.');
+    assert.equal(erroPrograma({ nome: 'ECGM' }, validar), null);
   });
 
   it('módulo', () => {
-    assert.equal(erroModulo({ nome: 'Animação', id_programa: '' }), 'Escolhe onde fica.');
-    assert.match(erroModulo({ nome: 'Animação', id_programa: 10, ano: '0' }), /1 a 99/);
-    assert.match(erroModulo({ nome: 'Animação', id_programa: 10, semestre: '1.5' }), /1 a 99/);
-    assert.equal(erroModulo({ nome: 'Animação', id_programa: 10, ano: '2', semestre: '' }), null);
+    assert.equal(erroModulo({ nome: 'Animação', id_programa: '' }, validar), 'Escolhe onde fica.');
+    assert.match(erroModulo({ nome: 'Animação', id_programa: 10, ano: '0' }, validar), /1 a 99/);
+    assert.match(erroModulo({ nome: 'Animação', id_programa: 10, semestre: '1.5' }, validar), /1 a 99/);
+    assert.equal(erroModulo({ nome: 'Animação', id_programa: 10, ano: '2', semestre: '' }, validar), null);
   });
 
   it('projeto', () => {
-    assert.equal(erroProjeto({ titulo: 'Robô', id_modulo: 100, projeto_url: 'site.pt' }), 'O link tem de começar por http:// ou https://.');
-    assert.equal(erroProjeto({ titulo: 'Robô', id_modulo: 100, projeto_url: 'https://site.pt' }), null);
+    assert.equal(erroProjeto({ titulo: 'Robô', id_modulo: 100, projeto_url: 'site.pt' }, validar), 'O link tem de começar por http:// ou https://.');
+    assert.equal(erroProjeto({ titulo: 'Robô', id_modulo: 100, projeto_url: 'https://site.pt' }, validar), null);
   });
 
   it('agrupamento vazio fica null', () => {
@@ -149,14 +154,14 @@ describe('Entidade', () => {
   });
 
   it('nome e endereço obrigatórios', () => {
-    assert.equal(erroEntidade({ nome: ' ', slug: 'x' }), 'Escreve o nome.');
-    assert.match(erroEntidade({ nome: 'IPVC', slug: '!!!' }), /endereço/);
-    assert.equal(erroEntidade({ nome: 'IPVC', slug: 'ipvc' }), null);
+    assert.equal(erroEntidade({ nome: ' ', slug: 'x' }, validar), 'Escreve o nome.');
+    assert.match(erroEntidade({ nome: 'IPVC', slug: '!!!' }, validar), /endereço/);
+    assert.equal(erroEntidade({ nome: 'IPVC', slug: 'ipvc' }, validar), null);
   });
 
   it('não pode ficar com o endereço de uma página do site', () => {
     for (const s of ['painel', 'admin', 'Pesquisa', 'api']) {
-      assert.match(erroEntidade({ nome: 'X', slug: s }), /já é uma página do site/, s);
+      assert.match(erroEntidade({ nome: 'X', slug: s }, validar), /já é uma página do site/, s);
     }
   });
 });
@@ -174,7 +179,7 @@ describe('Pedido de juntar um membro', () => {
   const base = { email: ' Ana@IPVC.pt ', id_funcao: '4', id_modulo: '100' };
 
   it('arruma o email e os números', () => {
-    const r = lerPedidoDeMembro({ ...base, nome: ' Ana ', identificador: ' 123 ' });
+    const r = lerPedidoDeMembro({ ...base, nome: ' Ana ', identificador: ' 123 ' }, api);
     assert.equal(r.erro, undefined);
     assert.equal(r.email, 'ana@ipvc.pt');
     assert.equal(r.nome, 'Ana');
@@ -184,17 +189,17 @@ describe('Pedido de juntar um membro', () => {
   });
 
   it('recusa email inválido e função em falta', () => {
-    assert.match(lerPedidoDeMembro({ ...base, email: 'ana' }).erro, /email/);
-    assert.match(lerPedidoDeMembro({ ...base, id_funcao: '' }).erro, /função/);
+    assert.match(lerPedidoDeMembro({ ...base, email: 'ana' }, api).erro, /email/);
+    assert.match(lerPedidoDeMembro({ ...base, id_funcao: '' }, api).erro, /função/);
   });
 
   it('a função vale num sítio só', () => {
-    assert.match(lerPedidoDeMembro({ ...base, id_modulo: '' }).erro, /onde vale/);
-    assert.match(lerPedidoDeMembro({ ...base, id_programa: '10' }).erro, /onde vale/);
+    assert.match(lerPedidoDeMembro({ ...base, id_modulo: '' }, api).erro, /onde vale/);
+    assert.match(lerPedidoDeMembro({ ...base, id_programa: '10' }, api).erro, /onde vale/);
   });
 
   it('a palavra-passe, se vier, tem pelo menos 8 caracteres', () => {
-    assert.match(lerPedidoDeMembro({ ...base, password: '1234' }).erro, /8 caracteres/);
-    assert.equal(lerPedidoDeMembro({ ...base, password: '12345678' }).password, '12345678');
+    assert.match(lerPedidoDeMembro({ ...base, password: '1234' }, api).erro, /8 caracteres/);
+    assert.equal(lerPedidoDeMembro({ ...base, password: '12345678' }, api).password, '12345678');
   });
 });

@@ -8,6 +8,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { contar } from '@/lib/terminologia';
 import { erroEntidade, paraSlug } from '@/lib/estrutura';
@@ -32,6 +33,9 @@ export default function EntidadePage() {
 }
 
 function Entidade() {
+  const texto = useTranslations('painel.entidade');
+  const geral = useTranslations('painel.geral');
+  const validar = useTranslations('painel.validar');
   const p = usePainel();
   const t = p.termos;
   const e = p.entidade;
@@ -45,7 +49,7 @@ function Entidade() {
 
   async function guardar(ev) {
     ev.preventDefault();
-    const problema = erroEntidade(campos);
+    const problema = erroEntidade(campos, validar);
     if (problema) { setErro(problema); return; }
     setAGuardar(true);
     const linha = p.superadmin
@@ -53,45 +57,45 @@ function Entidade() {
       : { nome: campos.nome.trim() };
     const { data, error } = await createSupabaseBrowser().from('entidade').update(linha).eq('id_entidade', e.id_entidade).select('slug');
     setAGuardar(false);
-    if (error) { setErro(error.code === '23505' ? 'Já há outra entidade com este endereço.' : error.message); return; }
-    if (!data?.length) { setErro('Não tens permissão para mudar estes dados.'); return; }
-    avisar('Dados guardados.');
+    if (error) { setErro(error.code === '23505' ? texto('jaHaEndereco') : error.message); return; }
+    if (!data?.length) { setErro(texto('semPermissao')); return; }
+    avisar(texto('guardados'));
     await p.mudarEntidade(data[0].slug);
   }
 
   return (
     <Pagina largura="max-w-3xl">
       {aviso}
-      <Cabecalho titulo={t.entidade.singular} descricao={`Os dados de ${e.nome} no site.`}>
-        <Link href={`/${e.slug}`} className="botao" target="_blank">Ver no site ↗</Link>
+      <Cabecalho titulo={t.entidade.singular} descricao={texto('descricao', { entidade: e.nome })}>
+        <Link href={`/${e.slug}`} className="botao" target="_blank">{geral('verNoSite')} ↗</Link>
       </Cabecalho>
 
       <EstadoDados dados={dados}>
         <p className="mt-6 text-sm text-cinza">
-          {[contar(t.programa, dados?.nProgramas ?? 0), contar(t.modulo, dados?.nModulos ?? 0), `${dados?.nMembros ?? 0} membro${dados?.nMembros === 1 ? '' : 's'}`].join(' · ')}
+          {[contar(t.programa, dados?.nProgramas ?? 0), contar(t.modulo, dados?.nModulos ?? 0), texto('membros', { n: dados?.nMembros ?? 0 })].join(' · ')}
         </p>
       </EstadoDados>
 
       <form onSubmit={guardar} className="mt-6 space-y-4 rounded-xl border border-linha bg-superficie p-5">
-        <Campo rotulo="Nome" htmlFor="ent-nome">
+        <Campo rotulo={geral('nome')} htmlFor="ent-nome">
           <input id="ent-nome" value={campos.nome} onChange={mudar('nome')} className={inputCls} required maxLength={200} />
         </Campo>
         {p.superadmin ? (
           <>
-            <Campo rotulo="Endereço" htmlFor="ent-slug" ajuda={`O site fica em /${paraSlug(campos.slug) || '…'}. Mudar o endereço parte os links antigos.`}>
+            <Campo rotulo={texto('endereco')} htmlFor="ent-slug" ajuda={texto('enderecoAjuda', { endereco: paraSlug(campos.slug) || '…' })}>
               <input id="ent-slug" value={campos.slug} onChange={mudar('slug')} className={inputCls} required maxLength={60} />
             </Campo>
-            <Campo rotulo="Tipo de entidade" htmlFor="ent-tipo" ajuda="O tipo dá os termos, as funções e as partes ligadas. Só se muda sem funções atribuídas.">
+            <Campo rotulo={texto('tipo')} htmlFor="ent-tipo" ajuda={texto('tipoAjuda')}>
               <select id="ent-tipo" value={campos.tipo} onChange={mudar('tipo')} className={inputCls}>
-                <option value="">Sem tipo</option>
+                <option value="">{texto('semTipo')}</option>
                 {(dados?.tipos ?? []).map(tp => <option key={tp.slug} value={tp.slug}>{tp.nome}</option>)}
               </select>
             </Campo>
           </>
         ) : (
-          <p className="text-xs text-cinza">O endereço (/{e.slug}) e o tipo{p.tipo ? ` (${p.tipo.nome})` : ''} só os muda o administrador da plataforma.</p>
+          <p className="text-xs text-cinza">{texto('soAdmin', { endereco: e.slug, tipo: p.tipo ? p.nomeDoTipo : '', comTipo: p.tipo ? 'sim' : 'nao' })}</p>
         )}
-        {sujo || erro ? <BotoesForm onCancelar={() => { setCampos({ nome: e.nome, slug: e.slug, tipo: e.tipo ?? '' }); setErro(''); }} aGuardar={aGuardar} erro={erro} texto="Guardar" /> : null}
+        {sujo || erro ? <BotoesForm onCancelar={() => { setCampos({ nome: e.nome, slug: e.slug, tipo: e.tipo ?? '' }); setErro(''); }} aGuardar={aGuardar} erro={erro} /> : null}
       </form>
     </Pagina>
   );

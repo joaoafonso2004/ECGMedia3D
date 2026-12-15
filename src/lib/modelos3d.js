@@ -4,15 +4,8 @@
  * módulos e ao logo 3D de cada programa.
  */
 
-/** As animações do modelo no cartão do módulo */
-export const ANIMACOES_MODULO = [
-  { valor: 'none',     nome: 'Sem animação', descricao: 'Fica parado no centro' },
-  { valor: 'zoom',     nome: 'Zoom',         descricao: 'Avança, roda 360° e recua' },
-  { valor: 'rotation', nome: 'Rotação',      descricao: 'Roda sempre no lugar' },
-  { valor: 'float',    nome: 'Flutuação',    descricao: 'Sobe e desce devagar' },
-  { valor: 'pulse',    nome: 'Pulsar',       descricao: 'Cresce e encolhe' },
-  { valor: 'custom',   nome: 'Do ficheiro',  descricao: 'A animação que vem no GLB' },
-];
+/** As animações do modelo no cartão do módulo (os nomes estão nas mensagens, em painel.ajustes.animacoes) */
+export const ANIMACOES_MODULO = ['none', 'zoom', 'rotation', 'float', 'pulse', 'custom'].map(valor => ({ valor }));
 
 /** As animações do logo do programa */
 export const ANIMACOES_LOGO = ANIMACOES_MODULO.filter(a => ['none', 'rotation', 'float'].includes(a.valor));

@@ -14,7 +14,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
-import { contar, minuscula, novo, oTermo } from '@/lib/terminologia';
+import { contar, minuscula, novo } from '@/lib/terminologia';
 import { agrupamentos, anoSemestre } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { erroModulo, numeroOuNulo, programasOndePode, tipoOficial } from '@/lib/estrutura';
@@ -56,12 +56,14 @@ export default function ModulosPage() {
 }
 
 function Modulos() {
+  const texto = useTranslations('painel.modulos');
+  const geral = useTranslations('painel.geral');
   const p = usePainel();
   const t = p.termos;
   const grupos = agrupamentos(t, p.tipo?.config ?? null);
   const idEntidade = p.entidade.id_entidade;
   const [dados, recarregar] = useDados(() => buscar(idEntidade), [idEntidade]);
-  const [texto, setTexto] = useState('');
+  const [procura, setProcura] = useState('');
   const [programa, setPrograma] = useState('');
   const [form, setForm] = useState(null);    // { modulo | null }
   const [apagar, setApagar] = useState(null);
@@ -77,7 +79,7 @@ function Modulos() {
   const comVisiveis = programas.filter(pr => visiveis.some(m => m.id_programa === pr.id_programa));
   const filtrados = visiveis.filter(m =>
     (!programa || String(m.id_programa) === programa) &&
-    (!texto || [m.nome, m.codigo, m.descricao].some(v => normalizar(v).includes(normalizar(texto)))));
+    (!procura || [m.nome, m.codigo, m.descricao].some(v => normalizar(v).includes(normalizar(procura)))));
   const porPrograma = programas
     .map(pr => ({ ...pr, modulos: filtrados.filter(m => m.id_programa === pr.id_programa) }))
     .filter(pr => pr.modulos.length);
@@ -86,30 +88,30 @@ function Modulos() {
     const sb = createSupabaseBrowser();
     const { data, error } = await sb.from('modulo').delete().eq('id_modulo', m.id_modulo).select('id_modulo');
     if (error) throw new Error(error.message);
-    if (!data?.length) throw new Error(`Não tens permissão para apagar ${oTermo(t.modulo)}.`);
-    avisar(`${t.modulo.singular} apagad${t.modulo.genero === 'f' ? 'a' : 'o'}.`);
+    if (!data?.length) throw new Error(geral('naoPodesApagar', { termo: minuscula(t.modulo.singular), genero: t.modulo.genero }));
+    avisar(geral('apagado', { termo: t.modulo.singular, genero: t.modulo.genero }));
     recarregar();
   }
 
   return (
     <Pagina>
       {aviso}
-      <Cabecalho titulo={t.modulo.plural} descricao={`${t.modulo.plural} de cada ${minuscula(t.programa.singular)}, como aparecem no site.`}>
+      <Cabecalho titulo={t.modulo.plural} descricao={texto('descricao', { modulos: t.modulo.plural, programa: minuscula(t.programa.singular) })}>
         {ondeCria.length > 0 && <button type="button" onClick={() => setForm({ modulo: null })} className="botao-acao">+ {novo(t.modulo)}</button>}
       </Cabecalho>
 
-      <EstadoDados dados={dados} vazio={dados?.modulos && visiveis.length === 0 && <p className="text-sm text-cinza">Ainda não há {minuscula(t.modulo.plural)}.</p>}>
+      <EstadoDados dados={dados} vazio={dados?.modulos && visiveis.length === 0 && <p className="text-sm text-cinza">{texto('vazio', { modulos: minuscula(t.modulo.plural) })}</p>}>
         <div className="mt-6 flex flex-wrap gap-2">
-          <Procura valor={texto} onChange={setTexto} rotulo="Procurar por nome, código ou descrição" />
+          <Procura valor={procura} onChange={setProcura} rotulo={texto('procurar')} />
           {comVisiveis.length > 1 && (
             <Escolha valor={programa} onChange={setPrograma} rotulo={t.programa.singular}>
-              <option value="">{t.programa.singular}: tod{t.programa.genero === 'f' ? 'as' : 'os'}</option>
+              <option value="">{geral('filtroTodos', { termo: t.programa.singular, genero: t.programa.genero })}</option>
               {comVisiveis.map(pr => <option key={pr.id_programa} value={pr.id_programa}>{pr.nome}</option>)}
             </Escolha>
           )}
         </div>
 
-        {porPrograma.length === 0 && <p className="mt-6 text-sm text-cinza">Nada encontrado.</p>}
+        {porPrograma.length === 0 && <p className="mt-6 text-sm text-cinza">{geral('nadaEncontrado')}</p>}
         {porPrograma.map(pr => (
           <section key={pr.id_programa} className="mt-8">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-cinza">{pr.nome}</h2>
@@ -121,14 +123,14 @@ function Modulos() {
                     {m.codigo && <p className="font-mono text-xs uppercase tracking-widest text-cinza">{m.codigo}</p>}
                     <h3 className="font-semibold text-tinta">{m.nome}</h3>
                     <p className="mt-0.5 text-xs text-cinza">
-                      {[anoSemestre(m.ano, m.semestre, grupos), contar(t.projeto, m.nProjetos), m.modelos.length ? 'modelo 3D' : null, m.videos.length ? 'vídeo de fundo' : null].filter(Boolean).join(' · ')}
+                      {[anoSemestre(m.ano, m.semestre, grupos), contar(t.projeto, m.nProjetos), m.modelos.length ? texto('modelo') : null, m.videos.length ? texto('video') : null].filter(Boolean).join(' · ')}
                     </p>
                     <div className="mt-auto flex flex-wrap gap-2 pt-4">
                       {editaveis.includes(m.id_modulo) && (
-                        <button type="button" onClick={() => setForm({ modulo: m })} className="botao h-9 text-[13.5px]">Editar</button>
+                        <button type="button" onClick={() => setForm({ modulo: m })} className="botao h-9 text-[13.5px]">{geral('editar')}</button>
                       )}
                       {ondeCria.includes(m.id_programa) && (
-                        <button type="button" onClick={() => setApagar(m)} className="botao h-9 text-[13.5px] text-ecgm-r">Apagar</button>
+                        <button type="button" onClick={() => setApagar(m)} className="botao h-9 text-[13.5px] text-ecgm-r">{geral('apagar')}</button>
                       )}
                     </div>
                   </div>
@@ -138,7 +140,10 @@ function Modulos() {
           </section>
         ))}
         <p className="mt-8 text-sm text-cinza">
-          O modelo 3D e o vídeo de cada cartão mudam-se em <Link href="/painel/modelos" className="text-acao hover:underline">Modelos 3D</Link> e em <Link href="/painel/videos" className="text-acao hover:underline">Vídeos de fundo</Link>.
+          {texto.rich('nota', {
+            modelos: partes => <Link href="/painel/modelos" className="text-acao hover:underline">{partes}</Link>,
+            videos: partes => <Link href="/painel/videos" className="text-acao hover:underline">{partes}</Link>,
+          })}
         </p>
       </EstadoDados>
 
@@ -150,13 +155,13 @@ function Modulos() {
           podeCartao={form.modulo ? ondeCartao.includes(form.modulo.id_programa) : false}
           grupos={grupos}
           onClose={() => setForm(null)}
-          onGuardado={texto => { setForm(null); avisar(texto); recarregar(); }}
+          onGuardado={mensagem => { setForm(null); avisar(mensagem); recarregar(); }}
         />
       )}
       {apagar && (
-        <Confirmar titulo={`Apagar ${minuscula(t.modulo.singular)}`} onConfirmar={() => apagarModulo(apagar)} onClose={() => setApagar(null)}>
-          <p>Apagar <b>{apagar.nome}</b>?</p>
-          <p>Também se apagam {contar(t.projeto, apagar.nProjetos)} e as ligações aos modelos 3D. Não se pode desfazer.</p>
+        <Confirmar titulo={geral('apagarTitulo', { termo: minuscula(t.modulo.singular) })} onConfirmar={() => apagarModulo(apagar)} onClose={() => setApagar(null)}>
+          <p>{geral.rich('apagarPergunta', { nome: apagar.nome, b: partes => <b>{partes}</b> })}</p>
+          <p>{texto('apagarTexto', { projetos: contar(t.projeto, apagar.nProjetos) })}</p>
         </Confirmar>
       )}
     </Pagina>
@@ -165,6 +170,9 @@ function Modulos() {
 
 function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, onClose, onGuardado }) {
   const textoFicheiro = useTranslations('painel.ficheiro');
+  const texto = useTranslations('painel.modulos');
+  const geral = useTranslations('painel.geral');
+  const validar = useTranslations('painel.validar');
   const p = usePainel();
   const t = p.termos;
   const [campos, setCampos] = useState({
@@ -181,7 +189,7 @@ function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, 
   const mudar = k => e => setCampos(c => ({ ...c, [k]: e.target.value }));
 
   function escolher(f) {
-    const problema = f && (erroDoFicheiro(f, textoFicheiro) || (tipoOficial(f.name) !== 'imagem' ? 'Aqui só entra a imagem. O vídeo e o modelo 3D do cartão têm páginas próprias.' : ''));
+    const problema = f && (erroDoFicheiro(f, textoFicheiro) || (tipoOficial(f.name) !== 'imagem' ? texto('soImagem') : ''));
     setErro(problema || '');
     setFicheiro(problema ? null : f);
     if (f && !problema) setTirarCartao(false);
@@ -195,7 +203,7 @@ function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, 
       const r = await sb.from('media_items').insert({ url, tipo: 'imagem', titulo: ficheiro.name, id_programa: idPrograma }).select('id_media_items');
       if (r.error || !r.data?.length) {
         await apagarFicheiro(url).catch(() => {});
-        throw new Error(r.error?.message ?? 'Não tens permissão para mudar o cartão.');
+        throw new Error(r.error?.message ?? texto('semPermissaoCartao'));
       }
       semErro(await sb.from('modulo_media').insert({ id_modulo: idModulo, id_media_items: r.data[0].id_media_items }));
     }
@@ -208,7 +216,7 @@ function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, 
 
   async function guardar(e) {
     e.preventDefault();
-    const problema = erroModulo(campos);
+    const problema = erroModulo(campos, validar);
     if (problema) { setErro(problema); return; }
     setAGuardar(true);
     setErro('');
@@ -226,9 +234,9 @@ function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, 
         ? await sb.from('modulo').update(linha).eq('id_modulo', modulo.id_modulo).select('id_modulo')
         : await sb.from('modulo').insert(linha).select('id_modulo');
       if (r.error) throw new Error(r.error.message);
-      if (!r.data?.length) throw new Error('Não tens permissão para guardar.');
+      if (!r.data?.length) throw new Error(geral('semPermissao'));
       if (modulo && podeCartao) await guardarCartao(sb, modulo.id_modulo, linha.id_programa);
-      onGuardado(modulo ? 'Alterações guardadas.' : `${t.modulo.singular} criad${t.modulo.genero === 'f' ? 'a' : 'o'}.`);
+      onGuardado(modulo ? geral('alteracoesGuardadas') : geral('criado', { termo: t.modulo.singular, genero: t.modulo.genero }));
     } catch (err) {
       setErro(err.message);
       setProgresso(null);
@@ -237,47 +245,47 @@ function FormModulo({ modulo, programas, podeMudarPrograma, podeCartao, grupos, 
   }
 
   return (
-    <Modal titulo={modulo ? `Editar ${minuscula(t.modulo.singular)}` : novo(t.modulo)} onClose={aGuardar ? () => {} : onClose}>
+    <Modal titulo={modulo ? geral('editarTitulo', { termo: minuscula(t.modulo.singular) }) : novo(t.modulo)} onClose={aGuardar ? () => {} : onClose}>
       <form onSubmit={guardar} className="space-y-4">
         <Campo rotulo={t.programa.singular} htmlFor="mod-programa">
           <select id="mod-programa" value={campos.id_programa} onChange={mudar('id_programa')} className={inputCls} disabled={!podeMudarPrograma} required>
-            <option value="">Escolhe…</option>
+            <option value="">{geral('escolhe')}</option>
             {programas.map(pr => <option key={pr.id_programa} value={pr.id_programa}>{pr.nome}</option>)}
           </select>
         </Campo>
-        <Campo rotulo="Nome" htmlFor="mod-nome">
+        <Campo rotulo={geral('nome')} htmlFor="mod-nome">
           <input id="mod-nome" value={campos.nome} onChange={mudar('nome')} className={inputCls} required maxLength={200} />
         </Campo>
-        <Campo rotulo="Código" htmlFor="mod-codigo">
+        <Campo rotulo={geral('codigo')} htmlFor="mod-codigo">
           <input id="mod-codigo" value={campos.codigo} onChange={mudar('codigo')} className={inputCls} maxLength={30} />
         </Campo>
         {(grupos.g1.ligado || grupos.g2.ligado) && (
           <div className="grid gap-4 sm:grid-cols-2">
             {grupos.g1.ligado && (
-              <Campo rotulo={`${grupos.g1.termo.singular} (número)`} htmlFor="mod-g1">
+              <Campo rotulo={texto('numero', { grupo: grupos.g1.termo.singular })} htmlFor="mod-g1">
                 <input id="mod-g1" type="number" min={1} max={99} value={campos.ano} onChange={mudar('ano')} className={inputCls} />
               </Campo>
             )}
             {grupos.g2.ligado && (
-              <Campo rotulo={`${grupos.g2.termo.singular} (número)`} htmlFor="mod-g2">
+              <Campo rotulo={texto('numero', { grupo: grupos.g2.termo.singular })} htmlFor="mod-g2">
                 <input id="mod-g2" type="number" min={1} max={99} value={campos.semestre} onChange={mudar('semestre')} className={inputCls} />
               </Campo>
             )}
           </div>
         )}
-        <Campo rotulo="Descrição" htmlFor="mod-descricao">
+        <Campo rotulo={geral('descricao')} htmlFor="mod-descricao">
           <textarea id="mod-descricao" value={campos.descricao} onChange={mudar('descricao')} rows={3} className={inputCls} maxLength={1000} />
         </Campo>
 
         {modulo && podeCartao && (
-          <Campo rotulo="Imagem do cartão" htmlFor="mod-cartao" ajuda="A capa do cartão no site, antes de o modelo 3D ou o vídeo aparecerem.">
+          <Campo rotulo={texto('cartao')} htmlFor="mod-cartao" ajuda={texto('cartaoAjuda')}>
             {cartao && !tirarCartao && !ficheiro && (
               <p className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-linha bg-papel px-3 py-2 text-xs text-tinta-2">
                 <span className="truncate">{cartao.titulo || cartao.url.split('/').pop()}</span>
-                <button type="button" onClick={() => setTirarCartao(true)} className="shrink-0 text-ecgm-r hover:underline">Tirar</button>
+                <button type="button" onClick={() => setTirarCartao(true)} className="shrink-0 text-ecgm-r hover:underline">{geral('tirar')}</button>
               </p>
             )}
-            {tirarCartao && <p className="mb-2 text-xs text-cinza">O cartão fica sem imagem quando guardares.</p>}
+            {tirarCartao && <p className="mb-2 text-xs text-cinza">{texto('semImagem')}</p>}
             <CampoFicheiro id="mod-cartao" aceita={aceites('imagem_externa')} ficheiro={ficheiro} onEscolher={escolher} progresso={progresso} />
           </Campo>
         )}

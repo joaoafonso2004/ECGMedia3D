@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula } from '@/lib/terminologia';
 import {
@@ -50,12 +51,15 @@ export default function MembrosPage() {
 }
 
 function Membros() {
+  const texto = useTranslations('painel.membros');
+  const geral = useTranslations('painel.geral');
+  const menu = useTranslations('painel.menu');
   const p = usePainel();
   const t = p.termos;
   const nomeFuncao = f => t[`funcao.${f.slug}`]?.singular ?? f.slug;
   const idEntidade = p.entidade.id_entidade;
   const [dados, recarregar] = useDados(() => buscar(idEntidade), [idEntidade]);
-  const [texto, setTexto] = useState('');
+  const [procura, setProcura] = useState('');
   const [idFuncao, setIdFuncao] = useState('');
   const [idModulo, setIdModulo] = useState('');
   const [juntar, setJuntar] = useState(false);
@@ -76,15 +80,15 @@ function Membros() {
     || (a.id_programa != null && meusProgramas.includes(a.id_programa))
     || (a.id_modulo != null && meusModulos.includes(a.id_modulo));
   const visiveis = naEntidade ? lista : lista.filter(m => m.atribuicoes.some(dentroDoMeu));
-  const filtrados = filtrarMembros(visiveis, { texto, idFuncao, idModulo, modulos: ctx.modulos });
+  const filtrados = filtrarMembros(visiveis, { texto: procura, idFuncao, idModulo, modulos: ctx.modulos });
   const podeDar = funcoesQuePodeDar(p.funcoesDoTipo, p.papel, ctx, p.superadmin);
 
   async function confirmarTirarFuncao({ atribuicao }) {
     const { data, error } = await createSupabaseBrowser().from('atribuicoes').delete()
       .eq('id_atribuicao', atribuicao.id_atribuicao).select('id_atribuicao');
     if (error) throw new Error(error.message);
-    if (!data?.length) throw new Error('Não podes tirar esta função.');
-    avisar('Função tirada.');
+    if (!data?.length) throw new Error(texto('naoPodesTirarFuncao'));
+    avisar(texto('funcaoTirada'));
     recarregar();
   }
 
@@ -92,41 +96,41 @@ function Membros() {
     const { data, error } = await createSupabaseBrowser().from('membros_entidade').delete()
       .eq('id_entidade', idEntidade).eq('id_utilizador', m.id).select('id_utilizador');
     if (error) throw new Error(error.message);
-    if (!data?.length) throw new Error('Não podes tirar esta pessoa.');
-    avisar(`${m.nome} saiu de ${p.entidade.nome}.`);
+    if (!data?.length) throw new Error(texto('naoPodesTirarPessoa'));
+    avisar(texto('saiu', { nome: m.nome, entidade: p.entidade.nome }));
     recarregar();
   }
 
   return (
     <Pagina>
       {aviso}
-      <Cabecalho titulo={p.itens.find(i => i.id === 'membros')?.rotulo ?? 'Membros'} descricao={`Quem está em ${p.entidade.nome} e o que pode fazer.`}>
-        {podeDar.length > 0 && <button type="button" onClick={() => setJuntar(true)} className="botao-acao">+ Juntar membro</button>}
+      <Cabecalho titulo={p.itens.find(i => i.id === 'membros')?.rotulo ?? menu('membros')} descricao={texto('descricao', { entidade: p.entidade.nome })}>
+        {podeDar.length > 0 && <button type="button" onClick={() => setJuntar(true)} className="botao-acao">+ {texto('juntar')}</button>}
       </Cabecalho>
 
-      <EstadoDados dados={dados} vazio={dados?.membros && visiveis.length === 0 && <p className="text-sm text-cinza">Ainda não há membros aqui.</p>}>
+      <EstadoDados dados={dados} vazio={dados?.membros && visiveis.length === 0 && <p className="text-sm text-cinza">{texto('vazio')}</p>}>
         <div className="mt-6 flex flex-wrap gap-2">
-          <Procura valor={texto} onChange={setTexto} rotulo={`Procurar por nome, email ou ${minuscula(t.identificador.singular)}`} />
-          <Escolha valor={idFuncao} onChange={setIdFuncao} rotulo="Função">
-            <option value="">Função: todas</option>
+          <Procura valor={procura} onChange={setProcura} rotulo={texto('procurar', { numero: minuscula(t.identificador.singular) })} />
+          <Escolha valor={idFuncao} onChange={setIdFuncao} rotulo={texto('funcao')}>
+            <option value="">{texto('funcaoTodas')}</option>
             {p.funcoesDoTipo.map(f => <option key={f.id_funcao} value={f.id_funcao}>{nomeFuncao(f)}</option>)}
           </Escolha>
           {ctx.modulos.length > 1 && (
             <Escolha valor={idModulo} onChange={setIdModulo} rotulo={t.modulo.singular}>
-              <option value="">{t.modulo.singular}: tod{t.modulo.genero === 'f' ? 'as' : 'os'}</option>
+              <option value="">{geral('filtroTodos', { termo: t.modulo.singular, genero: t.modulo.genero })}</option>
               {ctx.modulos.filter(m => naEntidade || meusModulos.includes(m.id_modulo)).map(m => <option key={m.id_modulo} value={m.id_modulo}>{m.nome}</option>)}
             </Escolha>
           )}
         </div>
 
-        <p className="mt-4 text-xs text-cinza">{filtrados.length} de {visiveis.length} {visiveis.length === 1 ? 'pessoa' : 'pessoas'}</p>
+        <p className="mt-4 text-xs text-cinza">{texto('contagem', { n: filtrados.length, total: visiveis.length })}</p>
         <div className="mt-2 overflow-x-auto rounded-xl border border-linha bg-superficie">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-linha text-left text-xs text-cinza">
-                <th className="px-4 py-2.5 font-medium">Pessoa</th>
+                <th className="px-4 py-2.5 font-medium">{texto('pessoa')}</th>
                 <th className="px-4 py-2.5 font-medium">{t.identificador.singular}</th>
-                <th className="px-4 py-2.5 font-medium">Funções</th>
+                <th className="px-4 py-2.5 font-medium">{texto('funcoes')}</th>
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
@@ -139,7 +143,7 @@ function Membros() {
                   </td>
                   <td className="px-4 py-3 text-tinta-2">
                     {naEntidade
-                      ? <button type="button" onClick={() => setNumeroDe(m)} className="hover:underline">{m.identificador || <span className="text-cinza">Pôr</span>}</button>
+                      ? <button type="button" onClick={() => setNumeroDe(m)} className="hover:underline">{m.identificador || <span className="text-cinza">{texto('por')}</span>}</button>
                       : m.identificador || <span className="text-cinza">—</span>}
                   </td>
                   <td className="px-4 py-3">
@@ -148,17 +152,17 @@ function Membros() {
                         <li key={a.id_atribuicao} className="flex items-center gap-1 rounded-full border border-linha bg-papel py-0.5 pl-2.5 pr-1 text-xs text-tinta-2">
                           <span><b className="font-medium text-tinta">{nomeFuncao(a.funcao)}</b>{a.onde && a.funcao.ambito !== 'entidade' ? ` · ${a.onde}` : ''}</span>
                           {podeTirar(a, a.funcao, p.papel, ctx, p.superadmin) ? (
-                            <button type="button" onClick={() => setTirarFuncao({ membro: m, atribuicao: a })} aria-label={`Tirar a função ${nomeFuncao(a.funcao)}`} className="grid size-5 place-items-center rounded-full text-cinza hover:bg-ecgm-r/10 hover:text-ecgm-r">×</button>
+                            <button type="button" onClick={() => setTirarFuncao({ membro: m, atribuicao: a })} aria-label={texto('tirarFuncaoAria', { funcao: nomeFuncao(a.funcao) })} className="grid size-5 place-items-center rounded-full text-cinza hover:bg-ecgm-r/10 hover:text-ecgm-r">×</button>
                           ) : <span className="w-1.5" />}
                         </li>
                       ))}
-                      {m.atribuicoes.length === 0 && <li className="text-xs text-cinza">Sem funções</li>}
+                      {m.atribuicoes.length === 0 && <li className="text-xs text-cinza">{texto('semFuncoes')}</li>}
                     </ul>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
-                    {podeDar.length > 0 && <button type="button" onClick={() => setDarA(m)} className="botao h-8 text-[13px]">+ Função</button>}
+                    {podeDar.length > 0 && <button type="button" onClick={() => setDarA(m)} className="botao h-8 text-[13px]">+ {texto('funcao')}</button>}
                     {naEntidade && m.id !== p.utilizador.id && (
-                      <button type="button" onClick={() => setTirarMembro(m)} className="botao ml-2 h-8 text-[13px] text-ecgm-r">Tirar</button>
+                      <button type="button" onClick={() => setTirarMembro(m)} className="botao ml-2 h-8 text-[13px] text-ecgm-r">{geral('tirar')}</button>
                     )}
                   </td>
                 </tr>
@@ -175,22 +179,26 @@ function Membros() {
           nomeFuncao={nomeFuncao}
           ctx={ctx}
           onClose={() => { setJuntar(false); setDarA(null); }}
-          onFeito={texto => { setJuntar(false); setDarA(null); avisar(texto); recarregar(); }}
+          onFeito={mensagem => { setJuntar(false); setDarA(null); avisar(mensagem); recarregar(); }}
         />
       )}
       {numeroDe && (
-        <FormNumero membro={numeroDe} onClose={() => setNumeroDe(null)} onFeito={() => { setNumeroDe(null); avisar('Número guardado.'); recarregar(); }} />
+        <FormNumero membro={numeroDe} onClose={() => setNumeroDe(null)} onFeito={() => { setNumeroDe(null); avisar(texto('numeroGuardado')); recarregar(); }} />
       )}
       {tirarFuncao && (
-        <Confirmar titulo="Tirar a função" botao="Tirar" onConfirmar={() => confirmarTirarFuncao(tirarFuncao)} onClose={() => setTirarFuncao(null)}>
-          <p>Tirar a função <b>{nomeFuncao(tirarFuncao.atribuicao.funcao)}</b>{tirarFuncao.atribuicao.onde ? ` (${tirarFuncao.atribuicao.onde})` : ''} a <b>{tirarFuncao.membro.nome}</b>?</p>
-          <p>A pessoa continua em {p.entidade.nome}; os trabalhos dela ficam.</p>
+        <Confirmar titulo={texto('tirarFuncaoTitulo')} botao={geral('tirar')} onConfirmar={() => confirmarTirarFuncao(tirarFuncao)} onClose={() => setTirarFuncao(null)}>
+          <p>{texto.rich('tirarFuncaoPergunta', {
+            funcao: nomeFuncao(tirarFuncao.atribuicao.funcao), nome: tirarFuncao.membro.nome,
+            onde: tirarFuncao.atribuicao.onde ?? '', comOnde: tirarFuncao.atribuicao.onde ? 'sim' : 'nao',
+            b: partes => <b>{partes}</b>,
+          })}</p>
+          <p>{texto('tirarFuncaoTexto', { entidade: p.entidade.nome })}</p>
         </Confirmar>
       )}
       {tirarMembro && (
-        <Confirmar titulo="Tirar da entidade" botao="Tirar" onConfirmar={() => confirmarTirarMembro(tirarMembro)} onClose={() => setTirarMembro(null)}>
-          <p>Tirar <b>{tirarMembro.nome}</b> de {p.entidade.nome}?</p>
-          <p>Perde todas as funções que cá tem. A conta e os trabalhos dela ficam.</p>
+        <Confirmar titulo={texto('tirarMembroTitulo')} botao={geral('tirar')} onConfirmar={() => confirmarTirarMembro(tirarMembro)} onClose={() => setTirarMembro(null)}>
+          <p>{texto.rich('tirarMembroPergunta', { nome: tirarMembro.nome, entidade: p.entidade.nome, b: partes => <b>{partes}</b> })}</p>
+          <p>{texto('tirarMembroTexto')}</p>
         </Confirmar>
       )}
     </Pagina>
@@ -199,6 +207,8 @@ function Membros() {
 
 /** Juntar alguém (pelo email) ou dar mais uma função a quem já cá está */
 function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
+  const texto = useTranslations('painel.membros');
+  const geral = useTranslations('painel.geral');
   const p = usePainel();
   const t = p.termos;
   const [campos, setCampos] = useState({
@@ -213,12 +223,12 @@ function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
   const alvos = alvosParaFuncao(funcao, p.papel, ctx, p.superadmin);
   const chaveDe = a => (a.id_modulo ? `m${a.id_modulo}` : a.id_programa ? `p${a.id_programa}` : `e${a.id_entidade}`);
   const alvo = alvos.length === 1 ? alvos[0] : alvos.find(a => chaveDe(a) === campos.alvo) ?? null;
-  const ondeRotulo = funcao?.ambito === 'modulo' ? t.modulo.singular : funcao?.ambito === 'programa' ? t.programa.singular : t.entidade.singular;
+  const ondeTermo = funcao?.ambito === 'modulo' ? t.modulo : funcao?.ambito === 'programa' ? t.programa : t.entidade;
 
   async function guardar(e) {
     e.preventDefault();
-    if (!funcao) { setErro('Escolhe a função.'); return; }
-    if (!alvo) { setErro(`Escolhe ${funcao.ambito === 'modulo' ? 'o módulo' : 'o programa'} onde vale.`); return; }
+    if (!funcao) { setErro(texto('escolheFuncao')); return; }
+    if (!alvo) { setErro(texto('escolheOnde', { onde: minuscula(ondeTermo.singular), genero: ondeTermo.genero })); return; }
     const onde = { id_entidade: alvo.id_entidade ?? null, id_programa: alvo.id_programa ?? null, id_modulo: alvo.id_modulo ?? null };
     setAGuardar(true);
     setErro('');
@@ -226,9 +236,9 @@ function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
       if (membro) {
         const { data, error } = await createSupabaseBrowser().from('atribuicoes')
           .insert({ id_utilizador: membro.id, id_funcao: funcao.id_funcao, ...onde }).select('id_atribuicao');
-        if (error) throw new Error(error.code === '23505' ? 'Esta pessoa já tem esta função aqui.' : error.message);
-        if (!data?.length) throw new Error('Não podes dar esta função aqui.');
-        onFeito(`${nomeFuncao(funcao)} dada a ${membro.nome}.`);
+        if (error) throw new Error(error.code === '23505' ? texto('jaTem') : error.message);
+        if (!data?.length) throw new Error(texto('naoPodesDar'));
+        onFeito(texto('dada', { funcao: nomeFuncao(funcao), nome: membro.nome }));
       } else {
         const res = await fetch('/api/membros', {
           method: 'POST',
@@ -236,10 +246,10 @@ function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
           body: JSON.stringify({ ...campos, id_funcao: funcao.id_funcao, ...onde }),
         });
         const r = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(r.error ?? 'Não foi possível juntar esta pessoa.');
+        if (!res.ok) throw new Error(r.error ?? texto('naoJuntou'));
         onFeito(r.criada
-          ? `Conta criada para ${campos.email}. Dá-lhe a palavra-passe: pode mudá-la no Perfil.`
-          : `${campos.email} juntou-se como ${minuscula(nomeFuncao(funcao))}.`);
+          ? texto('contaCriada', { email: campos.email })
+          : texto('juntouSe', { email: campos.email, funcao: minuscula(nomeFuncao(funcao)) }));
       }
     } catch (err) {
       setErro(err.message);
@@ -248,25 +258,25 @@ function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
   }
 
   return (
-    <Modal titulo={membro ? `Dar uma função a ${membro.nome}` : 'Juntar membro'} onClose={aGuardar ? () => {} : onClose}>
+    <Modal titulo={membro ? texto('darTitulo', { nome: membro.nome }) : texto('juntar')} onClose={aGuardar ? () => {} : onClose}>
       <form onSubmit={guardar} className="space-y-4">
         {!membro && (
-          <Campo rotulo="Email" htmlFor="mb-email" ajuda="Se já tiver conta, junta-se logo. Se não, cria-se a conta com o nome e a palavra-passe abaixo.">
+          <Campo rotulo={texto('email')} htmlFor="mb-email" ajuda={texto('emailAjuda')}>
             <input id="mb-email" type="email" value={campos.email} onChange={mudar('email')} className={inputCls} required autoComplete="off" />
           </Campo>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo="Função" htmlFor="mb-funcao">
+          <Campo rotulo={texto('funcao')} htmlFor="mb-funcao">
             <select id="mb-funcao" value={campos.id_funcao} onChange={mudar('id_funcao')} className={inputCls} required>
               {funcoes.map(f => <option key={f.id_funcao} value={f.id_funcao}>{nomeFuncao(f)}</option>)}
             </select>
           </Campo>
-          <Campo rotulo={`Onde (${minuscula(ondeRotulo)})`} htmlFor="mb-alvo">
+          <Campo rotulo={texto('onde', { onde: minuscula(ondeTermo.singular) })} htmlFor="mb-alvo">
             {alvos.length === 1
               ? <p id="mb-alvo" className="py-2 text-sm text-tinta">{alvos[0].nome}</p>
               : (
                 <select id="mb-alvo" value={campos.alvo} onChange={mudar('alvo')} className={inputCls} required>
-                  <option value="">Escolhe…</option>
+                  <option value="">{geral('escolhe')}</option>
                   {alvos.map(a => <option key={chaveDe(a)} value={chaveDe(a)}>{a.nome}</option>)}
                 </select>
               )}
@@ -275,19 +285,19 @@ function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
         {!membro && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Campo rotulo="Nome (só para contas novas)" htmlFor="mb-nome">
+              <Campo rotulo={texto('nomeNova')} htmlFor="mb-nome">
                 <input id="mb-nome" value={campos.nome} onChange={mudar('nome')} className={inputCls} maxLength={120} autoComplete="off" />
               </Campo>
-              <Campo rotulo="Palavra-passe (só para contas novas)" htmlFor="mb-password" ajuda="Pelo menos 8 caracteres.">
+              <Campo rotulo={texto('passeNova')} htmlFor="mb-password" ajuda={texto('pelosMenos', { n: 8 })}>
                 <input id="mb-password" type="password" value={campos.password} onChange={mudar('password')} className={inputCls} minLength={8} autoComplete="new-password" />
               </Campo>
             </div>
-            <Campo rotulo={`${t.identificador.singular} (opcional)`} htmlFor="mb-numero">
+            <Campo rotulo={texto('opcional', { numero: t.identificador.singular })} htmlFor="mb-numero">
               <input id="mb-numero" value={campos.identificador} onChange={mudar('identificador')} className={inputCls} maxLength={40} />
             </Campo>
           </>
         )}
-        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo={membro ? 'Dar a função' : 'Juntar'} />
+        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo={membro ? texto('darFuncao') : texto('juntarBotao')} />
       </form>
     </Modal>
   );
@@ -295,6 +305,7 @@ function FormFuncao({ membro, funcoes, nomeFuncao, ctx, onClose, onFeito }) {
 
 /** O número de membro (só quem gere os membros da entidade inteira) */
 function FormNumero({ membro, onClose, onFeito }) {
+  const texto = useTranslations('painel.membros');
   const p = usePainel();
   const [valor, setValor] = useState(membro.identificador ?? '');
   const [erro, setErro] = useState('');
@@ -307,7 +318,7 @@ function FormNumero({ membro, onClose, onFeito }) {
       .update({ identificador: valor.trim() || null })
       .eq('id_entidade', p.entidade.id_entidade).eq('id_utilizador', membro.id).select('id_utilizador');
     if (error || !data?.length) {
-      setErro(error?.message ?? 'Não podes mudar este número.');
+      setErro(error?.message ?? texto('naoPodesMudarNumero'));
       setAGuardar(false);
       return;
     }

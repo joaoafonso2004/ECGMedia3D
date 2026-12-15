@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { erroEntidade, paraSlug } from '@/lib/estrutura';
 import { normalizar } from '@/lib/trabalhos';
@@ -125,6 +126,8 @@ export default function EntidadesPage() {
 }
 
 function FormNova({ tipos, onClose, onCriada }) {
+  // Por fazer (bloco 3c): o resto dos textos desta página
+  const validar = useTranslations('painel.validar');
   const [campos, setCampos] = useState({ nome: '', slug: '', tipo: tipos[0]?.slug ?? '' });
   const [slugMexido, setSlugMexido] = useState(false);
   const [erro, setErro] = useState('');
@@ -141,7 +144,7 @@ function FormNova({ tipos, onClose, onCriada }) {
 
   async function guardar(e) {
     e.preventDefault();
-    const problema = erroEntidade(campos);
+    const problema = erroEntidade(campos, validar);
     if (problema) { setErro(problema); return; }
     setAGuardar(true);
     const linha = { nome: campos.nome.trim(), slug: paraSlug(campos.slug), tipo: campos.tipo || null };

@@ -231,7 +231,25 @@
       "aMostrar": "A mostrar {n} de {total} {trabalhos}",
       "verNoSite": "Ver no site",
       "autorDesconhecido": "Autor desconhecido",
-      "osMembros": "os membros"
+      "osMembros": "os membros",
+      "nadaEncontrado": "Nada encontrado.",
+      "semPermissao": "Não tens permissão para guardar.",
+      "alteracoesGuardadas": "Alterações guardadas.",
+      "guardado": "Guardado.",
+      "escolhe": "Escolhe…",
+      "tirar": "Tirar",
+      "criar": "Criar",
+      "nome": "Nome",
+      "codigo": "Código",
+      "descricao": "Descrição",
+      "desfazer": "Desfazer",
+      "filtroTodos": "{termo}: {genero, select, f {todas} other {todos}}",
+      "criado": "{termo} {genero, select, f {criada} other {criado}}.",
+      "apagado": "{termo} {genero, select, f {apagada} other {apagado}}.",
+      "naoPodesApagar": "Não tens permissão para apagar {genero, select, f {a} other {o}} {termo}.",
+      "apagarTitulo": "Apagar {termo}",
+      "editarTitulo": "Editar {termo}",
+      "apagarPergunta": "Apagar <b>{nome}</b>?"
     },
     "estrutura": {
       "titulo": "Painel",
@@ -598,6 +616,275 @@
       "porGuardar": "Há alterações por guardar.",
       "tudoGuardado": "Tudo guardado.",
       "descartar": "Descartar"
+    },
+    "validar": {
+      "nome": "Escreve o nome.",
+      "nomeLongo": "O nome é demasiado longo (até {n} caracteres).",
+      "onde": "Escolhe onde fica.",
+      "agrupamentos": "Os agrupamentos são números de 1 a 99 (ou ficam vazios).",
+      "titulo": "Escreve o título.",
+      "link": "O link tem de começar por http:// ou https://.",
+      "endereco": "Escreve o endereço (letras, números e hífenes).",
+      "reservado": "O endereço /{endereco} já é uma página do site. Escolhe outro.",
+      "termo": "Escreve o singular e o plural.",
+      "termoLongo": "Usa no máximo {n} letras."
+    },
+    "membros": {
+      "descricao": "Quem está em {entidade} e o que pode fazer.",
+      "juntar": "Juntar membro",
+      "vazio": "Ainda não há membros aqui.",
+      "procurar": "Procurar por nome, email ou {numero}",
+      "funcao": "Função",
+      "funcaoTodas": "Função: todas",
+      "contagem": "{n} de {total} {total, plural, one {pessoa} other {pessoas}}",
+      "pessoa": "Pessoa",
+      "funcoes": "Funções",
+      "por": "Pôr",
+      "tirarFuncaoAria": "Tirar a função {funcao}",
+      "semFuncoes": "Sem funções",
+      "numeroGuardado": "Número guardado.",
+      "funcaoTirada": "Função tirada.",
+      "naoPodesTirarFuncao": "Não podes tirar esta função.",
+      "naoPodesTirarPessoa": "Não podes tirar esta pessoa.",
+      "saiu": "{nome} saiu de {entidade}.",
+      "tirarFuncaoTitulo": "Tirar a função",
+      "tirarFuncaoPergunta": "Tirar a função <b>{funcao}</b>{comOnde, select, sim { ({onde})} other {}} a <b>{nome}</b>?",
+      "tirarFuncaoTexto": "A pessoa continua em {entidade}; os trabalhos dela ficam.",
+      "tirarMembroTitulo": "Tirar da entidade",
+      "tirarMembroPergunta": "Tirar <b>{nome}</b> de {entidade}?",
+      "tirarMembroTexto": "Perde todas as funções que cá tem. A conta e os trabalhos dela ficam.",
+      "escolheFuncao": "Escolhe a função.",
+      "escolheOnde": "Escolhe {genero, select, f {a} other {o}} {onde} onde vale.",
+      "jaTem": "Esta pessoa já tem esta função aqui.",
+      "naoPodesDar": "Não podes dar esta função aqui.",
+      "dada": "{funcao} dada a {nome}.",
+      "naoJuntou": "Não foi possível juntar esta pessoa.",
+      "contaCriada": "Conta criada para {email}. Dá-lhe a palavra-passe: pode mudá-la no Perfil.",
+      "juntouSe": "{email} juntou-se como {funcao}.",
+      "darTitulo": "Dar uma função a {nome}",
+      "email": "Email",
+      "emailAjuda": "Se já tiver conta, junta-se logo. Se não, cria-se a conta com o nome e a palavra-passe abaixo.",
+      "onde": "Onde ({onde})",
+      "nomeNova": "Nome (só para contas novas)",
+      "passeNova": "Palavra-passe (só para contas novas)",
+      "pelosMenos": "Pelo menos {n} caracteres.",
+      "opcional": "{numero} (opcional)",
+      "darFuncao": "Dar a função",
+      "juntarBotao": "Juntar",
+      "naoPodesMudarNumero": "Não podes mudar este número.",
+      "api": {
+        "semSessao": "É preciso iniciar sessão.",
+        "emailInvalido": "Escreve um email válido.",
+        "escolheFuncao": "Escolhe a função.",
+        "escolheOnde": "Escolhe onde vale a função.",
+        "passeCurta": "A palavra-passe tem de ter pelo menos {n} caracteres.",
+        "naoPodesDar": "Não podes dar esta função aqui.",
+        "semNome": "Não há ninguém com este email. Escreve o nome para criar a conta.",
+        "semPasse": "Não há ninguém com este email. Escolhe uma palavra-passe para criar a conta.",
+        "semPerfil": "Já há uma conta com este email, mas sem perfil. Pede à pessoa para entrar uma vez.",
+        "jaTem": "Esta pessoa já tem esta função aqui."
+      }
+    },
+    "modulos": {
+      "descricao": "{modulos} de cada {programa}, como aparecem no site.",
+      "vazio": "Ainda não há {modulos}.",
+      "procurar": "Procurar por nome, código ou descrição",
+      "modelo": "modelo 3D",
+      "video": "vídeo de fundo",
+      "nota": "O modelo 3D e o vídeo de cada cartão mudam-se em <modelos>Modelos 3D</modelos> e em <videos>Vídeos de fundo</videos>.",
+      "apagarTexto": "Também se apagam {projetos} e as ligações aos modelos 3D. Não se pode desfazer.",
+      "soImagem": "Aqui só entra a imagem. O vídeo e o modelo 3D do cartão têm páginas próprias.",
+      "semPermissaoCartao": "Não tens permissão para mudar o cartão.",
+      "numero": "{grupo} (número)",
+      "cartao": "Imagem do cartão",
+      "cartaoAjuda": "A capa do cartão no site, antes de o modelo 3D ou o vídeo aparecerem.",
+      "semImagem": "O cartão fica sem imagem quando guardares."
+    },
+    "projetos": {
+      "descricao": "{projetos} de cada {modulo}, com a capa e os ficheiros que aparecem no site.",
+      "vazio": "Ainda não há {projetos}.",
+      "procurar": "Procurar por título, autores ou descrição",
+      "naGaleria": "{n, plural, one {# ficheiro} other {# ficheiros}} na galeria",
+      "criado": "{projeto} {genero, select, f {criada} other {criado}}. Já podes juntar ficheiros à galeria.",
+      "apagarTexto": "Também se apagam a capa e {n, plural, one {o ficheiro} other {os # ficheiros}} da galeria. Não se pode desfazer.",
+      "semPermissao": "Não tens permissão para guardar aqui.",
+      "titulo": "Título",
+      "autores": "Autores",
+      "autoresAjuda": "Os nomes, separados por vírgulas.",
+      "capa": "Capa",
+      "capaAjuda": "Uma imagem, um vídeo ou um modelo 3D (GLB). Envia um ficheiro ou cola um link.",
+      "linkCapa": "Link da capa",
+      "galeria": "Galeria",
+      "galeriaTexto": "Imagens, vídeos e modelos 3D que aparecem na página pública. Entram e saem logo, sem esperar pelo Guardar.",
+      "juntarGaleria": "Juntar ficheiros à galeria",
+      "aEnviar": "A enviar {i} de {n}…",
+      "semPermissaoGaleria": "Não tens permissão para juntar ficheiros aqui.",
+      "semFicheiros": "Ainda sem ficheiros."
+    },
+    "programas": {
+      "descricao": "{programas} de {entidade}, com {modulos} e o logo 3D.",
+      "vazio": "Ainda não há {programas}.",
+      "procurar": "Procurar por nome ou código",
+      "comLogo": "com logo 3D",
+      "temLogo": "Tem logo 3D",
+      "logo": "Logo 3D",
+      "apagarTexto": "Também se apagam {modulos} e {generoProjeto, select, f {as suas} other {os seus}} {projetos}. {trabalhos} já {genero, select, f {enviadas} other {enviados}} ficam com quem {genero, select, f {as} other {os}} fez. Não se pode desfazer.",
+      "codigoAjuda": "Por exemplo, ECGM.",
+      "tipo": "Tipo",
+      "tipoAjuda": "Por exemplo, licenciatura.",
+      "soGlb": "O logo tem de ser um modelo GLB.",
+      "semPermissaoLogo": "Não tens permissão para mudar o logo.",
+      "logoGuardado": "Logo guardado.",
+      "logoTirado": "Logo tirado.",
+      "logoTitulo": "Logo 3D · {programa}",
+      "trocarGlb": "Trocar o ficheiro (GLB)",
+      "ficheiroGlb": "Ficheiro do logo (GLB)",
+      "escolheGlb": "Escolhe um GLB para ver o logo.",
+      "tirarLogo": "Tirar o logo"
+    },
+    "conteudo": {
+      "titulo": "{caso, select, modelo {Modelos 3D} other {Vídeos de fundo}}",
+      "descricao": "{caso, select, modelo {O modelo 3D que aparece no cartão de cada {modulo}, com a escala, a animação e a posição.} other {O vídeo que passa no cartão de cada {modulo} quando se passa por cima.}}",
+      "formato": "{caso, select, modelo {Só ficheiros GLB.} other {Só vídeos MP4, WEBM ou MOV.}}",
+      "tirado": "{caso, select, modelo {Modelo 3D tirado.} other {Vídeo tirado.}}",
+      "naoPodesTirar": "Não tens permissão para tirar {caso, select, modelo {o modelo 3D} other {o vídeo}}.",
+      "vazio": "Ainda não há {modulos} onde possas pôr {caso, select, modelo {o modelo 3D} other {o vídeo}}.",
+      "procurar": "Procurar {modulo}",
+      "mostrar": "Mostrar",
+      "mostrarTodos": "Mostrar: {genero, select, f {todas} other {todos}}",
+      "com": "Com {caso, select, modelo {modelo 3D} other {vídeo}}",
+      "sem": "Sem {caso, select, modelo {modelo 3D} other {vídeo}}",
+      "ajustar": "Ajustar",
+      "trocar": "Trocar",
+      "por": "Pôr {caso, select, modelo {modelo 3D} other {vídeo}}",
+      "tirarTitulo": "Tirar {caso, select, modelo {o modelo 3D} other {o vídeo}}",
+      "tirarPergunta": "Tirar {caso, select, modelo {o modelo 3D} other {o vídeo}} de <b>{nome}</b>? O ficheiro apaga-se e não se pode desfazer.",
+      "semPermissaoMudar": "Não tens permissão para mudar isto.",
+      "semPermissaoPor": "Não tens permissão para pôr isto aqui.",
+      "ficheiro": "Ficheiro",
+      "trocarFicheiro": "Trocar o ficheiro",
+      "escolheFicheiro": "Escolhe o ficheiro para o veres aqui."
+    },
+    "ajustes": {
+      "escala": "Escala",
+      "animacao": "Animação",
+      "rotacaoPosicao": "Rotação e posição",
+      "repor": "Repor",
+      "rotacao": "Rotação {eixo}",
+      "posicao": "Posição {eixo}",
+      "animacoes": {
+        "none": {
+          "nome": "Sem animação",
+          "descricao": "Fica parado no centro"
+        },
+        "zoom": {
+          "nome": "Zoom",
+          "descricao": "Avança, roda 360° e recua"
+        },
+        "rotation": {
+          "nome": "Rotação",
+          "descricao": "Roda sempre no lugar"
+        },
+        "float": {
+          "nome": "Flutuação",
+          "descricao": "Sobe e desce devagar"
+        },
+        "pulse": {
+          "nome": "Pulsar",
+          "descricao": "Cresce e encolhe"
+        },
+        "custom": {
+          "nome": "Do ficheiro",
+          "descricao": "A animação que vem no GLB"
+        }
+      }
+    },
+    "entidade": {
+      "descricao": "Os dados de {entidade} no site.",
+      "membros": "{n, plural, one {# membro} other {# membros}}",
+      "endereco": "Endereço",
+      "enderecoAjuda": "O site fica em /{endereco}. Mudar o endereço parte os links antigos.",
+      "tipo": "Tipo de entidade",
+      "tipoAjuda": "O tipo dá os termos, as funções e as partes ligadas. Só se muda sem funções atribuídas.",
+      "semTipo": "Sem tipo",
+      "soAdmin": "O endereço (/{endereco}) e o tipo{comTipo, select, sim { ({tipo})} other {}} só os muda o administrador da plataforma.",
+      "jaHaEndereco": "Já há outra entidade com este endereço.",
+      "semPermissao": "Não tens permissão para mudar estes dados.",
+      "guardados": "Dados guardados."
+    },
+    "termos": {
+      "origens": {
+        "proprio": "Próprio",
+        "tipo": "Do tipo",
+        "predefinicao": "Da predefinição",
+        "incorporado": "Original"
+      },
+      "chaves": {
+        "entidade": {
+          "nome": "Entidade",
+          "ajuda": "A organização (escola, hospital, empresa…)"
+        },
+        "programa": {
+          "nome": "Programa",
+          "ajuda": "O 1.º nível dentro da entidade (curso, departamento…)"
+        },
+        "modulo": {
+          "nome": "Módulo",
+          "ajuda": "O 2.º nível (disciplina, serviço, equipa…)"
+        },
+        "projeto": {
+          "nome": "Projeto",
+          "ajuda": "O que se mostra dentro de cada módulo"
+        },
+        "trabalho": {
+          "nome": "Trabalho",
+          "ajuda": "O que os membros enviam para aprovação"
+        },
+        "biblioteca": {
+          "nome": "Biblioteca",
+          "ajuda": "A página com os trabalhos aprovados"
+        },
+        "grupo1": {
+          "nome": "Agrupamento 1",
+          "ajuda": "Arruma os módulos (ano, piso…)"
+        },
+        "grupo2": {
+          "nome": "Agrupamento 2",
+          "ajuda": "Dentro do 1.º (semestre, sala…)"
+        },
+        "identificador": {
+          "nome": "Número de identificação",
+          "ajuda": "O número de cada membro na entidade"
+        }
+      },
+      "funcao": "Função: {nome}",
+      "funcaoBase": "A função de quem entra na entidade",
+      "funcaoDoTipo": "Função do tipo ({slug})",
+      "guardados": "Termos guardados.",
+      "semPermissao": "Não tens permissão para mudar estes termos.",
+      "reposto": "Termo reposto.",
+      "semPermissaoRepor": "Não tens permissão para repor este termo.",
+      "descricaoEntidade": "As palavras que o site e o painel usam em {entidade}. Os termos que não mudares vêm do tipo de entidade.",
+      "descricaoPredefinicao": "Os termos de todas as entidades que não têm termo próprio nem do tipo.",
+      "idioma": "Idioma",
+      "oQueMudar": "O que mudar",
+      "so": "Só {entidade}",
+      "predefinicao": "A predefinição (todas)",
+      "termo": "Termo",
+      "singular": "Singular",
+      "plural": "Plural",
+      "genero": "Género",
+      "exemplo": "Exemplo",
+      "repor": "Repor",
+      "voltaA": "Volta a {singular} / {plural}",
+      "reporOriginal": "Repor o original",
+      "ariaSingular": "{nome}: singular",
+      "ariaPlural": "{nome}: plural",
+      "ariaGenero": "{nome}: género",
+      "masculino": "Masculino",
+      "feminino": "Feminino",
+      "sairSemGuardar": "Sair sem guardar",
+      "sairTexto": "Há alterações por guardar nestes termos. Se mudares agora, perdem-se."
     }
   }
 }

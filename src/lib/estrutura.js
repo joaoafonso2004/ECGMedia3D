@@ -117,29 +117,30 @@ export function filtrarMembros(lista = [], { texto = '', idFuncao = '', idModulo
 }
 
 /* ─── Validações dos formulários ──────────────────────────────────── */
+/* texto: as mensagens de painel.validar, no idioma escolhido */
 
 const inteiro = v => v === '' || v == null || (/^\d{1,2}$/.test(String(v).trim()) && Number(v) >= 1);
 
 /** Programa: o nome é obrigatório */
-export function erroPrograma({ nome = '' } = {}) {
-  if (!nome.trim()) return 'Escreve o nome.';
-  if (nome.trim().length > 200) return 'O nome é demasiado longo (até 200 caracteres).';
+export function erroPrograma({ nome = '' } = {}, texto) {
+  if (!nome.trim()) return texto('nome');
+  if (nome.trim().length > 200) return texto('nomeLongo', { n: 200 });
   return null;
 }
 
 /** Módulo: o nome e o programa são obrigatórios; os agrupamentos são números de 1 a 99 ou ficam vazios */
-export function erroModulo({ nome = '', id_programa = '', ano = '', semestre = '' } = {}) {
-  if (!nome.trim()) return 'Escreve o nome.';
-  if (!id_programa) return 'Escolhe onde fica.';
-  if (!inteiro(ano) || !inteiro(semestre)) return 'Os agrupamentos são números de 1 a 99 (ou ficam vazios).';
+export function erroModulo({ nome = '', id_programa = '', ano = '', semestre = '' } = {}, texto) {
+  if (!nome.trim()) return texto('nome');
+  if (!id_programa) return texto('onde');
+  if (!inteiro(ano) || !inteiro(semestre)) return texto('agrupamentos');
   return null;
 }
 
 /** Projeto: o título e o módulo são obrigatórios; o link, se houver, é um endereço http(s) */
-export function erroProjeto({ titulo = '', id_modulo = '', projeto_url = '' } = {}) {
-  if (!titulo.trim()) return 'Escreve o título.';
-  if (!id_modulo) return 'Escolhe onde fica.';
-  if (projeto_url.trim() && !/^https?:\/\/\S+$/i.test(projeto_url.trim())) return 'O link tem de começar por http:// ou https://.';
+export function erroProjeto({ titulo = '', id_modulo = '', projeto_url = '' } = {}, texto) {
+  if (!titulo.trim()) return texto('titulo');
+  if (!id_modulo) return texto('onde');
+  if (projeto_url.trim() && !/^https?:\/\/\S+$/i.test(projeto_url.trim())) return texto('link');
   return null;
 }
 
@@ -160,11 +161,11 @@ export const paraSlug = slugTipo;
 /** Endereços que já são páginas do site e não podem ser de uma entidade */
 export const ENDERECOS_RESERVADOS = ['admin', 'api', 'gestor', 'painel', 'pesquisa', 'utilizador', 'login', 'plataforma'];
 
-export function erroEntidade({ nome = '', slug = '' } = {}) {
-  if (!nome.trim()) return 'Escreve o nome.';
+export function erroEntidade({ nome = '', slug = '' } = {}, texto) {
+  if (!nome.trim()) return texto('nome');
   const s = paraSlug(slug);
-  if (!s) return 'Escreve o endereço (letras, números e hífenes).';
-  if (ENDERECOS_RESERVADOS.includes(s)) return `O endereço /${s} já é uma página do site. Escolhe outro.`;
+  if (!s) return texto('endereco');
+  if (ENDERECOS_RESERVADOS.includes(s)) return texto('reservado', { endereco: s });
   return null;
 }
 
@@ -177,21 +178,22 @@ const idOuNulo = v => (v === '' || v == null ? null : Number(v));
  * Lê e confirma o pedido de juntar um membro. Devolve { erro } ou
  * { email, nome, identificador, password, id_funcao, alvo: { id_entidade, id_programa, id_modulo } }.
  * O alvo é um só: a entidade, um programa ou um módulo (o âmbito da função).
+ *   texto: as mensagens de painel.membros.api, no idioma escolhido
  */
-export function lerPedidoDeMembro(corpo = {}) {
+export function lerPedidoDeMembro(corpo = {}, texto) {
   const email = String(corpo.email ?? '').trim().toLowerCase();
-  if (!EMAIL.test(email)) return { erro: 'Escreve um email válido.' };
+  if (!EMAIL.test(email)) return { erro: texto('emailInvalido') };
   const id_funcao = idOuNulo(corpo.id_funcao);
-  if (!Number.isInteger(id_funcao)) return { erro: 'Escolhe a função.' };
+  if (!Number.isInteger(id_funcao)) return { erro: texto('escolheFuncao') };
   const alvo = {
     id_entidade: idOuNulo(corpo.id_entidade),
     id_programa: idOuNulo(corpo.id_programa),
     id_modulo: idOuNulo(corpo.id_modulo),
   };
   const dados = Object.values(alvo).filter(v => v != null);
-  if (dados.length !== 1 || !Number.isInteger(dados[0])) return { erro: 'Escolhe onde vale a função.' };
+  if (dados.length !== 1 || !Number.isInteger(dados[0])) return { erro: texto('escolheOnde') };
   const password = corpo.password ? String(corpo.password) : '';
-  if (password && password.length < 8) return { erro: 'A palavra-passe tem de ter pelo menos 8 caracteres.' };
+  if (password && password.length < 8) return { erro: texto('passeCurta', { n: 8 }) };
   return {
     email,
     nome: String(corpo.nome ?? '').trim().slice(0, 120),

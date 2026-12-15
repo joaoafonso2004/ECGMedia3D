@@ -10,20 +10,10 @@
 
 import { CHAVES, maiuscula, resolverTermos } from './terminologia.js';
 
-/** O que cada chave quer dizer, para quem muda os termos */
-export const NOMES_DAS_CHAVES = {
-  entidade:      { nome: 'Entidade',                ajuda: 'A organização (escola, hospital, empresa…)' },
-  programa:      { nome: 'Programa',                ajuda: 'O 1.º nível dentro da entidade (curso, departamento…)' },
-  modulo:        { nome: 'Módulo',                  ajuda: 'O 2.º nível (disciplina, serviço, equipa…)' },
-  projeto:       { nome: 'Projeto',                 ajuda: 'O que se mostra dentro de cada módulo' },
-  trabalho:      { nome: 'Trabalho',                ajuda: 'O que os membros enviam para aprovação' },
-  biblioteca:    { nome: 'Biblioteca',              ajuda: 'A página com os trabalhos aprovados' },
-  grupo1:        { nome: 'Agrupamento 1',           ajuda: 'Arruma os módulos (ano, piso…)' },
-  grupo2:        { nome: 'Agrupamento 2',           ajuda: 'Dentro do 1.º (semestre, sala…)' },
-  identificador: { nome: 'Número de identificação', ajuda: 'O número de cada membro na entidade' },
-};
-
-/** As chaves desta página: as fixas e, numa entidade, os nomes das funções do tipo */
+/**
+ * As chaves desta página: as fixas e, numa entidade, os nomes das funções do tipo.
+ * O que cada chave fixa quer dizer está nas mensagens (painel.termos.chaves).
+ */
 export function chavesEditaveis(funcoesDoTipo = [], alvo = 'entidade') {
   const funcoes = alvo === 'entidade' ? funcoesDoTipo.map(f => `funcao.${f.slug}`) : [];
   return [...CHAVES, ...funcoes];
@@ -63,10 +53,10 @@ export function termoDe(termos, chave) {
   return { singular: nome, plural: `${nome}s`, genero: 'm' };
 }
 
-/** O que falta num termo do formulário; '' se estiver bem */
-export function erroDoTermo({ singular = '', plural = '' } = {}) {
-  if (!singular.trim() || !plural.trim()) return 'Escreve o singular e o plural.';
-  if (singular.trim().length > 60 || plural.trim().length > 60) return 'Usa no máximo 60 letras.';
+/** O que falta num termo do formulário; '' se estiver bem (texto: as mensagens de painel.validar) */
+export function erroDoTermo({ singular = '', plural = '' } = {}, texto) {
+  if (!singular.trim() || !plural.trim()) return texto('termo');
+  if (singular.trim().length > 60 || plural.trim().length > 60) return texto('termoLongo', { n: 60 });
   return '';
 }
 

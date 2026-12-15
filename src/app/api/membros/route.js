@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getTranslations } from 'next-intl/server';
 import { clienteServico, sessaoDoPedido } from '@/lib/servidor';
 import { lerPedidoDeMembro } from '@/lib/estrutura';
 
@@ -29,10 +30,11 @@ async function entidadeDoAlvo(servico, { id_entidade, id_programa, id_modulo }) 
 }
 
 export async function POST(request) {
+  const texto = await getTranslations('painel.membros.api');
   const sessao = await sessaoDoPedido();
-  if (!sessao.user) return erro('É preciso iniciar sessão.', 401);
+  if (!sessao.user) return erro(texto('semSessao'), 401);
 
-  const pedido = lerPedidoDeMembro(await request.json().catch(() => ({})));
+  const pedido = lerPedidoDeMembro(await request.json().catch(() => ({})), texto);
   if (pedido.erro) return erro(pedido.erro, 400);
   const { email, nome, identificador, password, id_funcao, alvo } = pedido;
 
@@ -41,7 +43,7 @@ export async function POST(request) {
     p_funcao: id_funcao, p_entidade: alvo.id_entidade, p_programa: alvo.id_programa, p_modulo: alvo.id_modulo,
   });
   if (erroPode) return erro(erroPode.message, 500);
-  if (!pode) return erro('Não podes dar esta função aqui.', 403);
+  if (!pode) return erro(texto('naoPodesDar'), 403);
 
   const servico = clienteServico();
 
@@ -53,12 +55,12 @@ export async function POST(request) {
   let idUtilizador = existentes?.[0]?.id_utilizadores ?? null;
   let criada = false;
   if (!idUtilizador) {
-    if (!nome) return erro('Não há ninguém com este email. Escreve o nome para criar a conta.', 400);
-    if (!password) return erro('Não há ninguém com este email. Escolhe uma palavra-passe para criar a conta.', 400);
+    if (!nome) return erro(texto('semNome'), 400);
+    if (!password) return erro(texto('semPasse'), 400);
     const { data: conta, error: erroConta } = await servico.auth.admin.createUser({ email, password, email_confirm: true });
     if (erroConta) {
       const jaExiste = /already|registered|exists/i.test(erroConta.message);
-      return erro(jaExiste ? 'Já há uma conta com este email, mas sem perfil. Pede à pessoa para entrar uma vez.' : erroConta.message, 400);
+      return erro(jaExiste ? texto('semPerfil') : erroConta.message, 400);
     }
     idUtilizador = conta.user.id;
     criada = true;
@@ -78,7 +80,7 @@ export async function POST(request) {
       await servico.auth.admin.deleteUser(idUtilizador);
     }
     const repetida = erroAtrib?.code === '23505';
-    return erro(repetida ? 'Esta pessoa já tem esta função aqui.' : erroAtrib?.message ?? 'Não podes dar esta função aqui.', repetida ? 409 : 403);
+    return erro(repetida ? texto('jaTem') : erroAtrib?.message ?? texto('naoPodesDar'), repetida ? 409 : 403);
   }
 
   // 4. O número de membro, na entidade onde a função vale (a ligação já foi criada no passo 3)
