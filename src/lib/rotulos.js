@@ -18,8 +18,8 @@ const vazio = v => v == null || v === '';
 
 /**
  * Os dois agrupamentos de uma entidade, a partir dos termos e da configuração do tipo:
- * { g1: { termo, formato, ligado }, g2: { … } }. Sem configuração (entidade sem tipo),
- * ficam como sempre foram: Ano e Semestre, ligados.
+ * { g1: { termo, formato, ligado }, g2: { … } }. Sem configuração nem termos, ficam os
+ * neutros (Grupo e Subgrupo), ligados.
  */
 export function agrupamentos(termos = null, config = null) {
   const termo = chave => termos?.[chave] ?? PADRAO.pt[chave];
@@ -36,7 +36,7 @@ export function agrupamentos(termos = null, config = null) {
   };
 }
 
-/** Os de uma escola, quando a página não diz outros */
+/** Os neutros, quando a página não diz outros */
 export const AGRUPAMENTOS_PADRAO = agrupamentos();
 
 const emIngles = g => g.termo.idioma === 'en';

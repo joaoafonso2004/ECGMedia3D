@@ -6,14 +6,16 @@
  */
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { minuscula } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
-import { acoesDoTrabalho, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB } from '@/lib/trabalhos';
+import { acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB } from '@/lib/trabalhos';
 import { enviarFicheiro, apagarFicheiro, EnvioCancelado } from '@/lib/envio';
 import { Campo, inputCls } from '@/components/tipos/ui';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
+import { ESTUDIOS, ESTUDIO_INICIAL, estudioDisponivel, textosDoPost } from '@/lib/estudios/lista';
+import { usePainel } from '@/app/painel/PainelContexto';
 
 /** tamanho(bytes) → "820 KB", "18,4 MB" */
 function useTamanho() {
@@ -111,15 +113,82 @@ function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
 }
 
 /**
+ * A capa de um modelo 3D, tirada no browser no estúdio escolhido (src/lib/estudios/capa.js).
+ * Sem modelo, null; enquanto se tira, { aTirar: true }; depois { blob, url } ou { erro: true }.
+ * O motor 3D só é carregado quando é preciso.
+ */
+function useCapa(urlModelo, estudio) {
+  // No Sai do post, o nome e o subtítulo são os da entidade
+  const { entidade } = usePainel();
+  const textoPost = useTranslations('painel.ficheiro.post');
+  const post = useMemo(() => (estudio === 'post' ? textosDoPost(entidade, textoPost) : null), [estudio, entidade, textoPost]);
+  const chave = urlModelo && estudioDisponivel(estudio) ? `${estudio}|${urlModelo}|${post?.nome ?? ''}` : null;
+  const [capa, setCapa] = useState(null);
+
+  useEffect(() => {
+    if (!chave) return undefined;
+    let vivo = true;
+    import('@/lib/estudios/capa')
+      .then(({ gerarCapa }) => gerarCapa({ url: urlModelo, estudio, post }))
+      .then(r => { if (vivo) setCapa({ chave, ...r }); else URL.revokeObjectURL(r.url); })
+      .catch(() => { if (vivo) setCapa({ chave, erro: true }); });
+    return () => { vivo = false; };
+  }, [chave, urlModelo, estudio, post]);
+
+  // O endereço local da capa é libertado quando muda ou o formulário fecha
+  const urlCapa = capa?.url;
+  useEffect(() => () => { if (urlCapa) URL.revokeObjectURL(urlCapa); }, [urlCapa]);
+
+  if (!chave) return null;
+  return capa?.chave === chave ? capa : { aTirar: true };
+}
+
+/** A amostra de cada estúdio (globals.css); os nomes inteiros, para o Tailwind os encontrar */
+const AMOSTRA = { claro: 'estudio-claro', betao: 'estudio-betao', escuro: 'estudio-escuro', cor: 'estudio-cor', foco: 'estudio-foco', post: 'estudio-post' };
+
+/** Escolha do estúdio onde se tira a capa (os de lista.js) */
+function EscolhaEstudio({ valor, onChange, desligada }) {
+  const texto = useTranslations('painel.trabalhos.form');
+  const nomes = useTranslations('painel.ficheiro.estudios');
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-medium text-cinza">{texto('estudio')}</p>
+      <div role="radiogroup" aria-label={texto('estudio')} className="flex flex-wrap gap-2">
+        {ESTUDIOS.map(e => (
+          <button
+            key={e.id}
+            type="button"
+            role="radio"
+            aria-checked={valor === e.id}
+            disabled={desligada || e.porFazer}
+            onClick={() => onChange(e.id)}
+            className={`flex h-9 items-center gap-2 rounded-full border pl-1.5 pr-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-45
+                        ${valor === e.id ? 'border-tinta bg-tinta text-superficie' : 'border-linha-2 text-tinta-2 hover:border-tinta/40'}`}
+          >
+            <span aria-hidden className={`size-6 rounded-full border border-white/40 ${AMOSTRA[e.id]}`} />
+            {nomes(e.id)}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-xs text-cinza">{texto('estudioAjuda')}</p>
+    </div>
+  );
+}
+
+/**
  * Novo trabalho ou editar um (pessoal ou rejeitado), como na maquete B03:
  * tipo, ficheiro (arrastar ou escolher, até 50 MB), módulo, descrição e
  * pré-visualização. O ficheiro vai diretamente para o armazenamento, com a
  * barra de progresso, e o envio pode ser cancelado no "×".
  * "Guardar como pessoal" não avisa ninguém; "Enviar para aprovação" avisa
- * quem aprova no módulo.
+ * quem aprova no módulo. Num módulo onde a própria pessoa aprova, o botão
+ * é "Publicar" e o trabalho fica logo aprovado.
+ *   idsPublicar: os módulos onde a pessoa aprova
  *   semDescricao: a coluna ainda não existe (migração 20261206_armazenamento.sql por correr)
+ *   semCapa: as colunas da capa ainda não existem (migração 20261215_capas_estudio.sql por correr)
+ * Num modelo 3D, escolhe-se o estúdio e a capa é tirada logo no browser; sobe ao guardar.
  */
-export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semDescricao, onGuardar, onFechar }) {
+export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsPublicar = [], semDescricao, semCapa, onGuardar, onFechar }) {
   const texto = useTranslations('painel.trabalhos.form');
   const geral = useTranslations('painel.geral');
   const textoFicheiro = useTranslations('painel.ficheiro');
@@ -132,6 +201,8 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
   const [aGuardar, setAGuardar] = useState(null); // o botão carregado: 'pessoal', 'enviar' ou 'guardar'
   const [progresso, setProgresso] = useState(null); // 0 a 1 enquanto o ficheiro sobe
   const [erro, setErro] = useState('');
+  const [estudio, setEstudio] = useState(estudioDisponivel(item?.estudio) ? item.estudio : ESTUDIO_INICIAL);
+  const [verModelo, setVerModelo] = useState(false); // na pré-visualização: a capa ou o modelo a rodar
   const controlo = useRef(null);
 
   // Fechar o formulário a meio do envio cancela-o
@@ -156,7 +227,17 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
   }
 
   const ficheiro = escolhido && !escolhido.erro ? escolhido.ficheiro : null;
-  const pronto = titulo.trim() && (item || ficheiro) && !escolhido?.erro && !aGuardar;
+  // O modelo da capa: o ficheiro novo, ou o que já estava (sem capa, ou noutro estúdio)
+  const modeloNovo = Boolean(ficheiro) && tipo === 'modelo3d';
+  const modeloAntigo = !escolhido && item?.tipo === 'modelo3d' && item.url;
+  const comCapa = !semCapa && (modeloNovo || modeloAntigo);
+  const capaGuardada = modeloAntigo && item.capa_url && item.estudio === estudio ? item.capa_url : null;
+  const capa = useCapa(comCapa && !capaGuardada ? (modeloNovo ? escolhido.url : item.url) : null, estudio);
+  // Sem módulo escolhido, o botão diz "Publicar" só se for assim em todos
+  const publica = modulo
+    ? estadoAoEnviar(modulo, idsPublicar) === 'aprovado'
+    : modulosEnvio.length > 0 && modulosEnvio.every(m => estadoAoEnviar(m.id_modulo, idsPublicar) === 'aprovado');
+  const pronto = titulo.trim() && (item || ficheiro) && !escolhido?.erro && !aGuardar && !capa?.aTirar;
   const previa = escolhido?.url ? { url: escolhido.url, tipo, titulo } : item;
 
   function tirarFicheiro() {
@@ -168,7 +249,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
     if (!pronto) return;
     setAGuardar(item ? 'guardar' : enviar ? 'enviar' : 'pessoal');
     setErro('');
-    let url = null;
+    let url = null, urlCapa = null;
     try {
       if (ficheiro) {
         controlo.current = new AbortController();
@@ -178,16 +259,25 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
         }));
         controlo.current = null;
       }
+      // A capa sobe depois do modelo, com o nome dele (o JPEG é pequeno: não precisa de barra)
+      if (comCapa && capa?.blob) {
+        const nome = `${(ficheiro?.name ?? titulo).replace(/\.[^.]+$/, '')}-capa.jpg`;
+        ({ url: urlCapa } = await enviarFicheiro(new File([capa.blob], nome, { type: 'image/jpeg' }), { texto: textoFicheiro }));
+      }
       await onGuardar({
         titulo: titulo.trim(),
         ...(semDescricao ? {} : { descricao: descricao.trim() || null }),
         ...(url ? { url, tipo } : {}),
-        ...(item ? {} : { status: enviar ? 'pendente' : 'pessoal', id_modulo: modulo ? Number(modulo) : null }),
+        ...(urlCapa ? { capa_url: urlCapa, estudio } : {}),
+        // Trocar o modelo por uma imagem ou um vídeo tira a capa antiga
+        ...(!semCapa && ficheiro && !modeloNovo && item?.capa_url ? { capa_url: null, estudio: null } : {}),
+        ...(item ? {} : { status: enviar ? estadoAoEnviar(modulo, idsPublicar) : 'pessoal', id_modulo: modulo ? Number(modulo) : null }),
       });
     } catch (e) {
       controlo.current = null;
       // O ficheiro já subiu, mas o trabalho não ficou guardado: não fica perdido no armazenamento
       if (url) apagarFicheiro(url).catch(() => {});
+      if (urlCapa) apagarFicheiro(urlCapa).catch(() => {});
       setErro(e instanceof EnvioCancelado ? '' : e.message);
       setProgresso(null);
       setAGuardar(null);
@@ -240,6 +330,8 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
           )}
         </div>
 
+        {comCapa && <EscolhaEstudio valor={estudio} onChange={setEstudio} desligada={Boolean(aGuardar)} />}
+
         {!item && modulosEnvio.length > 0 && (
           <Campo
             rotulo={t.modulo.singular}
@@ -273,8 +365,28 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
       </div>
 
       <div className="space-y-3">
-        <p className="text-xs font-medium text-cinza">{texto('previsualizacao')}</p>
-        {previa?.url ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-medium text-cinza">{texto('previsualizacao')}</p>
+          {comCapa && (
+            <div role="tablist" className="flex rounded-full border border-linha-2 p-0.5 text-xs font-medium">
+              {[[false, 'verCapa'], [true, 'verModelo']].map(([modelo, chave]) => (
+                <button
+                  key={chave}
+                  type="button"
+                  role="tab"
+                  aria-selected={verModelo === modelo}
+                  onClick={() => setVerModelo(modelo)}
+                  className={`h-7 rounded-full px-3 transition ${verModelo === modelo ? 'bg-tinta text-superficie' : 'text-tinta-2 hover:text-tinta'}`}
+                >
+                  {texto(chave)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {comCapa && !verModelo ? (
+          <CapaDoModelo capa={capa} guardada={capaGuardada} titulo={titulo} />
+        ) : previa?.url ? (
           <Previsualizacao item={previa} />
         ) : (
           <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border border-dashed border-linha-2 bg-mosaico px-6 text-center text-sm text-cinza">
@@ -282,10 +394,10 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
           </div>
         )}
         {/* O tipo da pré-visualização, e não o botão escolhido: ao editar, o ficheiro antigo fica até se escolher outro */}
-        {previa?.url && previa.tipo === 'modelo3d' && <p className="text-xs text-cinza">{texto('dicaRodar')}</p>}
+        {previa?.url && previa.tipo === 'modelo3d' && (!comCapa || verModelo) && <p className="text-xs text-cinza">{texto('dicaRodar')}</p>}
         {!item && modulo && (
           <p className="rounded-lg border border-linha bg-papel px-4 py-3 text-xs text-tinta-2">
-            {texto('aoEnviar', {
+            {texto(publica ? 'aoPublicar' : 'aoEnviar', {
               modulo: minuscula(t.modulo.singular), trabalho: minuscula(t.trabalho.singular),
               genero: t.trabalho.genero, generoModulo: t.modulo.genero,
             })}
@@ -306,7 +418,9 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
             </button>
             {modulosEnvio.length > 0 && (
               <button type="button" onClick={() => guardar(true)} disabled={!pronto || !modulo} className="botao-acao disabled:opacity-50">
-                {aGuardar === 'enviar' ? texto('aEnviar') : texto('enviar')}
+                {aGuardar === 'enviar'
+                  ? texto(publica ? 'aPublicar' : 'aEnviar')
+                  : texto(publica ? 'publicar' : 'enviar')}
               </button>
             )}
           </>
@@ -316,9 +430,26 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, semD
   );
 }
 
+/** A capa na pré-visualização: a que já estava, a que se está a tirar, ou porque não saiu */
+function CapaDoModelo({ capa, guardada, titulo }) {
+  const texto = useTranslations('painel.trabalhos.form');
+  const caixa = 'aspect-[16/10] w-full overflow-hidden rounded-xl border border-linha bg-mosaico';
+  const src = guardada ?? capa?.url;
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element -- endereço local (blob:) ou do Supabase
+    return <img src={src} alt={titulo} className={`${caixa} object-cover`} />;
+  }
+  if (capa?.erro) {
+    return <div role="alert" className={`${caixa} grid place-items-center px-6 text-center text-sm text-cinza`}>{texto('capaFalhou')}</div>;
+  }
+  return (
+    <div role="status" className={`${caixa} grid animate-pulse place-items-center text-sm text-cinza`}>{texto('aTirarCapa')}</div>
+  );
+}
+
 /** O detalhe de um dos meus trabalhos, com as ações do seu estado */
 export function DetalheTrabalho({
-  item, termos: t, agrup, modulo, linkSite, modulosEnvio, semMigracao, aTratar, onEnviar, onEditar, onCancelar, onRetirar, onApagar,
+  item, termos: t, agrup, modulo, linkSite, modulosEnvio, idsPublicar = [], semMigracao, aTratar, onEnviar, onEditar, onCancelar, onRetirar, onApagar,
 }) {
   const texto = useTranslations('painel.trabalhos.detalhe');
   const doForm = useTranslations('painel.trabalhos.form');
@@ -331,11 +462,14 @@ export function DetalheTrabalho({
   const [aEnviar, setAEnviar] = useState(false);
   const inicial = modulosEnvio.find(m => m.id_modulo === item.id_modulo) ?? (modulosEnvio.length === 1 ? modulosEnvio[0] : null);
   const [destino, setDestino] = useState(inicial ? String(inicial.id_modulo) : '');
+  const publicaEm = id => estadoAoEnviar(id, idsPublicar) === 'aprovado';
+  const publicaSempre = modulosEnvio.length > 0 && modulosEnvio.every(m => publicaEm(m.id_modulo));
+  const publicaNoDestino = destino ? publicaEm(destino) : publicaSempre;
 
   const meta = [modulo?.nome, modulo && anoSemestre(modulo.ano, modulo.semestre, agrup), data(item.created_at)]
     .filter(Boolean).join(' · ');
   const moduloEmFrase = minuscula(t.modulo.singular);
-  const explicacao = texto(`explicacao.${item.status}`, {
+  const explicacao = texto(`explicacao.${item.status === 'pessoal' && publicaSempre ? 'pessoalPublicar' : item.status}`, {
     trabalho: minuscula(t.trabalho.singular), modulo: moduloEmFrase, genero: t.trabalho.genero, generoModulo: t.modulo.genero,
   });
 
@@ -364,12 +498,19 @@ export function DetalheTrabalho({
 
       {aEnviar ? (
         <div className="rounded-xl border border-dashed border-linha-2 p-4">
-          <Campo rotulo={texto('enviarPara', { modulo: moduloEmFrase })} htmlFor={`${ids}-destino`}>
+          <Campo rotulo={texto(publicaSempre ? 'publicarEm' : 'enviarPara', { modulo: moduloEmFrase })} htmlFor={`${ids}-destino`}>
             <EscolhaModulo id={`${ids}-destino`} valor={destino} onChange={setDestino} modulos={modulosEnvio} termos={t} agrup={agrup} />
           </Campo>
+          {destino && publicaNoDestino && (
+            <p className="mt-2 text-xs text-cinza">
+              {doForm('aoPublicar', {
+                modulo: moduloEmFrase, trabalho: minuscula(t.trabalho.singular), genero: t.trabalho.genero, generoModulo: t.modulo.genero,
+              })}
+            </p>
+          )}
           <div className="mt-3 flex items-center gap-3">
             <button type="button" onClick={() => onEnviar(item, Number(destino))} disabled={aTratar || !destino} className="botao-acao disabled:opacity-50">
-              {texto('confirmarEnvio')}
+              {publicaNoDestino ? doForm('publicar') : texto('confirmarEnvio')}
             </button>
             <button type="button" onClick={() => setAEnviar(false)} className="text-sm text-cinza hover:text-tinta">{geral('cancelar')}</button>
           </div>
@@ -378,7 +519,7 @@ export function DetalheTrabalho({
         <div className="flex flex-wrap gap-3">
           {acoes.includes('enviar') && (
             <button type="button" onClick={() => setAEnviar(true)} disabled={aTratar} className="botao-acao disabled:opacity-50">
-              {item.status === 'rejeitado' ? texto('enviarDeNovo') : doForm('enviar')}
+              {publicaSempre ? doForm('publicar') : item.status === 'rejeitado' ? texto('enviarDeNovo') : doForm('enviar')}
             </button>
           )}
           {acoes.includes('editar') && (

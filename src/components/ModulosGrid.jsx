@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
-import DisciplinaCard from './DisciplinaCard';
+import ModuloCard from './ModuloCard';
 import { IconePesquisa, IconeFechar } from './Icones';
 import { resolverTermos, contar, procurar, nenhumEncontrado } from '@/lib/terminologia';
 import { rotuloAno, rotuloSemestre, rotuloSemestreCurto, AGRUPAMENTOS_PADRAO } from '@/lib/rotulos';
@@ -95,7 +95,7 @@ function GrupoFiltros({ titulo, children }) {
  * os nomes ("Ano", "Piso"), o formato e se estão ligados. Um agrupamento
  * desligado não aparece, mesmo que o módulo tenha o valor preenchido.
  */
-export default function DisciplinasGrid({ modulos: todos, basePath = '', termos = null, agrup = AGRUPAMENTOS_PADRAO }) {
+export default function ModulosGrid({ modulos: todos, basePath = '', termos = null, agrup = AGRUPAMENTOS_PADRAO }) {
   const t = termos ?? resolverTermos();
   const texto = useTranslations('site.programa');
   const comum = useTranslations('comum');
@@ -155,7 +155,7 @@ export default function DisciplinasGrid({ modulos: todos, basePath = '', termos 
   const cartoes = lista => (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {lista.map(m => (
-        <DisciplinaCard key={m.id_modulo} disciplina={m} basePath={basePath} termos={t} />
+        <ModuloCard key={m.id_modulo} modulo={m} basePath={basePath} termos={t} />
       ))}
     </div>
   );

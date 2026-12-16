@@ -159,13 +159,15 @@ export function tipoOficial(nome) {
 export const paraSlug = slugTipo;
 
 /** Endereços que já são páginas do site e não podem ser de uma entidade */
-export const ENDERECOS_RESERVADOS = ['admin', 'api', 'gestor', 'painel', 'pesquisa', 'utilizador', 'login', 'plataforma'];
+export const ENDERECOS_RESERVADOS = ['admin', 'api', 'auth', 'entrar', 'gestor', 'painel', 'pesquisa', 'utilizador', 'login', 'plataforma'];
 
-export function erroEntidade({ nome = '', slug = '' } = {}, texto) {
+/** O tipo é obrigatório: sem tipo, a entidade não tem funções nem termos seus */
+export function erroEntidade({ nome = '', slug = '', tipo = '' } = {}, texto) {
   if (!nome.trim()) return texto('nome');
   const s = paraSlug(slug);
   if (!s) return texto('endereco');
   if (ENDERECOS_RESERVADOS.includes(s)) return texto('reservado', { endereco: s });
+  if (!String(tipo ?? '').trim()) return texto('tipo');
   return null;
 }
 

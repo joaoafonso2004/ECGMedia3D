@@ -54,7 +54,7 @@ describe('Links do email: a rota existe e o registo aponta para ela', () => {
   });
 
   it('o registo e a mudança de email voltam por /auth/callback', () => {
-    assert.match(readFileSync(join(APP, 'admin', 'login', 'page.js'), 'utf8'), /\/auth\/callback/);
+    assert.match(readFileSync(join(APP, 'entrar', 'page.js'), 'utf8'), /\/auth\/callback/);
     assert.match(readFileSync(join(APP, 'painel', 'perfil', 'page.js'), 'utf8'), /\/auth\/callback\?next=\/painel\/perfil/);
   });
 });

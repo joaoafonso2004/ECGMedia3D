@@ -28,14 +28,14 @@ export async function proxy(request) {
   const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  // Redireciona para login se não autenticado e tenta aceder a /admin/* ou ao painel
-  const protegida = (pathname.startsWith('/admin') && pathname !== '/admin/login') || pathname.startsWith('/painel');
+  // Sem sessão, o painel (e os links antigos de /admin) levam à entrada
+  const protegida = pathname.startsWith('/admin') || pathname.startsWith('/painel');
   if (!user && protegida) {
-    return NextResponse.redirect(new URL('/admin/login', request.url));
+    return NextResponse.redirect(new URL('/entrar', request.url));
   }
 
   // Quem já tem sessão e abre a entrada vai para o painel
-  if (user && pathname === '/admin/login') {
+  if (user && pathname === '/entrar') {
     return NextResponse.redirect(new URL('/painel', request.url));
   }
 
@@ -43,5 +43,5 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/painel', '/painel/:path*'],
+  matcher: ['/entrar', '/admin/:path*', '/painel', '/painel/:path*'],
 };

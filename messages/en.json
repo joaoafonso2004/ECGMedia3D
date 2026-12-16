@@ -19,46 +19,46 @@
   },
   "site": {
     "meta": {
-      "geral": "Project platform of the ECGM degree, with 3D viewing",
-      "inicio": "3D viewing platform for Computer Graphics and Multimedia Engineering projects"
+      "geral": "3D viewing platform for schools, hospitals, companies and other entities",
+      "inicio": "3D models, videos and work from schools, hospitals, companies and other entities, each organised in its own way."
     },
     "cabecalho": {
       "principal": "Main",
       "inicio": "Home",
-      "instituicoes": "Institutions",
+      "entidades": "Entities",
       "comoFunciona": "How it works",
       "procurar": "Search projects, authors…",
       "painel": "Dashboard",
       "entrar": "Sign in"
     },
     "rodape": {
-      "descricao": "3D viewing platform for Computer Graphics and Multimedia Engineering projects.",
+      "descricao": "3D viewing platform for schools, hospitals, companies and other entities.",
       "explorar": "Explore",
-      "instituicoes": "Institutions",
+      "entidades": "Entities",
       "comoFunciona": "How it works",
       "plataforma": "Platform",
       "entrar": "Sign in",
-      "universidade": "Polytechnic University of Viana do Castelo"
+      "credito": "Developed at the Polytechnic University of Viana do Castelo"
     },
     "inicio": {
-      "escola": "UNIPVC · School of Technology and Management",
-      "titulo": "Computer Graphics and Multimedia Engineering projects",
-      "descricao": "3D models, animations and multimedia work by students and teachers, organised by course and project.",
-      "procurar": "Projects, courses or authors",
+      "etiqueta": "3D viewing platform",
+      "titulo": "3D models and videos, organised by entity",
+      "descricao": "Schools, hospitals, companies and other entities show their 3D work here. Each one organises it with its own words: courses at a school, services at a hospital, teams at a company.",
+      "procurar": "Projects, works or authors",
       "pesquisar": "Search",
-      "atalhos": "Or see the <instituicoes>institutions</instituicoes> and <como>how the platform works</como>.",
+      "atalhos": "Or see the <entidades>entities</entidades> and <como>how the platform works</como>.",
       "numeros": "Platform figures",
-      "instituicoes": {
-        "titulo": "Institutions",
-        "descricao": "Choose an institution to see its programmes.",
-        "erro": "The institutions could not be loaded.",
-        "vazio": "There are no institutions yet."
+      "entidades": {
+        "titulo": "Entities",
+        "descricao": "Choose an entity to see what it has published.",
+        "erro": "The entities could not be loaded.",
+        "vazio": "There are no entities yet."
       },
       "como": {
         "titulo": "How it works",
         "explorar": {
           "titulo": "Explore",
-          "texto": "The pages follow the structure of the institution: institution, programme, module and project."
+          "texto": "Each entity organises what it publishes in four levels. The type of entity gives them their names: a school has degrees and courses, a hospital has departments and services."
         },
         "ver": {
           "titulo": "View in 3D",
@@ -66,12 +66,12 @@
         },
         "publicar": {
           "titulo": "Publish",
-          "texto": "The student submits the work and the course teacher approves or rejects it. Both get a notification in real time, and only approved work appears on the public site."
+          "texto": "Members submit their work. When the entity requires approval, a manager approves or rejects it, and both are notified straight away. Only approved work appears on the public site."
         }
       },
       "area": {
-        "titulo": "Student and teacher area",
-        "texto": "Students submit their work. Teachers manage their courses and approve what becomes public.",
+        "titulo": "Members’ area",
+        "texto": "Members submit work and make videos with the 3D models. Managers organise the structure, the people and what becomes public.",
         "entrar": "Sign in to the platform"
       }
     },
@@ -143,19 +143,17 @@
     },
     "pesquisa": {
       "titulo": "Search",
-      "descricao": "Search across all institutions: projects, student work, courses, authors and programmes.",
-      "procurar": "Projects, courses, authors…",
+      "descricao": "Search across all entities: projects, works, authors, programmes and modules (the courses of a school, the services of a hospital…).",
+      "procurar": "Projects, works, authors…",
       "aPesquisar": "Searching",
       "tipo": "Result type",
       "grupos": {
         "tudo": "All",
         "projetos": "Projects",
-        "disciplinas": "Courses",
+        "modulos": "Modules",
         "autores": "Authors",
         "programas": "Programmes"
       },
-      "projeto": "Project",
-      "trabalhoDeAluno": "Student work",
       "por": "by <autor></autor>",
       "trabalhos": "{n, plural, one {# work} other {# works}}",
       "eMais": "and {n} more",
@@ -164,7 +162,7 @@
       "experimente": "Try",
       "minimo": "Type at least 2 letters.",
       "semResultados": "No results for “{termo}”.",
-      "outraPalavra": "Try another word, or the name of a course or an author.",
+      "outraPalavra": "Try another word, or the name of a project or an author.",
       "resultados": "{n, plural, one {# result} other {# results}} for {termo}"
     },
     "erros": {
@@ -183,8 +181,8 @@
       "voltar": "Back to the site",
       "entrar": "Sign in",
       "criarConta": "Create account",
-      "textoEntrar": "Sign in to submit your work or manage your course.",
-      "textoCriar": "New accounts are student accounts. Managers are added by the administrator.",
+      "textoEntrar": "Sign in to submit work, make videos or manage your entity.",
+      "textoCriar": "After you create your account, ask whoever manages your entity to add you as a member. They give you your role.",
       "escolher": "Choose between signing in and creating an account",
       "nome": "Name",
       "nomeExemplo": "Your full name",
@@ -375,6 +373,7 @@
       "erroApagar": "It could not be deleted.",
       "avisos": {
         "enviadoEm": "“{titulo}” was submitted for approval in {modulo}.",
+        "publicadoEm": "“{titulo}” was published in {modulo}.",
         "enviado": "“{titulo}” was submitted for approval.",
         "cancelado": "“{titulo}” is no longer awaiting approval: it is personal again.",
         "apagado": "“{titulo}” was deleted.",
@@ -406,13 +405,23 @@
         "escolheFicheiro": "Choose a file to see it here before you submit.",
         "dicaRodar": "Drag with the mouse to rotate the model.",
         "aoEnviar": "When you submit, whoever approves in that {modulo} gets a notification, and the {trabalho} stays pending until there is a decision.",
+        "aoPublicar": "As you approve in that {modulo}, the {trabalho} does not wait: it goes public on the {modulo} page straight away.",
         "guardarPessoal": "Save as personal",
         "enviar": "Submit for approval",
-        "aEnviar": "Submitting…"
+        "aEnviar": "Submitting…",
+        "publicar": "Publish",
+        "aPublicar": "Publishing…",
+        "estudio": "Cover studio",
+        "estudioAjuda": "The model’s cover is taken in this studio, as in the videos.",
+        "aTirarCapa": "Taking the cover…",
+        "capaFalhou": "The cover could not be taken in this browser. The work will have no cover.",
+        "verCapa": "Cover",
+        "verModelo": "Rotate the model"
       },
       "detalhe": {
         "explicacao": {
           "pessoal": "Only you can see the {trabalho}. When it is ready, submit it for approval.",
+          "pessoalPublicar": "Only you can see the {trabalho}. When it is ready, publish it.",
           "pendente": "It is waiting for a decision from whoever approves in the {modulo}. It can't be changed while it waits; if you need to, withdraw it.",
           "aprovado": "It is public on the {modulo} page. To change it, remove it first.",
           "rejeitado": "Fix what is missing and submit it again."
@@ -421,6 +430,7 @@
         "motivoNaNotificacao": "see the notification you received.",
         "semMotivo": "none was given.",
         "enviarPara": "Submit to {modulo}",
+        "publicarEm": "Publish in {modulo}",
         "confirmarEnvio": "Confirm submission",
         "enviarDeNovo": "Submit again",
         "cancelarPedido": "Withdraw"
@@ -450,7 +460,20 @@
       "naoApagado": "The file could not be deleted.",
       "semSessao": "You need to sign in.",
       "semEndereco": "The file URL is missing.",
-      "naoPodesApagar": "You can't delete this file."
+      "naoPodesApagar": "You can't delete this file.",
+      "estudios": {
+        "claro": "Light",
+        "betao": "Concrete and light",
+        "escuro": "Dark glass",
+        "cor": "Colour",
+        "foco": "Spotlight",
+        "post": "Out of the post"
+      },
+      "post": {
+        "texto": "Your text here",
+        "gostos": "1,248 likes",
+        "hora": "2 HOURS AGO"
+      }
     },
     "biblioteca": {
       "descricao": "The approved {trabalhos} in the {modulos} of this {entidade}. They are the same ones shown on the site, on each {modulo} page.",
@@ -514,7 +537,7 @@
         "conteudo_removido": "Removed"
       },
       "textos": {
-        "umAutor": "A student",
+        "umAutor": "Someone",
         "submissao_pendente": {
           "titulo": "New approval request",
           "mensagem": "{autor} submitted \"{trabalho}\"{comModulo, select, sim { in {modulo}} other {}}."
@@ -627,7 +650,8 @@
       "endereco": "Enter the address (letters, numbers and hyphens).",
       "reservado": "The address /{endereco} is already a page of the site. Choose another one.",
       "termo": "Enter the singular and the plural.",
-      "termoLongo": "Use at most {n} letters."
+      "termoLongo": "Use at most {n} letters.",
+      "tipo": "Choose the entity type."
     },
     "membros": {
       "descricao": "Who is in {entidade} and what they can do.",
@@ -729,9 +753,9 @@
       "temLogo": "Has a 3D logo",
       "logo": "3D logo",
       "apagarTexto": "{modulos} and their {projetos} are deleted too. {trabalhos} already submitted stay with whoever made them. This cannot be undone.",
-      "codigoAjuda": "For example, ECGM.",
+      "codigoAjuda": "A short acronym. It appears in the page address.",
       "tipo": "Type",
-      "tipoAjuda": "For example, bachelor's degree.",
+      "tipoAjuda": "Optional, to tell them apart (for example, bachelor’s and master’s at a school).",
       "soGlb": "The logo must be a GLB model.",
       "semPermissaoLogo": "You don't have permission to change the logo.",
       "logoGuardado": "Logo saved.",
@@ -806,7 +830,7 @@
       "enderecoAjuda": "The site will be at /{endereco}. Changing the address breaks old links.",
       "tipo": "Organisation type",
       "tipoAjuda": "The type sets the terms, the roles and the parts that are turned on. It can only be changed when no roles are assigned.",
-      "semTipo": "No type",
+      "semTipo": "Choose a type…",
       "soAdmin": "Only the platform administrator can change the address (/{endereco}) and the type{comTipo, select, sim { ({tipo})} other {}}.",
       "jaHaEndereco": "There is already another organisation with this address.",
       "semPermissao": "You don't have permission to change these details.",

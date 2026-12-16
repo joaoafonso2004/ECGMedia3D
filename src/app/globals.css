@@ -119,3 +119,23 @@ body {
   font-family: var(--font-geist-sans, Arial, Helvetica, sans-serif);
   -webkit-font-smoothing: antialiased;
 }
+
+/* As amostras dos estúdios da capa (a cor do palco de cada um) */
+@utility estudio-claro {
+  background: radial-gradient(circle at 35% 30%, #fbf8f2, #d9d2c4);
+}
+@utility estudio-betao {
+  background: linear-gradient(135deg, #f3d9a8 0 30%, #8d877d 30% 55%, #5d5850 55%);
+}
+@utility estudio-escuro {
+  background: radial-gradient(circle at 40% 30%, #4b5563, #0f1115 70%);
+}
+@utility estudio-cor {
+  background: linear-gradient(135deg, #c9785c 0 45%, #b8644a 45%);
+}
+@utility estudio-post {
+  background: linear-gradient(90deg, #0f4e55 0 28%, #f1efe9 28% 72%, #0f4e55 72%);
+}
+@utility estudio-foco {
+  background: radial-gradient(circle at 50% 38%, #f1dcb4 0 20%, #2a2722 34%, #050505 60%);
+}

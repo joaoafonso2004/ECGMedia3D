@@ -10,12 +10,16 @@
  *   2. movimentos — os que se repetem (rodar, flutuar, orbitar…), tantos quantos se quiser;
  *   3. fórmulas   — contas com o tempo, para qualquer caminho que não exista feito.
  *
+ * Numa cena pronta (`estudio`), o vídeo é um dos estúdios do Blender com o
+ * primeiro modelo da cena: a câmara, a luz e o movimento são do estúdio.
+ *
  * Tudo o que vem de fora (um ficheiro de cena, o assistente) passa pelas
  * funções "normalizar", que só deixam entrar o que existe e dentro dos limites.
  */
 
 import { FICHEIROS, FORMATOS, FPS_POSSIVEIS, RESOLUCOES, aspetoDe } from './criadorVideo.js';
 import { MAX_FORMULA, calcular, erroDaFormula } from './formula.js';
+import { CORES_DO_PAPEL, estudioDisponivel } from './estudios/lista.js';
 
 /* ─── Medidas da cena ──────────────────────────────────────────── */
 
@@ -202,6 +206,7 @@ export const CENA_INICIAL = {
   ambiente: { cor: '#0b0904', cor2: null, luz: 'estudio', intensidade: 1, chao: 'nenhum', alturaChao: -3, particulas: 'nenhumas' },
   camara: CAMARA_INICIAL,
   objetos: [],
+  estudio: null, // a cena pronta: { id, cor, nome, texto }, ou null na cena livre
 };
 
 /** Um objeto novo, completo. `dados` traz pelo menos o tipo: 'modelo', 'texto' ou 'forma' */
@@ -606,6 +611,18 @@ export function normalizarVideo(entrada) {
 export const TIPOS_DE_OBJETO = ['modelo', 'texto', 'forma'];
 
 /** Uma cena inteira, vinda de um ficheiro; null se não for uma cena */
+/** A cena pronta em que o vídeo é feito (um estúdio de estudios/lista.js), ou null para a cena livre */
+export function normalizarEstudio(e) {
+  if (!ehObjeto(e) || !estudioDisponivel(e.id)) return null;
+  const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  return {
+    id: e.id,
+    cor: Object.hasOwn(CORES_DO_PAPEL, e.cor) ? e.cor : 'terracota', // o papel do estúdio Cor
+    nome: texto(e.nome, 30),    // o nome e o texto do post (Sai do post); vazios, ficam os de origem
+    texto: texto(e.texto, 120),
+  };
+}
+
 export function normalizarCena(entrada) {
   if (!ehObjeto(entrada) || !Array.isArray(entrada.objetos)) return null;
   const objetos = [];
@@ -619,5 +636,6 @@ export function normalizarCena(entrada) {
     ambiente: normalizarAmbiente(entrada.ambiente),
     camara: normalizarCamara(entrada.camara),
     objetos,
+    estudio: normalizarEstudio(entrada.estudio),
   };
 }

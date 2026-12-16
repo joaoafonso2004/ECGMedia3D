@@ -79,7 +79,7 @@ function Vazio({ children }) {
  * (trabalhos dos alunos aprovados pelo gestor). Cada trabalho abre em ecrã inteiro.
  * `abrirId` (?ver=<id>, vindo da pesquisa) abre logo esse trabalho.
  */
-export default function GaleriaDisciplina({ projetos = [], comunidade = [], base = '', abrirId = null, termos = null }) {
+export default function GaleriaModulo({ projetos = [], comunidade = [], base = '', abrirId = null, termos = null }) {
   const t = termos ?? resolverTermos();
   const texto = useTranslations('site.modulo');
   const comum = useTranslations('comum');

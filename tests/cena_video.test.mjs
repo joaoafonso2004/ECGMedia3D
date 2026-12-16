@@ -10,10 +10,11 @@ import assert from 'node:assert/strict';
 import {
   ALTURA_CENA, CAMARA_INICIAL, CANAIS, CENA_INICIAL, DISTANCIA, LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, comChao, separaPecas,
   estadoDaCamara, estadoDoObjeto, marcarPonto, moverPonto, mudarItem, mudarValores, normalizarAmbiente, normalizarCamara, normalizarCena,
-  normalizarMovimento, normalizarObjeto, normalizarVideo, novoObjeto, pontoEm, proximoId, tamanhoDoModelo, tirarPonto, unidadesPorPixel,
+  normalizarEstudio, normalizarMovimento, normalizarObjeto, normalizarVideo, novoObjeto, pontoEm, proximoId, tamanhoDoModelo, tirarPonto,
+  unidadesPorPixel,
 } from '../src/lib/cenaVideo.js';
 import {
-  CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto,
+  CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto, semCenaPronta,
 } from '../src/lib/cenasProntas.js';
 
 const perto = (a, b, msg = '') => assert.ok(Math.abs(a - b) < 1e-6, `${msg} ${a} ≠ ${b}`);
@@ -308,8 +309,11 @@ describe('Cena: validar o que vem de fora', () => {
   });
 
   it('uma cena guardada abre igual', () => {
-    const cena = comCenaPronta({ ...CENA_INICIAL, formato: '9:16', objetos: [objeto()] }, 'danca');
-    assert.deepEqual(normalizarCena(JSON.parse(JSON.stringify(cena))), cena);
+    const livre = { ...CENA_INICIAL, formato: '9:16', objetos: [objeto({ x: 2 }), novoObjeto({ tipo: 'texto' }, 'o2')] };
+    assert.deepEqual(normalizarCena(JSON.parse(JSON.stringify(livre))), livre);
+    const pronta = comCenaPronta(livre, 'post');
+    const comTexto = { ...pronta, estudio: normalizarEstudio({ ...pronta.estudio, nome: 'ecgm', texto: 'Novo trabalho' }) };
+    assert.deepEqual(normalizarCena(JSON.parse(JSON.stringify(comTexto))), comTexto);
   });
 
   it('um ficheiro que não é uma cena é recusado, e uma cena estragada abre com o que se aproveita', () => {
@@ -364,21 +368,40 @@ describe('Cena: pontos de partida', () => {
     perto(estadoDaCamara(c, 8, VIDEO).angulo, 360);
   });
 
-  it('cada cena pronta usa os modelos da pessoa e mantém o formato', () => {
+  it('cada cena pronta é um estúdio com o modelo da pessoa, e mantém o formato', () => {
+    assert.ok(CENAS_PRONTAS.length >= 6);
     for (const { valor, duracao } of CENAS_PRONTAS) {
       const nova = comCenaPronta(cena, valor, { selecao: 'o1', biblioteca: BIBLIOTECA });
       assert.equal(nova.formato, '9:16');
-      assert.ok(nova.duracao >= duracao);
-      assert.ok(nova.objetos.length >= 2 && nova.objetos.length <= LIMITES.objetos, valor);
-      assert.equal(new Set(nova.objetos.map(o => o.id)).size, nova.objetos.length, 'sem números repetidos');
-      assert.ok(nova.objetos.some(o => o.fonte?.id === 7), valor);
+      assert.equal(nova.duracao, duracao);
+      assert.equal(nova.estudio.id, valor);
+      assert.deepEqual(nova.objetos.map(o => [o.id, o.fonte.id]), [['o1', 7]], 'só o modelo fica, já sem movimento');
+      assert.equal(nova.objetos[0].x, 0);
     }
-    const planetas = comCenaPronta(cena, 'planetas', { selecao: 'o1', biblioteca: BIBLIOTECA });
-    assert.deepEqual(planetas.objetos.map(o => o.fonte.id), [7, 8, 9], 'sem repetir modelos');
+    const vazia = comCenaPronta(CENA_INICIAL, 'foco', { biblioteca: BIBLIOTECA });
+    assert.equal(vazia.objetos[0].fonte.id, 7, 'sem modelo na cena, usa o primeiro da biblioteca');
+  });
+
+  it('a cor do papel e o texto do post ficam ao trocar de estúdio, e volta-se à cena livre', () => {
+    const cor = comCenaPronta(cena, 'cor');
+    const salva = { ...cor, estudio: normalizarEstudio({ ...cor.estudio, cor: 'salva', texto: '  Olá  ' }) };
+    const post = comCenaPronta(salva, 'post');
+    assert.deepEqual(post.estudio, { id: 'post', cor: 'salva', nome: '', texto: 'Olá' });
+    const livre = semCenaPronta(post);
+    assert.equal(livre.estudio, null);
+    assert.deepEqual(livre.objetos, post.objetos);
+    assert.equal(semCenaPronta(cena), cena);
+  });
+
+  it('um estúdio que não existe, ou uma cor que não existe, não entram', () => {
+    for (const lixo of [null, 'foco', {}, { id: 'discoteca' }]) assert.equal(normalizarEstudio(lixo), null);
+    assert.deepEqual(normalizarEstudio({ id: 'cor', cor: 'roxo', nome: 4, texto: 'x'.repeat(300) }),
+      { id: 'cor', cor: 'terracota', nome: '', texto: 'x'.repeat(120) });
+    assert.equal(normalizarCena({ objetos: [], estudio: { id: 'nada' } }).estudio, null);
   });
 
   it('sem modelos, a cena fica como estava', () => {
-    assert.equal(comCenaPronta(CENA_INICIAL, 'danca', {}), CENA_INICIAL);
+    assert.equal(comCenaPronta(CENA_INICIAL, 'foco', {}), CENA_INICIAL);
     assert.equal(comCenaPronta(cena, 'outra', {}), cena);
   });
 

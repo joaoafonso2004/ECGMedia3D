@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
 import { tradutor } from './mensagens.mjs';
 import {
-  trabalhosDaEntidade, contarPorEstado, ordenar, acoesDoTrabalho, tipoDoFicheiro, ACEITES,
+  trabalhosDaEntidade, contarPorEstado, ordenar, acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, ACEITES,
   aceites, erroDoFicheiro as erroTraduzido, LIMITE_MB,
 } from '../src/lib/trabalhos.js';
 
@@ -97,6 +97,33 @@ describe('Os meus trabalhos: o que o autor pode mudar', () => {
     assert.deepEqual(await estado(id), { titulo: 'Iluminação v2', url: 'https://ficheiros.exemplo/v2.glb', status: 'pendente' });
   });
 
+  it('quem aprova no módulo publica o seu trabalho logo, sem pedir aprovação a ninguém', async () => {
+    const inserir = (uid, titulo, status, idModulo) => como(uid,
+      `insert into media_items (titulo, url, tipo, status, id_autor, id_modulo)
+       values ($1, 'https://ficheiros.exemplo/p.glb', 'modelo3d', $2, $3, ${idModulo}) returning id_media_items`,
+      [titulo, status, uid]).then(r => r.rows[0].id_media_items);
+
+    const novo = await inserir(PROF, 'Exemplo do professor', 'aprovado', M1);
+    assert.equal((await estado(novo)).status, 'aprovado');
+
+    // Um pessoal também se publica de uma vez, e fica registado quem o publicou
+    const pessoal = await inserir(PROF, 'Rascunho do professor', 'pessoal', 'null');
+    await como(PROF, `update media_items set status = 'aprovado', id_modulo = ${M1} where id_media_items = $1`, [pessoal]);
+    assert.deepEqual(await um(`select status, decidido_por from media_items where id_media_items = $1`, [pessoal]),
+      { status: 'aprovado', decidido_por: PROF });
+
+    assert.equal(await valor(`select count(*)::int from notificacoes where id_media_items in ($1, $2)`, [novo, pessoal]), 0,
+      'ninguém recebe um pedido de aprovação');
+  });
+
+  it('quem só submete não publica o seu trabalho sem aprovação', async () => {
+    assert.equal(await tenta(ALUNA, `insert into media_items (titulo, url, tipo, status, id_autor, id_modulo)
+      values ('Atalho', 'https://ficheiros.exemplo/x.glb', 'modelo3d', 'aprovado', $1, ${M1})`, [ALUNA]), false);
+    const id = await novo('Também não por aqui');
+    assert.equal(await tenta(ALUNA, `update media_items set status = 'aprovado', id_modulo = ${M1} where id_media_items = $1`, [id]), false);
+    assert.equal((await estado(id)).status, 'pessoal');
+  });
+
   it('o autor apaga o seu; um colega não mexe nem apaga', async () => {
     const id = await novo('Para apagar');
     assert.equal(await tenta(COLEGA, `update media_items set titulo = 'Meu' where id_media_items = $1`, [id]), false);
@@ -138,6 +165,13 @@ describe('Os meus trabalhos: a página', () => {
     assert.deepEqual(acoesDoTrabalho({ status: 'pendente' }, { podeSubmeter: true }), ['cancelar']);
     assert.deepEqual(acoesDoTrabalho({ status: 'aprovado' }, { podeSubmeter: true }), ['retirar']);
     assert.deepEqual(acoesDoTrabalho({ status: null }), []);
+  });
+
+  it('enviar para um módulo onde a pessoa aprova publica logo; nos outros, fica pendente', () => {
+    assert.equal(estadoAoEnviar(1, [1, 2]), 'aprovado');
+    assert.equal(estadoAoEnviar('2', [1, 2]), 'aprovado', 'o módulo escolhido no formulário vem em texto');
+    assert.equal(estadoAoEnviar(3, [1, 2]), 'pendente');
+    assert.equal(estadoAoEnviar(1), 'pendente');
   });
 
   it('o tipo vem da extensão do ficheiro', () => {

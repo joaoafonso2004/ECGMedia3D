@@ -147,7 +147,7 @@ function FormNova({ tipos, onClose, onCriada }) {
     const problema = erroEntidade(campos, validar);
     if (problema) { setErro(problema); return; }
     setAGuardar(true);
-    const linha = { nome: campos.nome.trim(), slug: paraSlug(campos.slug), tipo: campos.tipo || null };
+    const linha = { nome: campos.nome.trim(), slug: paraSlug(campos.slug), tipo: campos.tipo };
     const { data, error } = await createSupabaseBrowser().from('entidade').insert(linha).select('id_entidade, nome, slug');
     if (error || !data?.length) {
       setErro(error?.code === '23505' ? 'Já há uma entidade com este endereço.' : error?.message ?? 'Não foi possível criar.');
@@ -168,7 +168,6 @@ function FormNova({ tipos, onClose, onCriada }) {
         </Campo>
         <Campo rotulo="Tipo de entidade" htmlFor="ne-tipo" ajuda="O tipo dá os termos, as funções e as partes do painel.">
           <select id="ne-tipo" value={campos.tipo} onChange={mudar('tipo')} className={inputCls}>
-            <option value="">Sem tipo</option>
             {tipos.map(t => <option key={t.slug} value={t.slug}>{t.nome}</option>)}
           </select>
         </Campo>

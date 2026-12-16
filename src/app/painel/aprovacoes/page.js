@@ -19,6 +19,7 @@ import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { erroDaBase } from '@/lib/erros';
+import { juntarCapas } from '@/lib/capas';
 import { usePainel } from '../PainelContexto';
 import { Estado, Miniatura, useData } from '@/components/painel/Trabalho';
 import { Confirmar } from '@/components/painel/Pagina';
@@ -76,7 +77,7 @@ async function buscar({ idEntidade, papel, superadmin }) {
   const numeros = Object.fromEntries((membros ?? []).filter(m => m.identificador).map(m => [m.id_utilizador, m.identificador]));
 
   // A descrição de cada trabalho (sem a migração 20261206_armazenamento.sql, a coluna ainda não existe e fica sem ela)
-  const itens = r.data ?? [];
+  const { itens } = await juntarCapas(sb, r.data); // as capas dos modelos 3D (migração 20261215_capas_estudio.sql)
   const { data: descricoes } = itens.length
     ? await sb.from('media_items').select('id_media_items, descricao').in('id_media_items', itens.map(i => i.id_media_items))
     : { data: [] };

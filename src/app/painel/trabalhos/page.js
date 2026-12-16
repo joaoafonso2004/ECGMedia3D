@@ -5,7 +5,8 @@
  * Os trabalhos da pessoa nesta entidade (e os pessoais, ainda sem módulo),
  * com o filtro por estado, a ordem e o detalhe de cada um. Um trabalho
  * pessoal ou rejeitado edita-se e envia-se para aprovação; um pendente
- * pode deixar de estar enviado; um aprovado pode ser retirado.
+ * pode deixar de estar enviado; um aprovado pode ser retirado. Num módulo
+ * onde a própria pessoa aprova, o trabalho é publicado logo.
  * Quem pode fazer o quê decide-o a base de dados (proteger_media e
  * bloquear_trabalho_em_decisao); a página só oferece o que faz sentido.
  */
@@ -16,7 +17,7 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { contar, minuscula, novo, osMeus } from '@/lib/terminologia';
 import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
-import { ESTADOS, ORDENS, contarPorEstado, linkNoSite, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
+import { ESTADOS, ORDENS, contarPorEstado, estadoAoEnviar, linkNoSite, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { apagarFicheiro } from '@/lib/envio';
 import { erroDaBase } from '@/lib/erros';
@@ -31,6 +32,7 @@ const COLUNAS = 'id_media_items, titulo, tipo, url, status, id_modulo, created_a
 const OPCIONAIS = [
   { colunas: ', motivo_rejeicao, decidido_em', erro: /motivo_rejeicao|decidido_em/, falta: 'semMigracao' }, // 20261129_motivo_rejeicao.sql
   { colunas: ', descricao', erro: /descricao/, falta: 'semDescricao' },                                    // 20261206_armazenamento.sql
+  { colunas: ', capa_url, estudio', erro: /capa_url|estudio/, falta: 'semCapa' },                           // 20261215_capas_estudio.sql
 ];
 const POR_PAGINA = 12;
 /** Notificações que mudam o estado de um trabalho meu */
@@ -70,8 +72,10 @@ async function buscar({ idEntidade, idUtilizador, papel, superadmin }) {
     modulos: lista,
     itens: trabalhosDaEntidade(r.data ?? [], lista.map(m => m.id_modulo)),
     idsEnvio: modulosOndePode('submeter_trabalhos', papel, lista, superadmin),
+    idsAprovar: modulosOndePode('aprovar_trabalhos', papel, lista, superadmin), // aqui, enviar é publicar
     semMigracao: Boolean(faltas.semMigracao),
     semDescricao: Boolean(faltas.semDescricao),
+    semCapa: Boolean(faltas.semCapa),
   };
 }
 
@@ -161,8 +165,12 @@ export default function PainelMeusTrabalhos() {
     return true;
   }
 
-  const onEnviar = (item, idModulo) => alterar(item, { status: 'pendente', id_modulo: idModulo },
-    mensagemDe('enviadoEm', item, { modulo: moduloDe(idModulo)?.nome ?? minuscula(t.modulo.singular) }));
+  const nomeDoModulo = id => moduloDe(id)?.nome ?? minuscula(t.modulo.singular);
+  const onEnviar = (item, idModulo) => {
+    const status = estadoAoEnviar(idModulo, dados.idsAprovar);
+    return alterar(item, { status, id_modulo: idModulo },
+      mensagemDe(status === 'aprovado' ? 'publicadoEm' : 'enviadoEm', item, { modulo: nomeDoModulo(idModulo) }));
+  };
   const onCancelar = item => alterar(item, { status: 'pessoal' }, mensagemDe('cancelado', item));
   // Retirar e apagar pedem confirmação na janela do site (Confirmar), como nas outras páginas do painel
   const onRetirar = item => setConfirmar({ acao: 'retirar', item });
@@ -182,16 +190,18 @@ export default function PainelMeusTrabalhos() {
     setAviso({ texto: mensagemDe('apagado', item) });
     // Depois da linha: se o ficheiro falhar, só fica um ficheiro sem uso, e não um trabalho sem ficheiro
     apagarFicheiro(item.url).catch(() => {});
+    if (item.capa_url) apagarFicheiro(item.capa_url).catch(() => {});
     setDados(await pedido());
   }
 
   async function onGuardar(valores) {
     const sb = createSupabaseBrowser();
     if (form.item) {
-      const antigo = form.item.url;
+      const { url: antigo, capa_url: capaAntiga } = form.item;
       const ok = await alterar(form.item, valores, mensagemDe('alterado', valores));
       if (!ok) throw new Error(texto('erroGuardar'));
       if (valores.url && antigo && valores.url !== antigo) apagarFicheiro(antigo).catch(() => {}); // o ficheiro trocado
+      if ('capa_url' in valores && capaAntiga && valores.capa_url !== capaAntiga) apagarFicheiro(capaAntiga).catch(() => {});
       setForm(null);
       return;
     }
@@ -200,7 +210,9 @@ export default function PainelMeusTrabalhos() {
     if (error) throw new Error(erroDaBase(error, erros));
     setForm(null);
     setFiltro('todos');
-    setAviso({ texto: mensagemDe(valores.status === 'pendente' ? 'enviado' : 'guardado', valores) });
+    setAviso({ texto: valores.status === 'aprovado'
+      ? mensagemDe('publicadoEm', valores, { modulo: nomeDoModulo(valores.id_modulo) })
+      : mensagemDe(valores.status === 'pendente' ? 'enviado' : 'guardado', valores) });
     setDados(await pedido());
     setAberto(criado.id_media_items);
   }
@@ -340,6 +352,7 @@ export default function PainelMeusTrabalhos() {
             modulo={moduloDe(selecionado.id_modulo)}
             linkSite={linkSite(selecionado)}
             modulosEnvio={modulosEnvio}
+            idsPublicar={dados.idsAprovar}
             semMigracao={dados?.semMigracao}
             aTratar={aTratar}
             onEnviar={onEnviar}
@@ -358,7 +371,9 @@ export default function PainelMeusTrabalhos() {
             termos={t}
             agrup={agrup}
             modulosEnvio={modulosEnvio}
+            idsPublicar={dados.idsAprovar}
             semDescricao={dados?.semDescricao}
+            semCapa={dados?.semCapa}
             onGuardar={onGuardar}
             onFechar={() => setForm(null)}
           />

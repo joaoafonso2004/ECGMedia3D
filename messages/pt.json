@@ -19,46 +19,46 @@
   },
   "site": {
     "meta": {
-      "geral": "Plataforma de projetos do curso ECGM com visualização 3D",
-      "inicio": "Plataforma de visualização 3D dos projetos de Engenharia da Computação Gráfica e Multimédia"
+      "geral": "Plataforma de visualização 3D para escolas, hospitais, empresas e outras entidades",
+      "inicio": "Modelos 3D, vídeos e trabalhos de escolas, hospitais, empresas e outras entidades, cada uma organizada à sua maneira."
     },
     "cabecalho": {
       "principal": "Principal",
       "inicio": "Início",
-      "instituicoes": "Instituições",
+      "entidades": "Entidades",
       "comoFunciona": "Como funciona",
       "procurar": "Pesquisar projetos, autores…",
       "painel": "Painel",
       "entrar": "Entrar"
     },
     "rodape": {
-      "descricao": "Plataforma de visualização 3D dos projetos de Engenharia da Computação Gráfica e Multimédia.",
+      "descricao": "Plataforma de visualização 3D para escolas, hospitais, empresas e outras entidades.",
       "explorar": "Explorar",
-      "instituicoes": "Instituições",
+      "entidades": "Entidades",
       "comoFunciona": "Como funciona",
       "plataforma": "Plataforma",
       "entrar": "Entrar",
-      "universidade": "Universidade Politécnica de Viana do Castelo"
+      "credito": "Desenvolvida na Universidade Politécnica de Viana do Castelo"
     },
     "inicio": {
-      "escola": "UNIPVC · Escola Superior de Tecnologia e Gestão",
-      "titulo": "Projetos de Engenharia da Computação Gráfica e Multimédia",
-      "descricao": "Modelos 3D, animações e trabalhos multimédia de alunos e professores, organizados por disciplina e projeto.",
-      "procurar": "Projetos, disciplinas ou autores",
+      "etiqueta": "Plataforma de visualização 3D",
+      "titulo": "Modelos 3D e vídeos, organizados por entidade",
+      "descricao": "Escolas, hospitais, empresas e outras entidades mostram aqui os seus trabalhos em 3D. Cada uma organiza-os com as suas palavras: disciplinas numa escola, serviços num hospital, equipas numa empresa.",
+      "procurar": "Projetos, trabalhos ou autores",
       "pesquisar": "Pesquisar",
-      "atalhos": "Ou veja as <instituicoes>instituições</instituicoes> e <como>como funciona</como> a plataforma.",
+      "atalhos": "Ou veja as <entidades>entidades</entidades> e <como>como funciona</como> a plataforma.",
       "numeros": "Números da plataforma",
-      "instituicoes": {
-        "titulo": "Instituições",
-        "descricao": "Escolha uma entidade para ver os seus programas.",
-        "erro": "Não foi possível carregar as instituições.",
-        "vazio": "Ainda não há instituições."
+      "entidades": {
+        "titulo": "Entidades",
+        "descricao": "Escolha uma entidade para ver o que publicou.",
+        "erro": "Não foi possível carregar as entidades.",
+        "vazio": "Ainda não há entidades."
       },
       "como": {
         "titulo": "Como funciona",
         "explorar": {
           "titulo": "Explorar",
-          "texto": "A navegação segue a estrutura da instituição: entidade, programa, módulo e projeto."
+          "texto": "Cada entidade organiza o que publica em quatro níveis. O tipo de entidade dá-lhes o nome: numa escola há cursos e disciplinas, num hospital há departamentos e serviços."
         },
         "ver": {
           "titulo": "Ver em 3D",
@@ -66,12 +66,12 @@
         },
         "publicar": {
           "titulo": "Publicar",
-          "texto": "O aluno submete o trabalho e o professor da disciplina aprova ou rejeita. Os dois recebem uma notificação em tempo real e só os trabalhos aprovados aparecem no site público."
+          "texto": "Os membros submetem os trabalhos. Quando a entidade pede aprovação, quem gere aprova ou rejeita, e os dois recebem logo uma notificação. Só o que é aprovado aparece no site público."
         }
       },
       "area": {
-        "titulo": "Área de alunos e professores",
-        "texto": "Os alunos submetem os trabalhos e os professores gerem as suas disciplinas e aprovam o que fica público.",
+        "titulo": "Área de membros",
+        "texto": "Os membros submetem os trabalhos e fazem vídeos com os modelos 3D. Quem gere organiza a estrutura, as pessoas e o que fica público.",
         "entrar": "Entrar na plataforma"
       }
     },
@@ -143,19 +143,17 @@
     },
     "pesquisa": {
       "titulo": "Pesquisa",
-      "descricao": "Procura em todas as instituições: projetos, trabalhos dos alunos, disciplinas, autores e programas.",
-      "procurar": "Projetos, disciplinas, autores…",
+      "descricao": "Procura em todas as entidades: projetos, trabalhos, autores, programas e módulos (as disciplinas de uma escola, os serviços de um hospital…).",
+      "procurar": "Projetos, trabalhos, autores…",
       "aPesquisar": "A pesquisar",
       "tipo": "Tipo de resultado",
       "grupos": {
         "tudo": "Tudo",
         "projetos": "Projetos",
-        "disciplinas": "Disciplinas",
+        "modulos": "Módulos",
         "autores": "Autores",
         "programas": "Programas"
       },
-      "projeto": "Projeto",
-      "trabalhoDeAluno": "Trabalho de aluno",
       "por": "por <autor></autor>",
       "trabalhos": "{n, plural, one {# trabalho} other {# trabalhos}}",
       "eMais": "e mais {n}",
@@ -164,7 +162,7 @@
       "experimente": "Experimente",
       "minimo": "Escreva pelo menos 2 letras.",
       "semResultados": "Sem resultados para “{termo}”.",
-      "outraPalavra": "Experimente outra palavra, o nome de uma disciplina ou de um autor.",
+      "outraPalavra": "Experimente outra palavra, ou o nome de um projeto ou de um autor.",
       "resultados": "{n, plural, one {# resultado} other {# resultados}} para {termo}"
     },
     "erros": {
@@ -183,8 +181,8 @@
       "voltar": "Voltar ao site",
       "entrar": "Entrar",
       "criarConta": "Criar conta",
-      "textoEntrar": "Entra para submeteres trabalhos ou gerires a tua disciplina.",
-      "textoCriar": "As contas novas são de aluno. Os gestores são criados pelo administrador.",
+      "textoEntrar": "Entra para submeteres trabalhos, fazeres vídeos ou gerires a tua entidade.",
+      "textoCriar": "Depois de criares a conta, pede a quem gere a tua entidade que te junte como membro. É essa pessoa que te dá a função.",
       "escolher": "Escolher entre entrar e criar conta",
       "nome": "Nome",
       "nomeExemplo": "O teu nome completo",
@@ -375,6 +373,7 @@
       "erroApagar": "Não foi possível apagar.",
       "avisos": {
         "enviadoEm": "«{titulo}» {genero, select, f {foi enviada} other {foi enviado}} para aprovação em {modulo}.",
+        "publicadoEm": "«{titulo}» {genero, select, f {foi publicada} other {foi publicado}} em {modulo}.",
         "enviado": "«{titulo}» {genero, select, f {foi enviada} other {foi enviado}} para aprovação.",
         "cancelado": "«{titulo}» já não está à espera de aprovação: voltou a ser pessoal.",
         "apagado": "«{titulo}» {genero, select, f {foi apagada} other {foi apagado}}.",
@@ -406,13 +405,23 @@
         "escolheFicheiro": "Escolhe um ficheiro para o veres aqui antes de enviar.",
         "dicaRodar": "Roda com o rato para rodar o modelo.",
         "aoEnviar": "Ao enviar, quem aprova {generoModulo, select, f {nessa} other {nesse}} {modulo} recebe uma notificação, e {genero, select, f {a} other {o}} {trabalho} fica pendente até haver decisão.",
+        "aoPublicar": "Como aprovas {generoModulo, select, f {nessa} other {nesse}} {modulo}, {genero, select, f {a} other {o}} {trabalho} não fica à espera: fica logo {genero, select, f {pública} other {público}} na página {generoModulo, select, f {da} other {do}} {modulo}.",
         "guardarPessoal": "Guardar como pessoal",
         "enviar": "Enviar para aprovação",
-        "aEnviar": "A enviar…"
+        "aEnviar": "A enviar…",
+        "publicar": "Publicar",
+        "aPublicar": "A publicar…",
+        "estudio": "Estúdio da capa",
+        "estudioAjuda": "A capa do modelo é tirada neste estúdio, como nos vídeos.",
+        "aTirarCapa": "A tirar a capa…",
+        "capaFalhou": "Não foi possível tirar a capa neste browser. O trabalho fica sem capa.",
+        "verCapa": "Capa",
+        "verModelo": "Rodar o modelo"
       },
       "detalhe": {
         "explicacao": {
           "pessoal": "Só tu vês {genero, select, f {a} other {o}} {trabalho}. Quando estiver {genero, select, f {pronta, envia-a} other {pronto, envia-o}} para aprovação.",
+          "pessoalPublicar": "Só tu vês {genero, select, f {a} other {o}} {trabalho}. Quando estiver {genero, select, f {pronta, publica-a} other {pronto, publica-o}}.",
           "pendente": "Está à espera da decisão de quem aprova {generoModulo, select, f {na} other {no}} {modulo}. Enquanto espera, não se pode mudar; se precisares, cancela o envio.",
           "aprovado": "Está {genero, select, f {pública} other {público}} na página {generoModulo, select, f {da} other {do}} {modulo}. Para {genero, select, f {a mudares, retira-a} other {o mudares, retira-o}} primeiro.",
           "rejeitado": "Corrige o que falta e envia de novo."
@@ -421,6 +430,7 @@
         "motivoNaNotificacao": "vê a notificação que recebeste.",
         "semMotivo": "não foi indicado.",
         "enviarPara": "Enviar para {modulo}",
+        "publicarEm": "Publicar em {modulo}",
         "confirmarEnvio": "Confirmar envio",
         "enviarDeNovo": "Enviar de novo",
         "cancelarPedido": "Cancelar o envio"
@@ -450,7 +460,20 @@
       "naoApagado": "Não foi possível apagar o ficheiro.",
       "semSessao": "É preciso iniciar sessão.",
       "semEndereco": "URL do ficheiro em falta.",
-      "naoPodesApagar": "Não podes apagar este ficheiro."
+      "naoPodesApagar": "Não podes apagar este ficheiro.",
+      "estudios": {
+        "claro": "Claro",
+        "betao": "Betão e luz",
+        "escuro": "Vidro escuro",
+        "cor": "Cor",
+        "foco": "Foco",
+        "post": "Sai do post"
+      },
+      "post": {
+        "texto": "O teu texto aqui",
+        "gostos": "1.248 gostos",
+        "hora": "HÁ 2 HORAS"
+      }
     },
     "biblioteca": {
       "descricao": "{genero, select, f {As} other {Os}} {trabalhos} {genero, select, f {aprovadas} other {aprovados}} {generoModulo, select, f {nas} other {nos}} {modulos} {generoEntidade, select, f {desta} other {deste}} {entidade}. São {genero, select, f {as mesmas} other {os mesmos}} que aparecem no site, na página de cada {modulo}.",
@@ -514,7 +537,7 @@
         "conteudo_removido": "Removido"
       },
       "textos": {
-        "umAutor": "Um aluno",
+        "umAutor": "Alguém",
         "submissao_pendente": {
           "titulo": "Novo pedido de aprovação",
           "mensagem": "{autor} submeteu \"{trabalho}\"{comModulo, select, sim { em {modulo}} other {}}."
@@ -627,7 +650,8 @@
       "endereco": "Escreve o endereço (letras, números e hífenes).",
       "reservado": "O endereço /{endereco} já é uma página do site. Escolhe outro.",
       "termo": "Escreve o singular e o plural.",
-      "termoLongo": "Usa no máximo {n} letras."
+      "termoLongo": "Usa no máximo {n} letras.",
+      "tipo": "Escolhe o tipo de entidade."
     },
     "membros": {
       "descricao": "Quem está em {entidade} e o que pode fazer.",
@@ -729,9 +753,9 @@
       "temLogo": "Tem logo 3D",
       "logo": "Logo 3D",
       "apagarTexto": "Também se apagam {modulos} e {generoProjeto, select, f {as suas} other {os seus}} {projetos}. {trabalhos} já {genero, select, f {enviadas} other {enviados}} ficam com quem {genero, select, f {as} other {os}} fez. Não se pode desfazer.",
-      "codigoAjuda": "Por exemplo, ECGM.",
+      "codigoAjuda": "Uma sigla curta. Aparece no endereço da página.",
       "tipo": "Tipo",
-      "tipoAjuda": "Por exemplo, licenciatura.",
+      "tipoAjuda": "Opcional, para os distinguir (por exemplo, licenciatura e mestrado numa escola).",
       "soGlb": "O logo tem de ser um modelo GLB.",
       "semPermissaoLogo": "Não tens permissão para mudar o logo.",
       "logoGuardado": "Logo guardado.",
@@ -806,7 +830,7 @@
       "enderecoAjuda": "O site fica em /{endereco}. Mudar o endereço parte os links antigos.",
       "tipo": "Tipo de entidade",
       "tipoAjuda": "O tipo dá os termos, as funções e as partes ligadas. Só se muda sem funções atribuídas.",
-      "semTipo": "Sem tipo",
+      "semTipo": "Escolhe um tipo…",
       "soAdmin": "O endereço (/{endereco}) e o tipo{comTipo, select, sim { ({tipo})} other {}} só os muda o administrador da plataforma.",
       "jaHaEndereco": "Já há outra entidade com este endereço.",
       "semPermissao": "Não tens permissão para mudar estes dados.",

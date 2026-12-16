@@ -18,7 +18,7 @@ import { IconeCubo, IconeParar } from './Icones';
  * por isso o modelo só aparece quando se toca em "Ver 3D"; "Parar" (ou o cartão
  * sair do ecrã) termina. Os dois modos usam o mesmo canvas WebGL partilhado.
  */
-export default function DisciplinaCard({ disciplina, basePath = '', termos = null }) {
+export default function ModuloCard({ modulo, basePath = '', termos = null }) {
   const t = termos ?? resolverTermos();
   const texto = useTranslations('site.programa.cartao');
   const { activeModel, setActiveModel } = useModelViewer();
@@ -27,7 +27,7 @@ export default function DisciplinaCard({ disciplina, basePath = '', termos = nul
   const videoRef = useRef(null);
   const [rato, setRato] = useState(false);
 
-  const { id_modulo, nome, codigo, descricao, modulo_media, n_projetos, n_trabalhos } = disciplina;
+  const { id_modulo, nome, codigo, descricao, modulo_media, n_projetos, n_trabalhos } = modulo;
   const id = String(id_modulo);
 
   /* Quanto conteúdo tem o módulo: a capa é do módulo, por isso aparece mesmo sem projetos.

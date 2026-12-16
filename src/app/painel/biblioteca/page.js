@@ -21,6 +21,7 @@ import { ORDENS, filtrarBiblioteca, linkNoSite, ordenar } from '@/lib/trabalhos'
 import { tipoMedia } from '@/lib/media';
 import { Modal } from '@/components/tipos/ui';
 import { Capa, Previsualizacao, useData } from '@/components/painel/Trabalho';
+import { juntarCapas } from '@/lib/capas';
 import { usePainel } from '../PainelContexto';
 
 const POR_PAGINA = 12;
@@ -44,7 +45,7 @@ async function buscar(idEntidade) {
     .in('id_modulo', ids).eq('status', 'aprovado')
     .order('created_at', { ascending: false });
   if (error) return { erro: error.message };
-  return { programas: programas ?? [], modulos: modulos ?? [], itens: itens ?? [] };
+  return { programas: programas ?? [], modulos: modulos ?? [], itens: (await juntarCapas(sb, itens)).itens };
 }
 
 /* ─── Peças ───────────────────────────────────────────────────────── */

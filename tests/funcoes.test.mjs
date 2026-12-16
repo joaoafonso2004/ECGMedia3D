@@ -17,6 +17,7 @@ import { CHAVES, PADRAO } from '../src/lib/terminologia.js';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
 
 const NOVA = '20261128_tipos_funcoes.sql';
+const GENERICA = '20261216_perspetiva_generica.sql';
 
 // Pessoas (uuid curtos para ler melhor)
 const ADMIN = u(1);          // superadmin antigo
@@ -146,14 +147,27 @@ describe('Migração', () => {
     }
   });
 
-  it('a predefinição de todos os termos na base de dados é igual à do código', async () => {
-    for (const idioma of ['pt', 'en']) {
-      for (const chave of CHAVES) {
-        assert.deepEqual(await um(
-          `select singular, plural, genero from terminologia
-            where tipo_entidade is null and id_entidade is null and chave = $1 and idioma = $2`, [chave, idioma]),
-          PADRAO[idioma][chave], `${idioma}/${chave}`);
+  it('a predefinição de todos os termos na base de dados é igual à do código (neutra, depois de 20261216)', async () => {
+    const predefinicao = (chave, idioma) => um(
+      `select singular, plural, genero from terminologia
+        where tipo_entidade is null and id_entidade is null and chave = $1 and idioma = $2`, [chave, idioma]);
+    await db.exec('begin');
+    try {
+      assert.deepEqual(await predefinicao('modulo', 'pt'), { singular: 'Disciplina', plural: 'Disciplinas', genero: 'f' }, 'antes era de escola');
+      await assert.rejects(db.exec(sql(GENERICA)), /20261214_avisos_traduzidos/, 'sem a migração dos avisos, para logo');
+      await db.exec('rollback; begin');
+      await db.exec('alter table notificacoes add column dados jsonb'); // o que a 20261214 junta
+      await db.exec(sql(GENERICA));
+      await db.exec(sql(GENERICA)); // pode ser corrida mais do que uma vez
+      for (const idioma of ['pt', 'en']) {
+        for (const chave of CHAVES) assert.deepEqual(await predefinicao(chave, idioma), PADRAO[idioma][chave], `${idioma}/${chave}`);
       }
+      // Os tipos têm os seus termos: a escola continua com disciplinas
+      assert.equal((await um(`select singular from terminologia where tipo_entidade = 'escola' and chave = 'modulo' and idioma = 'pt'`)).singular, 'Disciplina');
+      // E deixa de haver entidades sem tipo
+      await assert.rejects(db.query(`insert into entidade (nome, slug) values ('Sem tipo', 'sem-tipo')`), /null/);
+    } finally {
+      await db.exec('rollback');
     }
   });
 

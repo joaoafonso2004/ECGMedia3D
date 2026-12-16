@@ -8,7 +8,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { FORMATOS, RESOLUCOES, aspetoDe, coberturaDaTextura, nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '../src/lib/criadorVideo.js';
-import { modelosSemRepetidos } from '../src/lib/modelos3d.js';
+import { modelosSemRepetidos, procurarModelos } from '../src/lib/modelos3d.js';
 
 const perto = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
 
@@ -69,6 +69,15 @@ describe('Criador de vídeo: a lista de modelos', () => {
   it('o mesmo ficheiro aparece uma só vez, com o nome mais limpo e todos os números', () => {
     const lista = modelosSemRepetidos([m(1, 'Cadeira (GLB)', 'c.glb'), m(2, 'Cadeira', 'c.glb'), m(3, 'Cadeira (variante)', 'c.glb'), m(4, 'Abacate', 'a.glb')]);
     assert.deepEqual(lista.map(x => [x.id, x.nome, x.ids]), [[4, 'Abacate', [4]], [2, 'Cadeira', [1, 2, 3]]]);
+  });
+
+  it('o "+ Modelo" procura pelo nome, sem ligar a maiúsculas nem a acentos', () => {
+    const lista = [m(1, 'Abacate', 'a.glb'), m(2, 'Coração humano', 'c.glb'), m(3, 'Cérebro', 'b.glb'), m(4, 'Câmara de filmar', 'k.glb')];
+    assert.deepEqual(procurarModelos(lista, 'CORACAO').map(x => x.id), [2]);
+    assert.deepEqual(procurarModelos(lista, ' c ').map(x => x.id), [1, 2, 3, 4], 'por qualquer parte do nome');
+    assert.deepEqual(procurarModelos(lista, 'ra').map(x => x.id), [2, 4], 'pela mesma ordem');
+    assert.deepEqual(procurarModelos(lista, 'dragão').map(x => x.id), []);
+    assert.equal(procurarModelos(lista, '').length, 4, 'sem texto, aparecem todos');
   });
 
   it('um modelo sozinho perde o "(GLB)", e o mesmo ficheiro com outra rotação continua à parte', () => {

@@ -85,7 +85,7 @@ export default async function ProjetoPage({ params }) {
 
   return (
     <div className="min-h-screen bg-papel text-tinta">
-      <SiteHeader atual="instituicoes" />
+      <SiteHeader atual="entidades" />
 
       <main className="contentor pt-7">
         <Localizacao

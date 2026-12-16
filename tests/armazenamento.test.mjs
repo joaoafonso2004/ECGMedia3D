@@ -1,7 +1,7 @@
 /**
  * Testes do armazenamento (migração 20261206_armazenamento.sql): o bucket
  * "ficheiros", as regras de quem envia, vê e apaga, a descrição dos
- * trabalhos, e as funções de src/lib/ficheiros.js que o browser e o
+ * trabalhos, a capa dos modelos 3D (20261215_capas_estudio.sql), e as funções de src/lib/ficheiros.js que o browser e o
  * servidor usam.
  *
  *   npm test
@@ -65,6 +65,8 @@ before(async () => {
   await db.exec(sql('20261129_trabalhos_autor.sql'));
   await db.exec(sql('20261206_armazenamento.sql'));
   await db.exec(sql('20261206_armazenamento.sql')); // pode ser corrida mais do que uma vez
+  await db.exec(sql('20261215_capas_estudio.sql'));
+  await db.exec(sql('20261215_capas_estudio.sql'));
 
   const funcao = slug => valor(
     `select f.id_funcao from funcoes f join tipos_entidade t using (id_tipo) where t.slug = 'escola' and f.slug = $1`, [slug]);
@@ -138,6 +140,34 @@ describe('Descrição do trabalho', () => {
     await assert.rejects(mudar(ALUNA, id, 'a'.repeat(1001)), /media_items_descricao_tamanho/);
     await mudar(ALUNA, id, 'a'.repeat(1000));
     assert.equal((await descricao(id)).length, 1000);
+  });
+});
+
+describe('Capa e estúdio dos modelos 3D', () => {
+  const novo = async (status = 'pessoal') => (await como(ALUNA,
+    `insert into media_items (titulo, url, tipo, status, capa_url, estudio, id_autor, id_modulo)
+     values ('Robô', 'https://exemplo/a.glb', 'modelo3d', $1, 'https://exemplo/capa.jpg', 'claro', $2, ${status === 'pessoal' ? 'null' : M1})
+     returning id_media_items`, [status, ALUNA])).rows[0].id_media_items;
+  const trocar = (uid, id, estudio) => como(uid,
+    `update media_items set estudio = $2, capa_url = 'https://exemplo/capa2.jpg' where id_media_items = $1`, [id, estudio]);
+  const capa = id => um(`select capa_url, estudio from media_items where id_media_items = $1`, [id]);
+
+  it('guarda a capa e o estúdio ao submeter', async () => {
+    assert.deepEqual(await capa(await novo()), { capa_url: 'https://exemplo/capa.jpg', estudio: 'claro' });
+  });
+
+  it('só aceita os estúdios que há', async () => {
+    const id = await novo();
+    await assert.rejects(trocar(ALUNA, id, 'praia'), /media_items_estudio_valido/);
+    await trocar(ALUNA, id, 'betao');
+    assert.equal((await capa(id)).estudio, 'betao');
+  });
+
+  it('num trabalho pendente, o autor não troca a capa; quem aprova pode', async () => {
+    const id = await novo('pendente');
+    await assert.rejects(trocar(ALUNA, id, 'betao'), /retira-o primeiro/);
+    await trocar(PROF, id, 'betao');
+    assert.deepEqual(await capa(id), { capa_url: 'https://exemplo/capa2.jpg', estudio: 'betao' });
   });
 });
 

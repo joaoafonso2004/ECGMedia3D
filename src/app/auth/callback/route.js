@@ -18,7 +18,7 @@ export async function GET(request) {
   const url = new URL(request.url);
   const codigo = url.searchParams.get('code');
   const destino = destinoSeguro(url.searchParams.get('next'));
-  const falhou = () => NextResponse.redirect(new URL('/admin/login?erro=link', url.origin));
+  const falhou = () => NextResponse.redirect(new URL('/entrar?erro=link', url.origin));
 
   // O Supabase manda ?error=… quando o link já não serve (expirou, já foi usado)
   if (!codigo || url.searchParams.get('error')) return falhou();

@@ -380,10 +380,10 @@ describe('Ajudas do editor', () => {
   });
 
   it('os agrupamentos das páginas públicas seguem o tipo (escola, hospital, empresa, museu)', async () => {
-    // Sem tipo: como sempre foi
-    assert.equal(anoSemestre(2, 1), '2.º ano · 1.º semestre');
-    assert.equal(rotuloAno(null), 'Sem ano');
-    assert.equal(rotuloSemestreCurto(1), '1.º sem.');
+    // Sem tipo: os termos neutros
+    assert.equal(anoSemestre(2, 1), '2.º grupo · 1.º subgrupo');
+    assert.equal(rotuloAno(null), 'Sem grupo');
+    assert.equal(rotuloSemestreCurto(1), '1.º subgrupo');
     assert.equal(rotuloAno('Opcional'), 'Opcional');
 
     const linhas = await todos(`select * from terminologia where tipo_entidade is null and id_entidade is null`);

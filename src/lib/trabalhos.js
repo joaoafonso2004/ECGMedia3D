@@ -4,6 +4,7 @@
  * Um trabalho passa por quatro estados:
  *   pessoal   → só o autor o vê e pode editá-lo;
  *   pendente  → à espera da decisão de quem aprova no módulo (não se edita);
+ *               quem aprova nesse módulo não passa por aqui (estadoAoEnviar);
  *   aprovado  → público na página do módulo (o autor pode retirá-lo);
  *   rejeitado → tem o motivo; o autor corrige e envia de novo.
  * O que se pode mesmo fazer decide-o a base de dados (proteger_media e
@@ -57,6 +58,15 @@ export function acoesDoTrabalho(item, { podeSubmeter = false } = {}) {
     case 'aprovado':  return ['retirar'];
     default:          return [];
   }
+}
+
+/**
+ * O estado de um trabalho enviado para um módulo. Quem aprova nesse módulo
+ * publica-o logo: não faz sentido ficar à espera da decisão de si próprio.
+ *   idsAprovar: os módulos onde a pessoa aprova (modulosOndePode('aprovar_trabalhos', …))
+ */
+export function estadoAoEnviar(idModulo, idsAprovar = []) {
+  return idsAprovar.map(Number).includes(Number(idModulo)) ? 'aprovado' : 'pendente';
 }
 
 /**

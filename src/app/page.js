@@ -8,7 +8,7 @@ import { getLinhasTerminologia, resolverTermos, contar, minuscula, publicado, pu
 import { idiomaDoLocale } from '@/lib/idiomas';
 
 // Gerada a cada visita: sem isto, o Next.js gerava-a uma vez no build e os
-// números, as instituições e a terminologia só mudavam no deploy seguinte
+// números, as entidades e a terminologia só mudavam no deploy seguinte
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
@@ -59,11 +59,12 @@ export default async function HomePage() {
     getLinhasTerminologia(supabase, idioma),
   ]);
 
-  // Totais da plataforma: termos predefinidos; cada cartão usa os termos do tipo da sua entidade
-  const geral = resolverTermos(linhasTermos, null, idioma);
+  // Totais da plataforma: juntam entidades de tipos diferentes, por isso usam as palavras neutras
+  // do código (PADRAO); cada cartão usa os termos do tipo da sua entidade
+  const geral = resolverTermos([], null, idioma);
   const termosDe = e => resolverTermos(linhasTermos, e, idioma);
 
-  // Legenda no singular quando o número é 1 ("1 instituição")
+  // Legenda no singular quando o número é 1 ("1 entidade")
   const legenda = (n, termo) => minuscula(n === 1 ? termo.singular : termo.plural);
   const numeros = [
     [error ? null : entidades.length, legenda(entidades.length, geral.entidade)],
@@ -79,7 +80,7 @@ export default async function HomePage() {
       <main className="contentor">
         {/* ── Apresentação ───────────────────────────────────────── */}
         <section className="max-w-3xl pt-12 md:pt-20">
-          <p className="text-[13px] font-medium text-cinza">{t('escola')}</p>
+          <p className="text-[13px] font-medium text-cinza">{t('etiqueta')}</p>
           <h1 className="mt-4 text-[clamp(36px,4.6vw,70px)] font-semibold leading-[1.03] tracking-[-0.035em] text-balance">
             {t('titulo')}
           </h1>
@@ -109,7 +110,7 @@ export default async function HomePage() {
           </Form>
           <p className="mt-4 text-[15px] text-tinta-2">
             {t.rich('atalhos', {
-              instituicoes: texto => <a href="#instituicoes" className="font-medium text-acao hover:underline">{texto}</a>,
+              entidades: texto => <a href="#entidades" className="font-medium text-acao hover:underline">{texto}</a>,
               como: texto => <a href="#como-funciona" className="font-medium text-acao hover:underline">{texto}</a>,
             })}
           </p>
@@ -130,23 +131,23 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* ── Instituições ───────────────────────────────────────── */}
-        <section id="instituicoes" className="scroll-mt-24 pt-16 md:pt-24">
+        {/* ── Entidades ──────────────────────────────────────────── */}
+        <section id="entidades" className="scroll-mt-24 pt-16 md:pt-24">
           <div className="mb-6">
-            <h2 className="text-[clamp(24px,2.4vw,34px)] font-semibold tracking-[-0.028em]">{t('instituicoes.titulo')}</h2>
-            <p className="mt-1.5 text-cinza">{t('instituicoes.descricao')}</p>
+            <h2 className="text-[clamp(24px,2.4vw,34px)] font-semibold tracking-[-0.028em]">{t('entidades.titulo')}</h2>
+            <p className="mt-1.5 text-cinza">{t('entidades.descricao')}</p>
           </div>
 
           {error && (
             <div role="alert" className="mb-6 rounded-xl border border-ecgm-r/30 bg-ecgm-r/5 p-4">
-              <p className="text-sm font-semibold text-ecgm-r">{t('instituicoes.erro')}</p>
+              <p className="text-sm font-semibold text-ecgm-r">{t('entidades.erro')}</p>
               <p className="mt-1 break-all font-mono text-xs text-tinta-2">{error}</p>
             </div>
           )}
 
           {!error && entidades.length === 0 && (
             <p className="rounded-xl border border-linha bg-superficie py-16 text-center text-sm text-cinza">
-              {t('instituicoes.vazio')}
+              {t('entidades.vazio')}
             </p>
           )}
 
@@ -197,7 +198,7 @@ export default async function HomePage() {
               {t('area.texto')}
             </p>
           </div>
-          <Link href="/admin/login" className="botao">{t('area.entrar')}</Link>
+          <Link href="/entrar" className="botao">{t('area.entrar')}</Link>
         </section>
       </main>
 

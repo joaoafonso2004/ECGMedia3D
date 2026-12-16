@@ -10,7 +10,7 @@ import SeletorIdioma from './SeletorIdioma';
 
 const LINKS = [
   { href: '/',               chave: 'inicio',       texto: 'inicio' },
-  { href: '/#instituicoes',  chave: 'instituicoes', texto: 'instituicoes' },
+  { href: '/#entidades',     chave: 'entidades',    texto: 'entidades' },
   { href: '/#como-funciona', chave: 'como',         texto: 'comoFunciona' },
 ];
 
@@ -60,7 +60,7 @@ export default function SiteHeader({ atual = '' }) {
   const tc = useTranslations('comum');
   const entrada = painel
     ? { href: painel, label: t('painel') }
-    : { href: '/admin/login', label: t('entrar') };
+    : { href: '/entrar', label: t('entrar') };
 
   return (
     <header className="sticky top-0 z-50 h-16 border-b border-linha bg-papel/90 backdrop-blur-md">

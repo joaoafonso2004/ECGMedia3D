@@ -19,18 +19,18 @@ export default function SiteFooter() {
         </div>
         <div>
           <h2 className="mb-2.5 text-[13px] font-medium text-cinza">{t('explorar')}</h2>
-          <Link href="/#instituicoes" className="block py-1 text-[15px] text-tinta-2 hover:text-acao">{t('instituicoes')}</Link>
+          <Link href="/#entidades" className="block py-1 text-[15px] text-tinta-2 hover:text-acao">{t('entidades')}</Link>
           <Link href="/#como-funciona" className="block py-1 text-[15px] text-tinta-2 hover:text-acao">{t('comoFunciona')}</Link>
         </div>
         <div>
           <h2 className="mb-2.5 text-[13px] font-medium text-cinza">{t('plataforma')}</h2>
-          <Link href="/admin/login" className="block py-1 text-[15px] text-tinta-2 hover:text-acao">{t('entrar')}</Link>
+          <Link href="/entrar" className="block py-1 text-[15px] text-tinta-2 hover:text-acao">{t('entrar')}</Link>
         </div>
       </div>
       <div className="contentor mt-10 flex flex-wrap justify-between gap-4 border-t border-linha py-5 text-[13px] text-cinza">
         <span className="inline-flex items-baseline gap-2.5">
           <b className="text-[19px] font-bold tracking-tight text-tinta">unipvc</b>
-          {t('universidade')}
+          {t('credito')}
         </span>
         <span>© {new Date().getFullYear()} ECGMedia3D</span>
       </div>

@@ -4,10 +4,11 @@ import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
-import GaleriaDisciplina from '@/components/GaleriaDisciplina';
+import GaleriaModulo from '@/components/GaleriaModulo';
 import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
 import { maiuscula, minuscula } from '@/lib/terminologia';
+import { juntarCapas } from '@/lib/capas';
 
 export const dynamic = 'force-dynamic'; // Força a atualização em tempo real sem cache estática
 
@@ -38,7 +39,7 @@ async function getBibliotecaComunidade(idModulo) {
     .eq('id_modulo', idModulo)
     .eq('status', 'aprovado')
     .order('id_media_items', { ascending: false });
-  return data || [];
+  return (await juntarCapas(supabase, data)).itens; // as capas dos modelos 3D
 }
 
 /* ─── Metadata dinâmico ────────────────────────────────────────── */
@@ -95,7 +96,7 @@ export default async function ModuloPage({ params, searchParams }) {
 
   return (
     <div className="min-h-screen bg-papel text-tinta">
-      <SiteHeader atual="instituicoes" />
+      <SiteHeader atual="entidades" />
 
       <main className="contentor">
         {/* ── Cabeçalho do módulo ────────────────────────────────── */}
@@ -123,7 +124,7 @@ export default async function ModuloPage({ params, searchParams }) {
         </section>
 
         {/* ── Projetos e biblioteca ──────────────────────────────── */}
-        <GaleriaDisciplina
+        <GaleriaModulo
           projetos={projetos}
           comunidade={comunidade}
           base={`${caminhoPrograma}/${moduloSlug}`}

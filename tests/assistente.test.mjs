@@ -222,14 +222,14 @@ describe('Assistente: montar a cena', () => {
   });
 
   it('uma cena pronta com o modelo pedido', () => {
-    const { cena } = aplicar({ novo: true, base: 'planetas', modelo: 'Abacate', video: { duracao: 12 }, ambiente: { particulas: 'neve' } });
-    assert.equal(cena.objetos[0].nome, 'Abacate');
-    assert.ok(cena.objetos.length > 1);
+    const { cena } = aplicar({ novo: true, base: 'foco', modelo: 'Abacate', video: { duracao: 12 }, objetos: [{ texto: 'Olá' }] });
+    assert.equal(cena.estudio.id, 'foco');
+    assert.deepEqual(cena.objetos.map(o => o.nome), ['Abacate'], 'num estúdio só conta o modelo');
     assert.equal(cena.duracao, 12);
-    assert.equal(cena.ambiente.particulas, 'neve');
-    const semRepetir = aplicar({ novo: true, base: 'planetas', objetos: [{ modelo: 'Abacate' }, { texto: 'Olá' }] }).cena;
-    assert.equal(semRepetir.objetos[0].nome, 'Abacate');
-    assert.equal(semRepetir.objetos.length, aplicar({ novo: true, base: 'planetas', modelo: 'Abacate' }).cena.objetos.length + 1);
+    assert.ok(resumoDasMudancas(CENA, cena).includes('Cena pronta: Foco'));
+    assert.equal(aplicar({ video: { duracao: 6 } }, cena).cena.estudio.id, 'foco', 'mudar o vídeo não tira o estúdio');
+    const livre = aplicar({ objetos: [{ id: 'o1', movimentos: ['rodar'] }] }, cena).cena;
+    assert.equal(livre.estudio, null, 'mexer nos objetos volta à cena livre');
   });
 
   it('aceita os movimentos só pelo nome', () => {

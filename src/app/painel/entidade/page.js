@@ -53,7 +53,7 @@ function Entidade() {
     if (problema) { setErro(problema); return; }
     setAGuardar(true);
     const linha = p.superadmin
-      ? { nome: campos.nome.trim(), slug: paraSlug(campos.slug), tipo: campos.tipo || null }
+      ? { nome: campos.nome.trim(), slug: paraSlug(campos.slug), tipo: campos.tipo }
       : { nome: campos.nome.trim() };
     const { data, error } = await createSupabaseBrowser().from('entidade').update(linha).eq('id_entidade', e.id_entidade).select('slug');
     setAGuardar(false);
@@ -87,7 +87,7 @@ function Entidade() {
             </Campo>
             <Campo rotulo={texto('tipo')} htmlFor="ent-tipo" ajuda={texto('tipoAjuda')}>
               <select id="ent-tipo" value={campos.tipo} onChange={mudar('tipo')} className={inputCls}>
-                <option value="">{texto('semTipo')}</option>
+                {!campos.tipo && <option value="" disabled>{texto('semTipo')}</option>}
                 {(dados?.tipos ?? []).map(tp => <option key={tp.slug} value={tp.slug}>{tp.nome}</option>)}
               </select>
             </Campo>

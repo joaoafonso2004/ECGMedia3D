@@ -21,7 +21,7 @@ import {
   PARTICULAS, TRANSICOES, comChao, normalizarAmbiente, normalizarCamara, normalizarCena, normalizarObjeto, normalizarVideo, novoObjeto,
   proximoId, tamanhoDoModelo,
 } from './cenaVideo.js';
-import { CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto } from './cenasProntas.js';
+import { CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto, semCenaPronta } from './cenasProntas.js';
 
 export const MAX_PEDIDO = 600;       // caracteres do pedido
 const MAX_ESPERA = 20;                // segundos que se espera por vez no serviço
@@ -67,14 +67,14 @@ export function instrucoes(modelos = []) {
     `  valores fixos: ${Object.keys(CANAIS).join(', ')} (rx, ry, rz viram; explodir separa as peças: 0 juntas, 1 separadas; opacidade de 0 a 1); "entra" e "sai": segundos em que aparece e desaparece; "aspeto": {"material": ${valores(MATERIAIS)}, "cor"};`,
     '  "copias": quantas cópias lado a lado, "espaco": distância entre elas (nas fórmulas, i é o número da cópia: 0, 1, 2…; para n cópias em círculo, com "espaco": 0, "x": "5*cos(t+i*6.28/n)" e "z": "5*sin(t+i*6.28/n)").',
     '- "tirar": ["o2"], os objetos a tirar.',
-    `- "base": ${com(CENAS_PRONTAS, c => c.ajuda.replace(/\.$/, '').toLowerCase())}: uma cena inteira já feita, com "modelo" ao lado. Usa-a se o pedido for parecido; podes juntar o resto dos campos.`,
+    `- "base": ${com(CENAS_PRONTAS, c => c.ajuda.replace(/\.$/, '').toLowerCase())}: um estúdio pronto à volta de um modelo, com a luz, a câmara e o movimento já feitos ("modelo" ao lado escolhe o modelo). Usa-o se o pedido falar de um vídeo bonito, de produto ou de apresentação. Num estúdio só contam o modelo e o "video": não lhe juntes objetos, câmara nem ambiente.`,
     '- "falta": texto vazio se deu para fazer tudo; senão, em poucas palavras e em português de Portugal, o que o criador não faz (vozes, pessoas a falar, modelos que não estão na biblioteca, perguntas sem ligação ao vídeo). Faz na mesma o resto.',
     'Com chão, os objetos novos pousam nele sozinhos (o chão está em y -3; em 9:16, -1.7): não lhes dês y. Com um texto por cima de um modelo, dá ao modelo escala 0.75 e, sem chão, y -0.8.',
     `Modelos da biblioteca: ${modelos.length ? modelos.map(m => `"${m}"`).join(', ') : '(nenhum)'}. "a cadeira" chega para escolher um título; se houver vários parecidos, escolhe o primeiro. Se o pedido só disser "o modelo", usa o que está na cena.`,
     'Exemplos (com a cadeira como o1):',
     'mais devagar e com fundo azul → {"objetos": [{"id": "o1", "movimentos": [{"tipo": "rodar", "velocidade": 0.5}]}], "ambiente": {"cor": "#1d4ed8"}, "falta": ""}',
     'três cópias da cadeira a saltar em onda, formato TikTok, com a câmara a dar a volta → {"novo": true, "video": {"formato": "9:16", "duracao": 8}, "ambiente": {"chao": "espelho"}, "camara": {"pronto": "volta", "distancia": 1.4}, "objetos": [{"modelo": "Cadeira", "copias": 3, "espaco": 2, "escala": 0.45, "formulas": {"y": "2*abs(sin(3*t-i*0.7))"}}], "falta": ""}',
-    'a cadeira cai do céu, depois abre-se em peças, e aparece o nome IPVC no fim → {"novo": true, "video": {"duracao": 8}, "ambiente": {"chao": "sombra"}, "objetos": [{"modelo": "Cadeira", "escala": 0.8, "pronto": "queda", "movimentos": [{"tipo": "explodir", "inicio": 2.5, "fim": 6}]}, {"texto": "IPVC", "y": 3.4, "entra": 5.5, "pontos": [{"t": 5.5, "escala": 0}, {"t": 6.3, "escala": 1, "transicao": "mola"}]}], "falta": ""}',
+    'a cadeira cai do céu, depois abre-se em peças, e aparece a palavra NOVO no fim → {"novo": true, "video": {"duracao": 8}, "ambiente": {"chao": "sombra"}, "objetos": [{"modelo": "Cadeira", "escala": 0.8, "pronto": "queda", "movimentos": [{"tipo": "explodir", "inicio": 2.5, "fim": 6}]}, {"texto": "NOVO", "y": 3.4, "entra": 5.5, "pontos": [{"t": 5.5, "escala": 0}, {"t": 6.3, "escala": 1, "transicao": "mola"}]}], "falta": ""}',
     'Não inventes campos nem valores fora destas listas. Responde sempre com um objeto JSON, sem texto à volta.',
   ].join('\n');
 }
@@ -212,8 +212,8 @@ export function aplicarMudancas(cena, mudancas, biblioteca = []) {
   const ultimo = ultimoInstante(m);
   if (ultimo >= c.duracao) c = { ...c, ...normalizarVideo({ duracao: Math.ceil(ultimo + 1) }) };
   const comBase = CENAS_PRONTAS.some(x => x.valor === m.base);
-  // Uma cena pronta já traz os modelos; dos pedidos, só se lhe juntam textos, formas e mudanças
-  const pedidos = lista(m.objetos).filter(o => !comBase || o.id || !o.modelo);
+  // Num estúdio só conta o modelo: os outros pedidos de objetos ficam de fora
+  const pedidos = comBase ? [] : lista(m.objetos);
 
   if (comBase) {
     const titulo = m.modelo ?? lista(m.objetos).find(o => o.modelo)?.modelo;
@@ -221,7 +221,11 @@ export function aplicarMudancas(cena, mudancas, biblioteca = []) {
     const deInicio = principal ? { ...c, objetos: [novoObjeto({ tipo: 'modelo', ...principal }), ...(m.novo ? [] : c.objetos.slice(1))] } : c;
     c = comCenaPronta(deInicio, m.base, { selecao: 'o1', biblioteca });
     if (m.video?.duracao) c = { ...c, ...normalizarVideo({ duracao: m.video.duracao }) };
-  } else if (m.novo === true && pedidos.some(o => !o.id)) {
+  } else if (pedidos.length || m.camara || m.ambiente || Array.isArray(m.tirar)) {
+    // Mexer nos objetos, na câmara ou no cenário só se faz na cena livre
+    c = semCenaPronta(c);
+  }
+  if (!comBase && m.novo === true && pedidos.some(o => !o.id)) {
     c = { ...c, objetos: [], camara: CAMARA_INICIAL, ambiente: CENA_INICIAL.ambiente };
   }
 
@@ -400,6 +404,9 @@ export function resumoDasMudancas(antes, agora) {
   if (x.chao !== y.chao) r.push(`Chão: ${rotulo(CHAOS, y.chao).toLowerCase()}`);
   if (x.particulas !== y.particulas) r.push(`No ar: ${rotulo(PARTICULAS, y.particulas).toLowerCase()}`);
 
+  if (antes.estudio?.id !== agora.estudio?.id) {
+    r.push(agora.estudio ? `Cena pronta: ${rotulo(CENAS_PRONTAS, agora.estudio.id)}` : 'Cena livre');
+  }
   if (antes.formato !== agora.formato) r.push(`Formato ${agora.formato}`);
   if (antes.duracao !== agora.duracao) r.push(`Duração ${decimal(agora.duracao)} s`);
   if (antes.musica !== agora.musica) r.push(`Música: ${rotulo(MUSICAS, agora.musica).toLowerCase()}`);

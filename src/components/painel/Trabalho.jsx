@@ -58,12 +58,13 @@ export function Miniatura({ item }) {
     <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-mosaico text-cinza">
       {tipo === 'imagem' && item.url
         ? <img src={item.url} alt="" className="size-full object-cover" loading="lazy" />
+        : tipo === 'modelo' && item.capa_url ? <img src={item.capa_url} alt="" className="size-full object-cover" loading="lazy" />
         : tipo === 'video' ? <IconePlay tamanho={22} /> : tipo === 'modelo' ? <IconeCubo tamanho={24} /> : <IconeImagem tamanho={22} />}
     </div>
   );
 }
 
-/** Capa larga (cartões): a imagem, o primeiro fragmento do vídeo, ou o cubo do modelo 3D */
+/** Capa larga (cartões): a imagem, o primeiro fragmento do vídeo, a capa do modelo 3D (ou o cubo, se não tiver) */
 export function Capa({ item }) {
   const texto = useTranslations('painel.trabalho');
   const comum = useTranslations('comum');
@@ -73,6 +74,9 @@ export function Capa({ item }) {
   }
   if (tipo === 'video' && item.url) {
     return <video src={`${item.url}#t=0.001`} preload="metadata" muted playsInline className="size-full object-cover" />;
+  }
+  if (tipo === 'modelo' && item.capa_url) {
+    return <img src={item.capa_url} alt="" className="size-full object-cover" loading="lazy" />;
   }
   return (
     <span className="flex size-full flex-col items-center justify-center gap-2 text-cinza">

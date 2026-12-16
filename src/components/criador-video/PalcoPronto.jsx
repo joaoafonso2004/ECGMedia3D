@@ -1,0 +1,104 @@
+'use client';
+
+/**
+ * A pré-visualização de uma cena pronta: o estúdio do Blender (lib/estudios) com o modelo,
+ * desenhado com o three.js, sem o React Three Fiber da cena livre. A animação do Blender
+ * (150 imagens) é esticada pela duração do vídeo. Para a gravação, dá o mesmo acesso que a
+ * Cena (onCriada): o renderer, a câmara e advance(), que desenha o instante do relógio.
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { QUADROS, abrirPalco } from '@/lib/estudios/palco';
+import { avancar, instanteDo } from './relogio';
+
+/**
+ * estudio: { id, cor, nome, texto } (lib/cenaVideo.js)
+ * modelo:  { url, rotacao: [x, y, z] em graus }
+ * formato: '16:9', '9:16'… a câmara afasta-se conforme o formato, por isso muda-lo abre o estúdio outra vez
+ * relogio: o mesmo ref que a linha do tempo e a gravação usam (relogio.js)
+ */
+export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio, textosPost, onCriada, onPronto, onErro }) {
+  const caixa = useRef(null);
+  const palco = useRef(null);
+  const tempo = useRef(duracao);
+  const [pronto, setPronto] = useState(false);
+  const { url } = modelo;
+  const rotacao = modelo.rotacao.join(',');
+
+  useEffect(() => { tempo.current = duracao; }, [duracao]);
+
+  useEffect(() => {
+    // Um canvas novo de cada vez: o contexto WebGL do anterior fica perdido ao sair
+    const canvas = document.createElement('canvas');
+    canvas.className = 'block h-full w-full';
+    caixa.current.appendChild(canvas);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    const densidade = Math.min(window.devicePixelRatio || 1, 1.5); // o estúdio é pesado: no ecrã, chega
+    renderer.setPixelRatio(densidade);
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    let ativo = true, aDesenhar = true, pedido = 0, antes = performance.now();
+    const quadro = t => 1 + (QUADROS - 1) * Math.min(1, t / Math.max(tempo.current, 0.1));
+
+    function imagem(agora) {
+      pedido = requestAnimationFrame(imagem);
+      if (!aDesenhar || !palco.current) return;
+      avancar(relogio.current, (agora - antes) / 1000);
+      antes = agora;
+      if (canvas.width !== Math.round(canvas.clientWidth * densidade) || canvas.height !== Math.round(canvas.clientHeight * densidade)) {
+        renderer.setPixelRatio(densidade);
+        renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+      }
+      palco.current.desenhar(quadro(relogio.current.t));
+    }
+
+    abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number) })
+      .then(p => {
+        if (!ativo) { p.dispose(); return; }
+        palco.current = p;
+        setPronto(true);
+        // O mesmo acesso que o React Three Fiber dá à gravação (exportar.js)
+        const estado = {
+          gl: renderer,
+          camera: p.camera,
+          get size() { return { width: canvas.clientWidth, height: canvas.clientHeight }; },
+          advance: () => p.desenhar(quadro(instanteDo(relogio))),
+          setFrameloop: v => { aDesenhar = v !== 'never'; antes = performance.now(); },
+          invalidate: () => {},
+        };
+        onCriada?.(() => estado);
+        onPronto?.(url, []);
+        pedido = requestAnimationFrame(imagem);
+      })
+      .catch(() => { if (ativo) onErro?.(url); });
+
+    return () => {
+      ativo = false;
+      cancelAnimationFrame(pedido);
+      onCriada?.(null);
+      palco.current?.dispose();
+      palco.current = null;
+      setPronto(false);
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    };
+  }, [estudio.id, url, rotacao, formato, relogio, onCriada, onPronto, onErro]);
+
+  // A cor do papel e os textos do post mudam sem montar o estúdio outra vez
+  useEffect(() => {
+    // O que a pessoa escreveu; o resto vem da entidade (textosDoPost)
+    if (pronto) palco.current?.mudar({ cor: estudio.cor, post: { ...textosPost, ...(estudio.nome && { nome: estudio.nome }), ...(estudio.texto && { texto: estudio.texto }) } });
+  }, [pronto, estudio.cor, estudio.nome, estudio.texto, textosPost]);
+
+  return (
+    <>
+      <div ref={caixa} className="h-full w-full" />
+      {!pronto && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit rounded-lg bg-black/60 px-3 py-2 text-sm text-white">
+          A preparar o estúdio…
+        </p>
+      )}
+    </>
+  );
+}

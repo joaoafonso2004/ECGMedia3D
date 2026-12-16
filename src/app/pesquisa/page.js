@@ -1,40 +1,70 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { supabase } from '@/lib/supabase';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import CampoPesquisa from '@/components/CampoPesquisa';
 import { getDetalhesDosModulos } from '@/lib/publico';
+import { getLinhasTerminologia, resolverTermos } from '@/lib/terminologia';
+import { idiomaDoLocale } from '@/lib/idiomas';
 
 export const dynamic = 'force-dynamic';
 
-/* Tipos de resultado da função pesquisar() agrupados como aparecem na página
-   (os títulos estão nas mensagens, em site.pesquisa.grupos).
-   As cores do curso (R, G, B) distinguem projetos, disciplinas e autores. */
+/* Tipos de resultado da função pesquisar() agrupados como aparecem na página.
+   A pesquisa junta entidades de tipos diferentes, por isso os títulos dos grupos são
+   neutros (site.pesquisa.grupos) e cada resultado diz o que é com as palavras da sua
+   entidade (um serviço num hospital, uma disciplina numa escola).
+   A função SQL chama 'disciplina' aos módulos (20261119_pesquisa_unificada.sql).
+   As cores R, G e B distinguem projetos, módulos e autores. */
 const GRUPOS = [
-  { chave: 'projetos',    tipos: ['projeto', 'trabalho'], resumo: 6, cor: 'bg-ecgm-r' },
-  { chave: 'disciplinas', tipos: ['disciplina'],          resumo: 5, cor: 'bg-ecgm-g' },
-  { chave: 'autores',     tipos: ['autor'],               resumo: 4, cor: 'bg-ecgm-b' },
-  { chave: 'programas',   tipos: ['programa'],            resumo: 3, cor: 'bg-tinta'  },
+  { chave: 'projetos',  tipos: ['projeto', 'trabalho'],  resumo: 6, cor: 'bg-ecgm-r' },
+  { chave: 'modulos',   tipos: ['modulo', 'disciplina'], resumo: 5, cor: 'bg-ecgm-g' },
+  { chave: 'autores',   tipos: ['autor'],                resumo: 4, cor: 'bg-ecgm-b' },
+  { chave: 'programas', tipos: ['programa'],             resumo: 3, cor: 'bg-tinta'  },
 ];
+
+/** A palavra de cada tipo de resultado nos termos da entidade */
+const TERMO_DO_TIPO = { projeto: 'projeto', trabalho: 'trabalho', modulo: 'modulo', disciplina: 'modulo', programa: 'programa' };
+
+/** O endereço de um resultado começa pelo da entidade: /hospital-horizonte/… */
+const slugDe = caminho => caminho?.split('/')[1] ?? null;
 
 const primeiro = v => (Array.isArray(v) ? v[0] : v) ?? '';
 
 /* ─── Fetch ─────────────────────────────────────────────────────── */
 async function pesquisar(termo) {
   if (termo.length < 2) return { resultados: [], erro: null };
-  const { data, error } = await supabase.rpc('pesquisar', { termo, limite: 30 });
+  const idioma = idiomaDoLocale(await getLocale());
+  const [{ data, error }, { data: entidades }, linhas] = await Promise.all([
+    supabase.rpc('pesquisar', { termo, limite: 30 }),
+    supabase.from('entidade').select('id_entidade, nome, slug, tipo'),
+    getLinhasTerminologia(supabase, idioma),
+  ]);
   if (error) {
     console.error('[Supabase] Erro na pesquisa:', error.message);
     return { resultados: [], erro: error.message };
   }
 
-  // As disciplinas dizem o ano e o semestre (ou o piso…) no idioma do site
-  const idDe = r => (r.tipo === 'disciplina' ? Number(r.caminho?.split('/').pop()) || null : null);
+  // Os módulos dizem o agrupamento (o ano, o piso…) no idioma do site
+  const eModulo = r => r.tipo === 'modulo' || r.tipo === 'disciplina';
+  const idDe = r => (eModulo(r) ? Number(r.caminho?.split('/').pop()) || null : null);
   const resultados = data ?? [];
   const detalhes = await getDetalhesDosModulos(resultados.map(idDe).filter(Boolean));
-  return { resultados: resultados.map(r => ({ ...r, detalhe: detalhes[idDe(r)] ?? r.detalhe })), erro: null };
+
+  // Cada resultado com o nome da sua entidade e a palavra que ela usa para ele
+  const termos = new Map();
+  const daEntidade = r => {
+    const entidade = (entidades ?? []).find(e => e.slug === slugDe(r.caminho)) ?? null;
+    if (!entidade) return {};
+    if (!termos.has(entidade.slug)) termos.set(entidade.slug, resolverTermos(linhas, entidade, idioma));
+    return { entidade: entidade.nome, rotulo: termos.get(entidade.slug)[TERMO_DO_TIPO[r.tipo]]?.singular ?? null };
+  };
+
+  return {
+    resultados: resultados.map(r => ({ ...r, ...daEntidade(r), detalhe: detalhes[idDe(r)] ?? r.detalhe })),
+    erro: null,
+  };
 }
 
 async function getSugestoes() {
@@ -96,9 +126,11 @@ function CartaoProjeto({ r, termo }) {
             {(r.titulo ?? '?').slice(0, 1).toUpperCase()}
           </span>
         )}
-        <span className="absolute left-2.5 top-2.5 rounded-md bg-superficie/90 px-2 py-0.5 text-xs font-medium text-tinta-2 backdrop-blur">
-          {r.tipo === 'trabalho' ? t('trabalhoDeAluno') : t('projeto')}
-        </span>
+        {r.rotulo && (
+          <span className="absolute left-2.5 top-2.5 rounded-md bg-superficie/90 px-2 py-0.5 text-xs font-medium text-tinta-2 backdrop-blur">
+            {r.rotulo}
+          </span>
+        )}
       </span>
       <span className="flex flex-1 flex-col p-4">
         <span className="font-semibold leading-snug tracking-tight group-hover:text-acao">
@@ -109,7 +141,9 @@ function CartaoProjeto({ r, termo }) {
             {t.rich('por', { autor: () => <Destaque texto={r.autores} termo={termo} /> })}
           </span>
         )}
-        {r.detalhe && <span className="mt-auto pt-3 text-[13px] text-cinza">{r.detalhe}</span>}
+        {(r.detalhe || r.entidade) && (
+          <span className="mt-auto pt-3 text-[13px] text-cinza">{[r.detalhe, r.entidade].filter(Boolean).join(' · ')}</span>
+        )}
       </span>
     </Link>
   );
@@ -127,7 +161,9 @@ function LinhaResultado({ r, termo, cor }) {
         <span className="block font-semibold leading-snug tracking-tight group-hover:text-acao">
           <Destaque texto={r.titulo} termo={termo} />
         </span>
-        {r.detalhe && <span className="mt-0.5 block text-sm text-cinza">{r.detalhe}</span>}
+        {(r.rotulo || r.detalhe) && (
+          <span className="mt-0.5 block text-sm text-cinza">{[r.rotulo, r.detalhe, r.tipo === 'programa' ? null : r.entidade].filter(Boolean).join(' · ')}</span>
+        )}
       </span>
       <span aria-hidden="true" className="text-acao transition-transform group-hover:translate-x-1">→</span>
     </Link>

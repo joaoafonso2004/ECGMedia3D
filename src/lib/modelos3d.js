@@ -74,3 +74,12 @@ export function modelosSemRepetidos(lista) {
     .map(m => ({ ...m, nome: semSufixo(m.nome) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
+
+// Para procurar sem ligar a maiúsculas nem a acentos ("coracao" encontra "Coração humano")
+const simples = texto => String(texto ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+/** Os modelos cujo nome tem o texto procurado, pela mesma ordem; sem texto, todos */
+export function procurarModelos(lista = [], texto = '') {
+  const procura = simples(texto);
+  return procura ? lista.filter(m => simples(m.nome).includes(procura)) : lista;
+}

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ModelViewerContext — estado partilhado entre os DisciplinaCards e o ModelViewerGlobal.
+ * ModelViewerContext — estado partilhado entre os ModuloCards e o ModelViewerGlobal.
  *
  * activeModel:
  *   {

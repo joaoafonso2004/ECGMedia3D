@@ -25,28 +25,32 @@ export const IDIOMAS = ['pt', 'en'];
 
 const FUNCAO = /^funcao\.[a-z0-9]+(_[a-z0-9]+)*$/;
 
-/** Termos usados quando não há nada na base de dados (igual à predefinição das migrações). */
+/**
+ * Termos usados quando o tipo da entidade não tem os seus, e nas páginas da plataforma, que juntam
+ * entidades de tipos diferentes (os números do início, a pesquisa). Por isso são neutros, os mesmos
+ * do preset "Vazio" (igual à predefinição das migrações, 20261216_perspetiva_generica.sql).
+ */
 export const PADRAO = {
   pt: {
-    entidade:      { singular: 'Instituição',      plural: 'Instituições',      genero: 'f' },
+    entidade:      { singular: 'Entidade',         plural: 'Entidades',         genero: 'f' },
     programa:      { singular: 'Programa',         plural: 'Programas',         genero: 'm' },
-    modulo:        { singular: 'Disciplina',       plural: 'Disciplinas',       genero: 'f' },
+    modulo:        { singular: 'Módulo',           plural: 'Módulos',           genero: 'm' },
     projeto:       { singular: 'Projeto',          plural: 'Projetos',          genero: 'm' },
     trabalho:      { singular: 'Trabalho',         plural: 'Trabalhos',         genero: 'm' },
     biblioteca:    { singular: 'Biblioteca',       plural: 'Bibliotecas',       genero: 'f' },
-    grupo1:        { singular: 'Ano',              plural: 'Anos',              genero: 'm' },
-    grupo2:        { singular: 'Semestre',         plural: 'Semestres',         genero: 'm' },
+    grupo1:        { singular: 'Grupo',            plural: 'Grupos',            genero: 'm' },
+    grupo2:        { singular: 'Subgrupo',         plural: 'Subgrupos',         genero: 'm' },
     identificador: { singular: 'Número de membro', plural: 'Números de membro', genero: 'm' },
   },
   en: {
-    entidade:      { singular: 'Institution',   plural: 'Institutions',   genero: 'f' },
+    entidade:      { singular: 'Entity',        plural: 'Entities',       genero: 'f' },
     programa:      { singular: 'Programme',     plural: 'Programmes',     genero: 'm' },
-    modulo:        { singular: 'Course',        plural: 'Courses',        genero: 'm' },
+    modulo:        { singular: 'Module',        plural: 'Modules',        genero: 'm' },
     projeto:       { singular: 'Project',       plural: 'Projects',       genero: 'm' },
     trabalho:      { singular: 'Work',          plural: 'Works',          genero: 'm' },
     biblioteca:    { singular: 'Library',       plural: 'Libraries',      genero: 'f' },
-    grupo1:        { singular: 'Year',          plural: 'Years',          genero: 'm' },
-    grupo2:        { singular: 'Semester',      plural: 'Semesters',      genero: 'm' },
+    grupo1:        { singular: 'Group',         plural: 'Groups',         genero: 'm' },
+    grupo2:        { singular: 'Subgroup',      plural: 'Subgroups',      genero: 'm' },
     identificador: { singular: 'Member number', plural: 'Member numbers', genero: 'm' },
   },
 };

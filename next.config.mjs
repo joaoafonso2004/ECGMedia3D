@@ -18,7 +18,7 @@ export const PAGINAS_DO_ALUNO = [
 
 /**
  * Páginas antigas do administrador (/admin) e do gestor (/gestor), que
- * passaram para o painel único. Fica só a entrada (/admin/login).
+ * passaram para o painel único.
  * As notificações de trabalhos por aprovar apontavam para /gestor/aprovacoes
  * (até à migração 20261213_links_do_painel.sql); os links guardados noutros
  * sítios continuam a funcionar.
@@ -53,9 +53,17 @@ export const PAGINAS_DA_GESTAO = [
   { source: '/gestor/:resto*',        destination: '/painel' },
 ];
 
+/**
+ * A entrada era /admin/login, mesmo para quem não gere nada. Passou para /entrar;
+ * os links antigos (e o ?erro=link dos emails) continuam a funcionar.
+ */
+export const ENTRADA_ANTIGA = [
+  { source: '/admin/login', destination: '/entrar' },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  redirects: async () => [...PAGINAS_DO_ALUNO, ...PAGINAS_DA_GESTAO].map(r => ({ ...r, permanent: false })),
+  redirects: async () => [...ENTRADA_ANTIGA, ...PAGINAS_DO_ALUNO, ...PAGINAS_DA_GESTAO].map(r => ({ ...r, permanent: false })),
 };
 
 // Idiomas: a configuração de cada pedido está em src/i18n/request.js

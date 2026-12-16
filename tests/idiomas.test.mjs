@@ -160,11 +160,11 @@ const TRADUTOR = /const (\w+) = (?:useTranslations|await getTranslations)\('([\w
 
 /** Páginas e componentes já traduzidos: não podem voltar a ter textos fixos */
 const TRADUZIDOS = [
-  'app/layout.js', 'app/page.js', 'app/error.js', 'app/not-found.js', 'app/pesquisa/page.js', 'app/admin/login/page.js',
+  'app/layout.js', 'app/page.js', 'app/error.js', 'app/not-found.js', 'app/pesquisa/page.js', 'app/entrar/page.js',
   'app/[entidade]/page.js', 'app/[entidade]/[programa]/page.js', 'app/[entidade]/[programa]/[modulo]/page.js',
   'app/[entidade]/[programa]/[modulo]/[projeto]/page.js',
-  ...['SiteHeader', 'SiteFooter', 'SeletorIdioma', 'BotaoTema', 'Localizacao', 'CampoPesquisa', 'DisciplinasGrid', 'DisciplinaCard',
-    'GaleriaDisciplina', 'FicheirosProjeto', 'PalcoProjeto', 'Miniatura', 'Lightbox', 'VisualizadorModelo', 'LogoPrograma',
+  ...['SiteHeader', 'SiteFooter', 'SeletorIdioma', 'BotaoTema', 'Localizacao', 'CampoPesquisa', 'ModulosGrid', 'ModuloCard',
+    'GaleriaModulo', 'FicheirosProjeto', 'PalcoProjeto', 'Miniatura', 'Lightbox', 'VisualizadorModelo', 'LogoPrograma',
   ].map(c => `components/${c}.jsx`),
   // O painel: estrutura, início, aprovações, trabalhos, biblioteca, perfil, notificações e gestão
   ...['layout.js', 'EstruturaPainel.js', 'PainelContexto.js', 'page.js', '[...resto]/page.js', 'aprovacoes/page.js', 'aprovacoes/pecas.jsx',
@@ -290,7 +290,7 @@ describe('Idiomas: os textos usados no código', () => {
   });
 
   it('os avisos da página de entrada existem', () => {
-    const codigo = readFileSync(join(RAIZ, 'src', 'app', 'admin', 'login', 'page.js'), 'utf8');
+    const codigo = readFileSync(join(RAIZ, 'src', 'app', 'entrar', 'page.js'), 'utf8');
     const avisos = new Set([...codigo.matchAll(/'(avisos\.\w+)'/g)].map(m => m[1]));
     assert.ok(avisos.size >= 14);
     for (const a of avisos) assert.ok(`site.entrada.${a}` in TEXTOS.pt, a);
@@ -305,9 +305,12 @@ describe('Idiomas: termos', () => {
     assert.equal(publicado(resolverTermos([], null, 'en').projeto), 'Published project');
   });
 
-  /** Os termos de uma empresa e de um hospital, como estão na base de dados */
+  /** Os termos de uma escola, de uma empresa e de um hospital, como estão na base de dados */
   const linha = (tipo_entidade, idioma, chave, singular, plural, genero) => ({ tipo_entidade, id_entidade: null, idioma, chave, singular, plural, genero });
   const LINHAS = [
+    linha('escola', 'pt', 'modulo', 'Disciplina', 'Disciplinas', 'f'), linha('escola', 'en', 'modulo', 'Course', 'Courses', 'm'),
+    linha('escola', 'pt', 'grupo1', 'Ano', 'Anos', 'm'), linha('escola', 'en', 'grupo1', 'Year', 'Years', 'm'),
+    linha('escola', 'pt', 'grupo2', 'Semestre', 'Semestres', 'm'), linha('escola', 'en', 'grupo2', 'Semester', 'Semesters', 'm'),
     linha('empresa', 'pt', 'modulo', 'Equipa', 'Equipas', 'f'), linha('empresa', 'en', 'modulo', 'Team', 'Teams', 'm'),
     linha('empresa', 'pt', 'trabalho', 'Entrega', 'Entregas', 'f'), linha('empresa', 'en', 'trabalho', 'Deliverable', 'Deliverables', 'm'),
     linha('empresa', 'pt', 'biblioteca', 'Repositório', 'Repositórios', 'm'), linha('empresa', 'en', 'biblioteca', 'Repository', 'Repositories', 'm'),

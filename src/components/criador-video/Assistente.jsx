@@ -11,9 +11,10 @@ import { useEffect, useState } from 'react';
 import { MAX_PEDIDO, aplicarMudancas, resumoDasMudancas } from '@/lib/assistente';
 import { inputCls } from '@/components/tipos/ui';
 
-const EXEMPLOS = [
+/** Os pedidos de exemplo; o título é o nome da entidade de quem usa o criador */
+const exemplos = titulo => [
   'Cinco cópias do modelo a saltar em onda, com confetes e a câmara a dar a volta',
-  'O modelo cai do céu, abre-se em peças e aparece o título IPVC em letras de metal',
+  `O modelo cai do céu, abre-se em peças e aparece o título ${titulo || 'NOVO'} em letras de metal`,
   'Formato TikTok, 10 segundos, o modelo em raio-X a dançar com uma batida',
 ];
 
@@ -22,8 +23,10 @@ const EXEMPLOS = [
  * biblioteca: [{ id, nome }] dos modelos que se podem usar
  * onCena(nova): aplica a cena montada
  * podeDesfazer / onDesfazer: voltar ao que estava antes da última resposta
+ * onDisponivel(sim): diz se o assistente aparece (sem configuração no servidor, não aparece)
+ * titulo:     o nome da entidade, para um dos exemplos
  */
-export default function Assistente({ cena, biblioteca, onCena, podeDesfazer, onDesfazer, desativado }) {
+export default function Assistente({ cena, biblioteca, onCena, podeDesfazer, onDesfazer, onDisponivel, desativado, titulo }) {
   const [disponivel, setDisponivel] = useState(false);
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState({});
@@ -32,10 +35,14 @@ export default function Assistente({ cena, biblioteca, onCena, podeDesfazer, onD
     let ativo = true;
     fetch('/api/assistente-video')
       .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (ativo) setDisponivel(Boolean(d?.disponivel)); })
+      .then(d => {
+        if (!ativo) return;
+        setDisponivel(Boolean(d?.disponivel));
+        onDisponivel?.(Boolean(d?.disponivel));
+      })
       .catch(() => {});
     return () => { ativo = false; };
-  }, []);
+  }, [onDisponivel]);
 
   if (!disponivel) return null;
 
@@ -88,7 +95,7 @@ export default function Assistente({ cena, biblioteca, onCena, podeDesfazer, onD
 
       {!texto && !estado.mudou && (
         <div className="mt-3 space-y-1.5">
-          {EXEMPLOS.map(e => (
+          {exemplos(titulo).map(e => (
             <button key={e} type="button" onClick={() => setTexto(e)} disabled={desativado}
               className="block w-full rounded-lg bg-papel px-2.5 py-1.5 text-left text-xs text-tinta-2 transition hover:bg-mosaico hover:text-tinta">
               {e}

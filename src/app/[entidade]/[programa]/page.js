@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
-import DisciplinasGrid from '@/components/DisciplinasGrid';
+import ModulosGrid from '@/components/ModulosGrid';
 import LogoPrograma from '@/components/LogoPrograma';
 import { getEntidade, getPrograma, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
 import { maiuscula, minuscula } from '@/lib/terminologia';
@@ -104,7 +104,7 @@ export default async function ProgramaPage({ params }) {
 
   return (
     <div className="min-h-screen bg-papel text-tinta">
-      <SiteHeader atual="instituicoes" />
+      <SiteHeader atual="entidades" />
 
       <main className="contentor">
         {/* ── Cabeçalho do programa ──────────────────────────────── */}
@@ -147,7 +147,7 @@ export default async function ProgramaPage({ params }) {
               <p className="mt-1 break-all font-mono text-xs text-tinta-2">{error}</p>
             </div>
           ) : (
-            <DisciplinasGrid modulos={modulos} basePath={basePath} termos={termos} agrup={agrup} />
+            <ModulosGrid modulos={modulos} basePath={basePath} termos={termos} agrup={agrup} />
           )}
         </section>
       </main>

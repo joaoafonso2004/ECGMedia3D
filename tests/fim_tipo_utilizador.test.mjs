@@ -80,7 +80,7 @@ describe('Fim da transição do tipo_utilizador', () => {
   });
 
   it('o registo de conta já não escreve na tabela antiga', () => {
-    const registo = readFileSync(join(import.meta.dirname, '..', 'src', 'app', 'admin', 'login', 'page.js'), 'utf8');
+    const registo = readFileSync(join(import.meta.dirname, '..', 'src', 'app', 'entrar', 'page.js'), 'utf8');
     assert.doesNotMatch(registo, /tipo_utilizador/);
   });
 });

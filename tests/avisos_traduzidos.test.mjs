@@ -14,6 +14,7 @@ import { listarNotificacoes, tempoRelativo, textoDaNotificacao } from '../src/li
 const ADMIN = u(1), PROF = u(2), ALUNA = u(3), SEM_NOME = u(4);
 const M1 = 1, M_SEM_PROF = 2;
 const MIGRACAO = '20261214_avisos_traduzidos.sql';
+const GENERICA = '20261216_perspetiva_generica.sql';
 
 let db, como, todos, valor;
 
@@ -73,6 +74,8 @@ before(async () => {
     ($1, 'conteudo_aprovado', 'Aviso escrito à mão', 'Um texto que não segue o modelo.', '/painel/trabalhos', $2)`, [PROF, antigos.semProfessor]);
   await db.exec(sql(MIGRACAO));
   await db.exec(sql(MIGRACAO)); // pode ser corrida mais do que uma vez
+  await db.exec(sql(GENERICA)); // "Um aluno" passou a "Alguém"
+  await db.exec(sql(GENERICA));
   novos = await umDeCada();
 });
 
@@ -113,7 +116,7 @@ describe('Notificações no idioma escolhido', () => {
     assert.equal((await emIngles(novos.rejeitado, 1)).mensagem,
       '"Cadeira" was not approved in Modelação 3D. Reason: Falta a textura. Vê a aula 3. You can revise it and submit it again.');
     assert.equal((await emIngles(novos.semTitulo)).mensagem, 'Ana Martins submitted "Untitled" in Modelação 3D.');
-    assert.equal((await emIngles(novos.semNome)).mensagem, 'A student submitted "Vaso" in Modelação 3D.');
+    assert.equal((await emIngles(novos.semNome)).mensagem, 'Someone submitted "Vaso" in Modelação 3D.');
     assert.equal((await emIngles(novos.semProfessor)).titulo, 'Approval request with no one to review it');
   });
 

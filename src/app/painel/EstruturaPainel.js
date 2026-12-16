@@ -78,7 +78,7 @@ export default function EstruturaPainel({ children }) {
   const caminho = usePathname();
 
   useEffect(() => {
-    if (p.semSessao) router.replace('/admin/login');
+    if (p.semSessao) router.replace('/entrar');
   }, [p.semSessao, router]);
 
   if (p.aCarregar) return <PainelAviso>{texto('aCarregar')}</PainelAviso>;

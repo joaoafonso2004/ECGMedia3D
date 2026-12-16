@@ -65,7 +65,7 @@ export default async function EntidadePage({ params }) {
 
   return (
     <div className="min-h-screen bg-papel text-tinta">
-      <SiteHeader atual="instituicoes" />
+      <SiteHeader atual="entidades" />
 
       <main className="contentor">
         {/* ── Cabeçalho da entidade ──────────────────────────────── */}

@@ -153,15 +153,16 @@ describe('Entidade', () => {
     assert.equal(paraSlug('  --IPVC 2026--  '), 'ipvc-2026');
   });
 
-  it('nome e endereço obrigatórios', () => {
-    assert.equal(erroEntidade({ nome: ' ', slug: 'x' }, validar), 'Escreve o nome.');
-    assert.match(erroEntidade({ nome: 'IPVC', slug: '!!!' }, validar), /endereço/);
-    assert.equal(erroEntidade({ nome: 'IPVC', slug: 'ipvc' }, validar), null);
+  it('nome, endereço e tipo obrigatórios', () => {
+    assert.equal(erroEntidade({ nome: ' ', slug: 'x', tipo: 'escola' }, validar), 'Escreve o nome.');
+    assert.match(erroEntidade({ nome: 'IPVC', slug: '!!!', tipo: 'escola' }, validar), /endereço/);
+    assert.equal(erroEntidade({ nome: 'IPVC', slug: 'ipvc', tipo: '' }, validar), 'Escolhe o tipo de entidade.');
+    assert.equal(erroEntidade({ nome: 'IPVC', slug: 'ipvc', tipo: 'escola' }, validar), null);
   });
 
   it('não pode ficar com o endereço de uma página do site', () => {
-    for (const s of ['painel', 'admin', 'Pesquisa', 'api']) {
-      assert.match(erroEntidade({ nome: 'X', slug: s }, validar), /já é uma página do site/, s);
+    for (const s of ['painel', 'admin', 'Pesquisa', 'api', 'entrar']) {
+      assert.match(erroEntidade({ nome: 'X', slug: s, tipo: 'escola' }, validar), /já é uma página do site/, s);
     }
   });
 });

@@ -80,14 +80,16 @@ describe('Migração da terminologia', () => {
     assert.deepEqual(rows, [{ idioma: 'en', n: 4 }, { idioma: 'pt', n: 4 }]);
   });
 
-  // Esta migração só tem os quatro níveis; os outros termos vêm com a
-  // 20261128_tipos_funcoes.sql (testada em funcoes.test.mjs)
-  it('a predefinição da base de dados é igual à do código', async () => {
+  // Esta migração só tem os quatro níveis, ainda com palavras de escola; os outros termos vêm
+  // com a 20261128_tipos_funcoes.sql, e a 20261216_perspetiva_generica.sql torna-os neutros
+  // (as duas testadas em funcoes.test.mjs)
+  it('a predefinição da base de dados é igual à do código nos níveis que não mudaram', async () => {
     for (const idioma of ['pt', 'en']) {
-      for (const nivel of NIVEIS) {
+      for (const nivel of ['programa', 'projeto']) {
         assert.deepEqual(await termoDb(null, nivel, idioma), PADRAO[idioma][nivel], `${idioma}/${nivel}`);
       }
     }
+    assert.equal((await termoDb(null, 'modulo')).singular, 'Disciplina');
   });
 
   it('a empresa tem Departamentos e Serviços', async () => {
@@ -265,7 +267,9 @@ describe('Precedência dos termos', () => {
   it('os termos novos (trabalho, biblioteca, agrupamentos, número) têm predefinição', () => {
     const t = resolverTermos([], null);
     assert.equal(t.biblioteca.singular, 'Biblioteca');
-    assert.equal(t.grupo1.singular, 'Ano');
+    assert.equal(t.grupo1.singular, 'Grupo');
+    assert.equal(t.modulo.singular, 'Módulo');
+    assert.equal(t.entidade.singular, 'Entidade');
     assert.equal(t.identificador.singular, 'Número de membro');
     assert.equal(resolverTermos(LINHAS, { tipo: 'hospital' }).trabalho.plural, 'Submissões');
   });

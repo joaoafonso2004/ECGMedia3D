@@ -179,7 +179,7 @@ export default function PainelEstrutura({
   area,
   itens,
   hrefNotificacoes,
-  hrefSair = '/admin/login',
+  hrefSair = '/entrar',
   barra = null,
   children,
 }) {

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAGINAS_DA_GESTAO, PAGINAS_DO_ALUNO } from '../next.config.mjs';
+import { ENTRADA_ANTIGA, PAGINAS_DA_GESTAO, PAGINAS_DO_ALUNO } from '../next.config.mjs';
 import { MENU_PAINEL } from '../src/lib/menuPainel.js';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -42,13 +42,13 @@ function linksNoCodigo(padrao) {
 
 describe('Depois de entrar', () => {
   it('a entrada leva toda a gente ao painel, sem olhar para os cargos antigos', () => {
-    const entrada = ler('src', 'app', 'admin', 'login', 'page.js');
+    const entrada = ler('src', 'app', 'entrar', 'page.js');
     assert.match(entrada, /router\.push\('\/painel'\)/);
     assert.doesNotMatch(entrada, /select\('role'\)/);
   });
 
   it('quem já tem sessão e abre a entrada vai para o painel', () => {
-    assert.match(ler('src', 'proxy.js'), /pathname === '\/admin\/login'\) \{\s*return NextResponse\.redirect\(new URL\('\/painel'/);
+    assert.match(ler('src', 'proxy.js'), /pathname === '\/entrar'\) \{\s*return NextResponse\.redirect\(new URL\('\/painel'/);
   });
 
   it('o link "Painel" do site não depende dos cargos antigos', () => {
@@ -71,11 +71,13 @@ describe('Páginas antigas', () => {
     assert.ok(!existsSync(join(APP, 'gestor')), 'a pasta do gestor ainda existe');
   });
 
-  it('fica só a entrada; os criadores de vídeo antigos levam ao do painel', () => {
-    assert.ok(existsSync(paginaDe('/admin/login')), '/admin/login desapareceu');
-    assert.ok(!ANTIGAS.some(r => r.source === '/admin/login'), '/admin/login está a ser redirecionada');
-    const admin = readdirSync(join(APP, 'admin')).filter(n => statSync(join(APP, 'admin', n)).isDirectory());
-    assert.deepEqual(admin, ['login']);
+  it('a entrada passou para /entrar; os criadores de vídeo antigos levam ao do painel', () => {
+    assert.ok(existsSync(paginaDe('/entrar')), '/entrar não tem página');
+    assert.deepEqual(ENTRADA_ANTIGA, [{ source: '/admin/login', destination: '/entrar' }]);
+    assert.ok(!existsSync(join(APP, 'admin')), 'a pasta /admin ainda existe');
+    for (const f of ficheiros(join(RAIZ, 'src'))) {
+      assert.ok(!readFileSync(f, 'utf8').includes("'/admin/login"), `${f} ainda leva a /admin/login`);
+    }
     assert.ok(!existsSync(join(APP, 'utilizador')), 'a pasta do aluno antiga ainda existe');
     for (const antigo of ['/admin/video-creator', '/utilizador/video-creator']) {
       assert.equal(ANTIGAS.find(r => r.source === antigo)?.destination, '/painel/criador', antigo);
