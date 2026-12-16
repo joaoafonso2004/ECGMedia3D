@@ -1,6 +1,7 @@
 {
  "alvo": 0.6,
  "exposicao": 0,
+ "luz_certa": 0.45,
  "camara": {
   "lente": 85,
   "sensor": 36,
@@ -18,13 +19,12 @@
  "escuro": {
   "flutua": 0.12,
   "reflexo": 0.35,
-  "barras": 9,
   "recortes_afinar": 3,
   "chave_afinar": 4,
   "ambiente": 1,
   "chao_cor": 0.02,
   "chao_rugosidade": 0.16,
-  "chao_brilho": 0.12
+  "chao_brilho": 0.05
  },
  "curva": [
   0,

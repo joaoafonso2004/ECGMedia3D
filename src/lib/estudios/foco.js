@@ -53,7 +53,7 @@ export async function montar({ renderer, scene, est }) {
     scene.add(luz);
     return { ...r, luz };
   });
-  // Um quase nada de enchimento, para o lado da sombra não ser um buraco
+  // Um pouco de enchimento, para o lado da sombra não ser um buraco
   const enchimento = new THREE.RectAreaLight(kelvin(5000), f.enchimento.energia / (Math.PI * 6.25), 2.5 * k, 2.5 * k);
   scene.add(enchimento);
 
@@ -88,7 +88,8 @@ export async function montar({ renderer, scene, est }) {
       proj.position.set(0.18 * k, altoProj, 0.42 * k);
       proj.target.position.set(0, hp, 0);
       for (const r of recortes) r.luz.height = m.altura * 1.3 + 0.2 * k;
-      enchimento.position.set(-1.2 * k, centroY + 0.3 * k, 2.0 * k);
+      // Do lado da câmara, para chegar às duas faces que se veem (de lado, a face do outro lado ficava preta)
+      enchimento.position.set(0.2 * k, centroY + 0.3 * k, 2.3 * k);
       enchimento.lookAt(0, centroY, 0);
       medidas = {
         centroY, h: m.altura, altoProj,

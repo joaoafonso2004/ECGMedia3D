@@ -13,6 +13,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { comPenumbra, shaderCor } from './comum';
+import { LUZ_CERTA, comLuzDoModelo, medirLuzDoModelo } from './luz';
 import { ESTUDIOS, estudioDisponivel } from './lista';
 
 const MODULOS = {
@@ -120,12 +121,14 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0] }
   composer.addPass(new ShaderPass(shaderCor(est.exposicao ?? 0)));
 
   let montado = null, modelo = null;
+  const luzDoModelo = { value: 1 };
   try {
     const carregador = carregadorGltf();
     montado = await modulo.montar({ renderer, scene, carregador, pasta: def.pasta, est });
     modelo = await carregarModelo(url, est, montado, modulo, carregador, rotacao);
     scene.add(modelo.ctrl);
     montado.colocar(modelo);
+    modelo.ctrl.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) comLuzDoModelo(m, luzDoModelo); });
   } catch (e) {
     montado?.dispose?.();
     ao.dispose();
@@ -146,16 +149,27 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0] }
     acertarLente(camera, est, largura, altura);
   }
 
+  /** Põe o modelo, a câmara e as luzes no quadro q (de 1 a 150; pode ter casas decimais) */
+  function posar(q) {
+    const i = Math.min(Math.max(q, 1), QUADROS) - 1;
+    const a = Math.floor(i), b = Math.min(a + 1, QUADROS - 1);
+    const e = est.curva[a] + (est.curva[b] - est.curva[a]) * (i - a);
+    montado.pose(modelo, e, camera, i + 1);
+    montado.antesDeDesenhar({});
+  }
+
+  // A luz no modelo (luz.js): mede-se uma vez, ao abrir, e serve para todos os quadros
+  acertarTamanho();
+  luzDoModelo.value = medirLuzDoModelo({
+    renderer, scene, camera, modelo, posar, exposicao: est.exposicao ?? 0, certa: est.luz_certa ?? LUZ_CERTA,
+  });
+
   return {
     camera,
     /** Desenha o quadro q (de 1 a 150; pode ter casas decimais) */
     desenhar(q) {
       acertarTamanho();
-      const i = Math.min(Math.max(q, 1), QUADROS) - 1;
-      const a = Math.floor(i), b = Math.min(a + 1, QUADROS - 1);
-      const e = est.curva[a] + (est.curva[b] - est.curva[a]) * (i - a);
-      montado.pose(modelo, e, camera, i + 1);
-      montado.antesDeDesenhar({});
+      posar(q);
       composer.render();
     },
     /** As escolhas de cada estúdio: a cor do papel (Cor) e os textos do post (Sai do post) */

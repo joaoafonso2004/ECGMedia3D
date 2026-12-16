@@ -1,6 +1,7 @@
 /*
- * Vidro escuro: o modelo flutua sobre um chão negro e polido, com duas barras de luz
- * (fria e quente) que se refletem no chão e lhe desenham a silhueta.
+ * Vidro escuro: o modelo flutua sobre um chão negro e polido, à frente de um anel de luz
+ * (frio de um lado, quente do outro) que se reflete no chão. Dois recortes com as mesmas cores
+ * desenham-lhe a silhueta. (No Blender eram duas barras de luz; o João preferiu o anel a 16/12.)
  * Tudo em tempo real. É a cena `vidro_escuro` do estudios.py; o palco mede-se pelo modelo.
  */
 
@@ -20,6 +21,94 @@ function luzArea(cor, potencia, largura, altura) {
   return luz;
 }
 
+const VERTICE_FUNDO = 'varying vec3 vMundo; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vMundo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+
+/** A parede do fundo: quase negra, com uma auréola de luz atrás do modelo (fria à esquerda, quente à direita) */
+function paredeAureola(k, { forca, z }) {
+  const geo = new THREE.PlaneGeometry(18 * k, 9 * k);
+  geo.translate(0, 4.5 * k, 0);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      frio: { value: new THREE.Color(0.22, 0.42, 0.95) }, quente: { value: new THREE.Color(0.95, 0.5, 0.22) },
+      forca: { value: forca }, k: { value: k },
+    },
+    vertexShader: VERTICE_FUNDO,
+    fragmentShader: `
+uniform vec3 frio, quente; uniform float forca, k;
+varying vec3 vMundo;
+float ruido( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+void main() {
+	vec2 p = vMundo.xy / k;
+	vec2 d = ( p - vec2( 0.0, 0.7 ) ) / vec2( 2.2, 1.3 );
+	float aureola = exp( -dot( d, d ) * 1.6 );
+	vec3 tinta = mix( frio, quente, smoothstep( -2.0, 2.0, p.x ) );
+	tinta = mix( tinta, vec3( 0.35, 0.5, 0.7 ), 0.35 * aureola );
+	vec3 cor = vec3( 0.0012, 0.0016, 0.0026 ) + tinta * forca * aureola;
+	cor += tinta * forca * 0.35 * exp( -p.y * 2.5 ) * exp( -p.x * p.x * 0.15 ); // junto ao chão, mais claro
+	cor *= 1.0 + ( ruido( gl_FragCoord.xy ) - 0.5 ) * 0.06; // sem degraus no degradê
+	gl_FragColor = vec4( cor, 1.0 );
+}`,
+  });
+  const parede = new THREE.Mesh(geo, mat);
+  parede.position.z = z * k;
+  return parede;
+}
+
+/** Um anel de luz de néon (frio à esquerda, quente à direita), com o brilho à volta, num plano virado para a câmara */
+function anelDeLuz(k, forca) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      frio: { value: kelvin(11000).multiplyScalar(forca) }, quente: { value: kelvin(2200).multiplyScalar(forca) },
+      raio: { value: 0.5 * k }, grossura: { value: 0.005 * k }, lado: { value: 1.3 * k },
+    },
+    vertexShader: 'uniform float lado; varying vec2 vP; void main() { vP = position.xy * lado; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: `
+uniform vec3 frio, quente; uniform float raio, grossura;
+varying vec2 vP;
+void main() {
+	float d = abs( length( vP ) - raio );
+	float nucleo = smoothstep( grossura, grossura * 0.3, d );
+	float brilho = exp( -pow( d / ( grossura * 7.0 ), 2.0 ) ) * 0.12 + exp( -d / ( raio * 0.1 ) ) * 0.015;
+	brilho *= smoothstep( 1.3 * raio, 1.12 * raio, length( vP ) ); // a zero antes da borda do plano
+	vec3 cor = mix( frio, quente, smoothstep( -0.7 * raio, 0.7 * raio, vP.x ) );
+	gl_FragColor = vec4( cor * ( nucleo + brilho ), 1.0 );
+}`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+}
+
+/** Anel: a parede com a auréola e um anel de luz de pé no chão, atrás do modelo */
+function fundoAnel(k, v) {
+  const grupo = new THREE.Group();
+  const parede = paredeAureola(k, { forca: v.aureola ?? 0.07, z: -4 });
+  const anel = anelDeLuz(k, v.anel ?? 2.5);
+  const atras = 1.1 * k;
+  grupo.add(parede, anel);
+  return {
+    grupo, reflexo: [parede, anel],
+    /**
+     * O anel fica sempre centrado atrás do modelo, visto da câmara (a câmara anda em arco), a
+     * `atras` do alvo, e ocupa 64 % da altura que a câmara vê ali. Se o centro ficar baixo, o chão
+     * tapa a parte de baixo e o reflexo completa o círculo.
+     */
+    seguir(camera, alvo) {
+      const dir = alvo.clone().sub(camera.position).normalize();
+      const horizontal = Math.hypot(dir.x, dir.z);
+      const t = (Math.hypot(alvo.x - camera.position.x, alvo.z - camera.position.z) + atras) / horizontal;
+      const centro = camera.position.clone().addScaledVector(dir, t);
+      const raio = 0.32 * 2 * t * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const lado = raio * 2.6;
+      anel.position.copy(centro);
+      anel.lookAt(camera.position);
+      anel.scale.set(lado, lado, 1);
+      anel.material.uniforms.raio.value = raio;
+      anel.material.uniforms.lado.value = lado;
+    },
+    dispose() { grupo.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); },
+  };
+}
+
 export async function montar({ renderer, scene, est }) {
   RectAreaLightUniformsLib.init();
   const k = est.alvo / 0.6;
@@ -36,26 +125,9 @@ export async function montar({ renderer, scene, est }) {
   chao.rotation.x = -Math.PI / 2;
   scene.add(chao);
 
-  // Fundo: um degradê muito escuro, para o modelo não flutuar no vazio
-  const gFundo = new THREE.PlaneGeometry(12 * k, 5 * k, 1, 1);
-  gFundo.translate(0, 2.5 * k, 0);
-  const cores = [];
-  for (let i = 0; i < gFundo.attributes.position.count; i++) {
-    const y = gFundo.attributes.position.getY(i);
-    cores.push(...(y > 0.01 ? [0.002, 0.002, 0.004] : [0.035, 0.05, 0.075]));
-  }
-  gFundo.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
-  const fundo = new THREE.Mesh(gFundo, new THREE.MeshBasicMaterial({ vertexColors: true }));
-  fundo.position.z = -4 * k;
-  scene.add(fundo);
-
-  // As barras de luz que se veem (e se refletem no chão)
-  for (const [x, kel] of [[-0.8, 9500], [0.8, 2600]]) {
-    const barra = new THREE.Mesh(new THREE.BoxGeometry(0.02 * k, 1.5 * k, 0.02 * k),
-      new THREE.MeshBasicMaterial({ color: kelvin(kel).multiplyScalar(v.barras) }));
-    barra.position.set(x * k, 0.95 * k, -1.9 * k);
-    scene.add(barra);
-  }
+  // O fundo: a parede com a auréola e o anel de luz atrás do modelo
+  const fundo = fundoAnel(k, v);
+  scene.add(fundo.grupo);
 
   // Os recortes (frio à esquerda, quente à direita) e uma chave suave de frente
   const recortes = [
@@ -74,11 +146,11 @@ export async function montar({ renderer, scene, est }) {
   brilho.position.y = 0.0005;
   scene.add(brilho);
 
-  // O que o modelo reflete: o fundo, as barras e o chão escuro, numa imagem 360°
+  // O que o modelo reflete: o fundo, o anel e o chão escuro, numa imagem 360°
   const pmrem = new THREE.PMREMGenerator(renderer);
   const cenaReflexo = new THREE.Scene();
   cenaReflexo.background = scene.background.clone();
-  cenaReflexo.add(fundo.clone(), ...scene.children.filter(o => o.isMesh && o.geometry.type === 'BoxGeometry').map(o => o.clone()));
+  cenaReflexo.add(...fundo.reflexo.map(o => o.clone()));
   const luz360 = pmrem.fromScene(cenaReflexo, 0.03, 0.05 * k, 30 * k).texture;
   scene.environment = luz360;
   scene.environmentIntensity = v.ambiente;
@@ -108,10 +180,12 @@ export async function montar({ renderer, scene, est }) {
       const { flutua, dist, alturaOlho } = medidas;
       ctrl.position.y = valorNasChaves([[1, flutua], [75, flutua * 1.6], [150, flutua]], q) + m.altura / 2;
       ctrl.rotation.y = THREE.MathUtils.degToRad(est.modelo.rot_inicio + (est.modelo.rot_fim - est.modelo.rot_inicio) * e);
-      return poseCamara({
+      const alvo = poseCamara({
         camera, c: est.camara, e, dist, centro: new THREE.Vector3(),
         alturaOlho, alvo: new THREE.Vector3(0, flutua * 1.3 + m.altura * 0.5, 0), // o meio do modelo a meio da subida
       });
+      fundo.seguir?.(camera, alvo);
+      return alvo;
     },
     antesDeDesenhar() { contacto.atualizar(); },
     camadasDoModelo: [1],
@@ -119,6 +193,7 @@ export async function montar({ renderer, scene, est }) {
     dispose() {
       contacto.dispose();
       chao.dispose();
+      fundo.dispose();
       luz360.dispose();
       pmrem.dispose();
     },
