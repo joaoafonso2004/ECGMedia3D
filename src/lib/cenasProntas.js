@@ -106,15 +106,22 @@ export function comCenaPronta(cena, valor, { selecao, biblioteca = [] } = {}) {
   const pronta = CENAS_PRONTAS.find(c => c.valor === valor);
   const principal = modeloPrincipal(cena, selecao) ?? elenco(null, cena, biblioteca, 1)[0];
   if (!pronta || !principal?.fonte) return cena;
+  const { luzEstudio, ...livre } = cena;
   return {
-    ...cena,
+    ...livre,
     duracao: pronta.duracao,
-    estudio: normalizarEstudio({ ...cena.estudio, id: valor }), // a cor e os textos escolhidos ficam
+    estudio: normalizarEstudio({
+      ...cena.estudio,
+      id: valor,
+      luz: cena.estudio?.id === valor ? cena.estudio.luz : luzEstudio?.id === valor ? luzEstudio.luz : undefined,
+    }),
     objetos: [normalizarObjeto(soModelo(principal), novoObjeto({ tipo: 'modelo' }, 'o1'))],
   };
 }
 
 /** Volta à cena livre, com o modelo que estava no estúdio */
 export function semCenaPronta(cena) {
-  return cena.estudio ? { ...cena, estudio: null } : cena;
+  if (!cena.estudio) return cena;
+  const { id, luz } = cena.estudio;
+  return { ...cena, estudio: null, ...(luz && { luzEstudio: { id, luz } }) };
 }

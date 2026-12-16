@@ -7,7 +7,8 @@
 
 import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { SombraContacto, ciclorama, kelvin } from './comum';
+import { SombraContacto, SombraSuave, ciclorama, codigoSombrasSuaves, kelvin, uniformsSombrasSuaves } from './comum';
+import { chaveDeArea, comLuzDoModelo } from './luz';
 
 export const SOMBRAS = THREE.PCFSoftShadowMap;
 
@@ -126,19 +127,38 @@ function icone(ctx, tipo, cx, cy, s) {
   ctx.restore();
 }
 
-/** Escreve `texto` a partir de x, a partir para a linha seguinte quando passa de `largura` */
-function paragrafo(ctx, partes, x, y, largura, entrelinha) {
-  let cx = x, cy = y;
-  for (const { texto, fonte } of partes) {
-    ctx.font = fonte;
-    for (const palavra of texto.split(/(\s+)/)) {
+/** Ajusta a legenda ao espaço entre os gostos e a hora, mesmo com hashtags compridas. */
+function legendaPost(ctx, nome, texto, x, y, largura) {
+  const palavras = texto.trim().split(/(\s+)/);
+  const altura = 0.079 * PX;
+  for (let tamanho = 41; tamanho >= 15; tamanho -= 2) {
+    const entrelinha = tamanho * 1.1;
+    const negrito = `700 ${tamanho}px ${LETRA}`;
+    const normal = `500 ${tamanho}px ${LETRA}`;
+    ctx.font = negrito;
+    const larguraNome = Math.min(largura, ctx.measureText(nome).width);
+    ctx.font = normal;
+    let cx = larguraNome + ctx.measureText(' ').width, linha = 0;
+    const trechos = [];
+    for (const palavra of palavras) {
       if (!palavra) continue;
+      if (palavra.includes('\n') && linha < 3) { linha++; cx = 0; continue; }
+      if (!palavra.trim()) { if (cx) cx += ctx.measureText(' ').width; continue; }
       const w = ctx.measureText(palavra).width;
-      if (cx + w > x + largura && cx > x && palavra.trim()) { cx = x; cy += entrelinha; }
-      if (cx === x && !palavra.trim()) continue;
-      ctx.fillText(palavra, cx, cy);
+      if (cx && cx + w > largura) { linha++; cx = 0; }
+      trechos.push({ palavra, cx, linha });
       cx += w;
     }
+    if (linha * entrelinha + tamanho > altura && tamanho > 15) continue;
+    const passo = Math.min(entrelinha, (altura - tamanho) / Math.max(1, linha));
+    const base = y + tamanho * 0.8;
+    ctx.font = negrito;
+    ctx.fillText(nome, x, base, largura);
+    ctx.font = normal;
+    for (const trecho of trechos) {
+      ctx.fillText(trecho.palavra, x + trecho.cx, base + passo * trecho.linha, largura);
+    }
+    return;
   }
 }
 
@@ -165,7 +185,7 @@ function desenharInterface(canvas, { nome, subtitulo, texto, gostos, hora }) {
   // Nome e subtítulo
   ctx.textAlign = 'left';
   ctx.font = `700 ${0.05 * PX}px ${LETRA}`;
-  ctx.fillText(nome, X(-LARG / 2 + 0.16), Y(yc + 0.006));
+  ctx.fillText(nome, X(-LARG / 2 + 0.16), Y(yc + 0.006), (LARG - 0.3) * PX);
   ctx.fillStyle = CINZA; ctx.font = `400 ${0.033 * PX}px ${LETRA}`;
   ctx.fillText(subtitulo, X(-LARG / 2 + 0.16), Y(yc - 0.038), (LARG - 0.3) * PX);
   // Rodapé: ícones, gostos, legenda e hora
@@ -177,10 +197,7 @@ function desenharInterface(canvas, { nome, subtitulo, texto, gostos, hora }) {
   icone(ctx, 'guardar', X(LARG / 2 - 0.07), yIcone, 0.054 * PX);
   ctx.fillStyle = TINTA; ctx.font = `700 ${0.037 * PX}px ${LETRA}`;
   ctx.fillText(gostos, X(-LARG / 2 + 0.04), Y(yi - 0.085));
-  paragrafo(ctx, [
-    { texto: `${nome} `, fonte: `700 ${0.04 * PX}px ${LETRA}` },
-    { texto, fonte: `500 ${0.04 * PX}px ${LETRA}` },
-  ], X(-LARG / 2 + 0.04), Y(yi - 0.135), (LARG - 0.08) * PX, 0.044 * PX);
+  legendaPost(ctx, nome, texto, X(-LARG / 2 + 0.04), Y(yi - 0.103), (LARG - 0.08) * PX);
   ctx.fillStyle = CINZA; ctx.font = `400 ${0.025 * PX}px ${LETRA}`;
   ctx.fillText(hora, X(-LARG / 2 + 0.04), Y(-TOPO + 0.035));
 }
@@ -232,6 +249,29 @@ function cacos(rnd) {
   return pecas;
 }
 
+// Na vista lateral, a caixa atrás do cartão só é visível através da janela.
+// A parte do modelo que já atravessou o vidro permanece livre.
+function recortarNaJanela(material) {
+  const anterior = material.onBeforeCompile;
+  const chave = material.customProgramCacheKey();
+  material.onBeforeCompile = (sh, renderer) => {
+    anterior.call(material, sh, renderer);
+    sh.vertexShader = 'varying vec3 posicaoPost;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      posicaoPost = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz + cameraPosition;
+    `);
+    sh.fragmentShader = 'varying vec3 posicaoPost;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `
+      #include <clipping_planes_fragment>
+      if (posicaoPost.z < 0.0) {
+        float u = cameraPosition.z / (cameraPosition.z - posicaoPost.z);
+        vec2 janela = mix(cameraPosition.xy, posicaoPost.xy, u) - vec2(0.0, ${Y_IMG});
+        if (max(abs(janela.x), abs(janela.y)) > ${JANELA / 2}) discard;
+      }
+    `);
+  };
+  material.customProgramCacheKey = () => `${chave}-janela-post`;
+}
+
 export async function montar({ renderer, scene, est }) {
   RectAreaLightUniformsLib.init();
   const p = est.post;
@@ -241,11 +281,16 @@ export async function montar({ renderer, scene, est }) {
   const fundo = new THREE.Mesh(ciclorama({ largura: 6, frente: 3, fundo: 2.4, raio: 1.6, alto: 5 }),
     new THREE.MeshStandardMaterial({ color: new THREE.Color(...p.fundo_cor), roughness: 0.75, envMapIntensity: p.fundo_ambiente }));
   fundo.position.set(0, -1.35, -0.4);
+  fundo.receiveShadow = true;
   scene.add(fundo);
 
   // O cartão e a interface
-  const matCartao = new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setScalar(0.78), roughness: 0.38, clearcoat: 0.25, clearcoatRoughness: 0.2 });
-  scene.add(new THREE.Mesh(cartao(), matCartao));
+  const matCartao = new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setScalar(0.78), roughness: 0.7, specularIntensity: 0.12 });
+  // A luz exterior é intensa. O papel e o interior também precisam de compensação.
+  comLuzDoModelo(matCartao, { value: 0.27 });
+  const quadro = new THREE.Mesh(cartao(), matCartao);
+  quadro.receiveShadow = true;
+  scene.add(quadro);
   const canvas = document.createElement('canvas');
   canvas.width = PX * LARG;
   canvas.height = Math.round(PX * ALTO);
@@ -256,19 +301,21 @@ export async function montar({ renderer, scene, est }) {
 
   // Quanto a câmara recua para o post inteiro (com uma margem) caber no quadro, à distância do fim (4,35)
   const aspeto = est.camara.aspeto_real ?? 16 / 9;
+  const vertical = 1 - THREE.MathUtils.smoothstep(aspeto, 0.56, 1);
   const meio = 18 / est.camara.lente; // metade do sensor (36 mm) sobre a lente; o sensor fica no lado maior
   const tanV = aspeto >= 1 ? meio / aspeto : meio, tanH = aspeto >= 1 ? meio : meio * aspeto;
-  const afastar = Math.max(1, (ALTO / 2 * 1.04) / (tanV * 4.35), (LARG / 2 * 1.08) / (tanH * 4.35));
+  const afastar = Math.max(1, (ALTO / 2 * 1.04) / (tanV * 4.35), (LARG / 2 * 1.22) / (tanH * 4.35));
   desenharInterface(canvas, dados);
   const ui = new THREE.Mesh(new THREE.PlaneGeometry(LARG, ALTO),
-    new THREE.MeshStandardMaterial({ map: textura, transparent: true, roughness: 0.9, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ map: textura, transparent: true, depthWrite: false }));
   ui.position.z = FRENTE + 0.0015;
+  ui.receiveShadow = true;
   scene.add(ui);
 
   // O mundo dentro da imagem: uma caixa aberta para a frente, como um estúdio pequeno
   const h = JANELA / 2, z0 = -(T / 2 - 0.01), z1 = -FUNDO_FOTO, prof = z0 - z1;
-  const matParede = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.93, 0.62, 0.5), roughness: 0.75, side: THREE.DoubleSide });
-  const matChao = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.88, 0.55, 0.44), roughness: 0.55 });
+  const matParede = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.78, 0.62, 0.54), roughness: 0.86 });
+  const matChao = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.82, 0.67, 0.59), roughness: 0.79 });
   const foto = new THREE.Group();
   const placa = (w, d, mat, pos, rot) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
@@ -282,23 +329,32 @@ export async function montar({ renderer, scene, est }) {
   placa(JANELA, prof, matChao, [0, Y_IMG - h, (z0 + z1) / 2], [-Math.PI / 2, 0, 0]);
   scene.add(foto);
   const luzFoto = new THREE.RectAreaLight(kelvin(4800), 55 * p.foto_afinar / (Math.PI * JANELA * 0.9 * prof * 0.8), JANELA * 0.9, prof * 0.8);
-  luzFoto.position.set(0, Y_IMG + h - 0.03, (z0 + z1) / 2);
+  luzFoto.position.set(-0.12, Y_IMG + h - 0.025, -0.51);
   luzFoto.lookAt(0, Y_IMG - h, (z0 + z1) / 2);
   scene.add(luzFoto);
   // A sombra do modelo no chão da foto (some quando ele sai)
   const contacto = new SombraContacto({ renderer, scene, tamanho: JANELA * 0.98, alcance: 0.25, escuridao: 1.2, desfoque: 2.5, camada: 1, circulo: false, y: Y_IMG - h + 0.001 });
   contacto.grupo.position.z = -0.62;
+  contacto.plano.renderOrder = -2;
+  recortarNaJanela(contacto.plano.material);
   scene.add(contacto.grupo);
+  // A passagem de oclusão substitui os materiais e perderia o recorte da janela.
+  scene.onBeforeRender = () => {
+    foto.visible = contacto.plano.visible = !scene.overrideMaterial?.isMeshNormalMaterial;
+  };
 
   // O ecrã de vidro, já cortado em cacos (inteiros até ao impacto)
   const rnd = sorteio(7);
-  const matVidro = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, transmission: 1, thickness: 0.005, ior: 1.5 });
+  // O vidro não pode tapar os materiais transparentes do GLB, desenhados depois da transmissão.
+  const matVidro = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, transmission: 1, thickness: 0.005, ior: 1.5, depthWrite: false });
   const listaCacos = cacos(rnd).map(poli => {
     const [cx, cy] = centro(poli);
     const forma = new THREE.Shape(poli.map(([x, y]) => new THREE.Vector2(x - cx, y - cy)));
     const g = new THREE.ExtrudeGeometry(forma, { depth: 0.005, bevelEnabled: false });
     g.translate(0, 0, -0.0025);
     const malha = new THREE.Mesh(g, matVidro);
+    // O mapa de refração só inclui objetos opacos. Desenha o ecrã antes do vidro do próprio modelo.
+    malha.renderOrder = -1;
     const inicio = new THREE.Vector3(cx, Y_IMG + cy, FRENTE - 0.012);
     malha.position.copy(inicio);
     scene.add(malha);
@@ -322,11 +378,38 @@ export async function montar({ renderer, scene, est }) {
     [new THREE.Color(1.0, 0.6, 0.3), 140, 0.15, 1.2, [1.3, 0.9, 0.5], [0, 0.1, 1.3]],
     [kelvin(6500), 220 * p.fundo_luz_afinar, 3.0, 1.0, [0, 2.2, -1.6], [0, -0.5, -2.6]],
   ];
+  let principal;
+  let painelPrincipal, centroModelo;
   for (const [cor, w, a, b, pos, alvo] of luzes) {
     const luz = new THREE.RectAreaLight(cor, w * p.luz_afinar / (Math.PI * a * b), a, b);
     luz.position.set(...pos);
     luz.lookAt(...alvo);
     scene.add(luz);
+    if (!principal) {
+      painelPrincipal = luz;
+      principal = chaveDeArea(scene, luz, luz.position.distanceTo(new THREE.Vector3(...alvo)), 1.4);
+    }
+  }
+
+  // A luz larga da frente projeta a silhueta nas paredes e no chão da fotografia.
+  const sombra = new SombraSuave({ renderer, scene, posicao: painelPrincipal.position.toArray(), tamanho: painelPrincipal.width, forca: 0.7 });
+  const caixaFoto = new THREE.Box3().setFromObject(foto);
+  const uniforms = uniformsSombrasSuaves([sombra]);
+  const { funcoes, usar } = codigoSombrasSuaves(1, true);
+  for (const mat of [matParede, matChao]) {
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, uniforms);
+      sh.vertexShader = 'varying vec3 vMundoA;\n' + sh.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\n vMundoA = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = funcoes + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        float tapado = 1.0;
+        ${usar}
+        reflectedLight.directDiffuse *= tapado;
+        reflectedLight.directSpecular *= tapado;`);
+    };
+    mat.customProgramCacheKey = () => 'sombra-foto';
+    recortarNaJanela(mat);
+    comLuzDoModelo(mat, { value: 0.115 });
   }
 
   // O que o vidro e o modelo refletem: o céu do estúdio e as duas luzes grandes
@@ -346,7 +429,15 @@ export async function montar({ renderer, scene, est }) {
 
   let chaves = null;
   return {
+    chave: principal.chave,
+    moverPainel: principal.mover,
     colocar({ ctrl, m }) {
+      centroModelo = ctrl.position;
+      const materiais = new Set();
+      ctrl.traverse(o => {
+        if (o.isMesh) for (const mat of [o.material].flat()) materiais.add(mat);
+      });
+      materiais.forEach(recortarNaJanela);
       const dentro = Y_IMG - h + m.altura / 2 + 0.005;
       // Coreografia: espera, recua (antecipação), rompe, passa do ponto e assenta
       chaves = [
@@ -360,15 +451,17 @@ export async function montar({ renderer, scene, est }) {
       ];
       ctrl.rotation.order = 'YZX'; // o XYZ do Blender com o z para cima
     },
-    pose({ ctrl }, e, camera, q = 1 + e * 149) {
-      ctrl.position.set(...nasChaves(chaves, q));
+    pose({ ctrl }, e, camera, { qCamara: q, qObjeto }) {
+      ctrl.position.set(...nasChaves(chaves, qObjeto));
+      // Num vídeo estreito há menos margem para a deslocação lateral à saída.
+      if (ctrl.position.z > 0) ctrl.position.z *= 1 - 0.23 * vertical;
       const [rx, ry, rz] = nasChaves([
         [1, [0, 0, -18]], [FI, [-6, 0, 4], 'explode'], [FI + 12, [12, -9, 32]], [FI + 30, [6, -4, 24]], [150, [4, -3, 62]],
-      ], q).map(THREE.MathUtils.degToRad);
+      ], qObjeto).map(THREE.MathUtils.degToRad);
       ctrl.rotation.set(rx, rz, -ry);
 
       for (const c of listaCacos) {
-        const t = Math.min(1, Math.max(0, (q - (FI - 1)) / (c.fim - (FI - 1))));
+        const t = Math.min(1, Math.max(0, (qObjeto - (FI - 1)) / (c.fim - (FI - 1))));
         const s = SUAVE.explode(t);
         c.malha.position.lerpVectors(c.inicio, c.destino, s);
         c.malha.position.y -= c.queda * t * t;
@@ -388,9 +481,19 @@ export async function montar({ renderer, scene, est }) {
       }
       const alvo = new THREE.Vector3(0, 0.04, 0);
       camera.lookAt(alvo);
+      // Aproxima o centro da órbita do modelo sem alterar a direção da câmara.
+      alvo.lerp(camera.position, 0.24 * vertical);
       return alvo;
     },
-    antesDeDesenhar() { contacto.atualizar(); },
+    antesDeDesenhar() {
+      sombra.forca = (principal.chave.visible ? 0.26 : 0.7) * (1 - THREE.MathUtils.smoothstep(centroModelo.z, 0, 0.9));
+      if (sombra.forca > 0) {
+        sombra.posicao.copy(painelPrincipal.position);
+        sombra.enquadrar(centroModelo, caixaFoto);
+        sombra.atualizar();
+      }
+      contacto.atualizar();
+    },
     /** Troca o nome, o subtítulo e o texto do post (um campo vazio volta ao de origem) */
     mudarPost(novos) {
       dados = { ...p.textos, ...Object.fromEntries(Object.entries(novos).filter(([, v]) => v)) };
@@ -400,6 +503,7 @@ export async function montar({ renderer, scene, est }) {
     camadasDoModelo: [1],
     modeloRecebeSombra: false,
     dispose() {
+      sombra.dispose();
       contacto.dispose();
       luz360.dispose();
       pmrem.dispose();

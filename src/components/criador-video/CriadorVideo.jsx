@@ -23,24 +23,41 @@ import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem, modelosSemRepetidos, procurarModelos } from '@/lib/modelos3d';
 import { osMeus } from '@/lib/terminologia';
 import {
-  CENA_INICIAL, FORMAS, LIMITES, canaisDe, itemDaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, novoObjeto, proximoId,
+  CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, itemDaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, novoObjeto, proximoId,
   valoresDosPontos,
 } from '@/lib/cenaVideo';
 import { CENAS_PRONTAS, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
 import { CORES_DO_PAPEL, textosDoPost } from '@/lib/estudios/lista';
 import { nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '@/lib/criadorVideo';
 import Assistente from './Assistente';
+import CamposPost from './CamposPost';
 import Cena from './Cena';
+import EstiloVideo from './EstiloVideo';
 import LinhaDoTempo from './LinhaDoTempo';
+import MovimentoEstudio from './MovimentoEstudio';
 import PalcoPronto from './PalcoPronto';
 import PainelItem from './PainelItem';
 import { PainelCenario, PainelVideo } from './PainelCena';
 import { inputCls } from '@/components/tipos/ui';
-import { BotaoSinal, Fichas, Opcoes, Seccao } from './controlos';
+import { BotaoSinal, Deslizador, Fichas, Opcoes, Seccao } from './controlos';
 import { GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
 import { novoRelogio } from './relogio';
 import { Leitor, abrirSom, comVolume, useMusica } from './som';
 import { useHistorico } from './useHistorico';
+
+const LUZ_DE_ORIGEM = {
+  claro: { azimute: -49, elevacao: 27 },
+  betao: { azimute: 40, elevacao: 26 },
+  escuro: { azimute: -14, elevacao: 43 },
+  cor: { azimute: -27, elevacao: 41 },
+  foco: { azimute: 23, elevacao: 76 },
+  post: { azimute: -36, elevacao: 29 },
+};
+
+const ANGULOS_DA_LUZ = [
+  { campo: 'azimute', rotulo: 'Direção' },
+  { campo: 'elevacao', rotulo: 'Altura' },
+];
 
 const ALTURA_MAXIMA = 560; // da pré-visualização, em píxeis
 
@@ -345,6 +362,10 @@ export default function CriadorVideo() {
   const principal = cena.objetos.find(o => o.tipo === 'modelo');
   const modeloDoEstudio = cena.estudio && principal ? modelos(principal.fonte) : null;
   const mudarEstudio = (valores, chave) => mudar(c => ({ ...c, estudio: normalizarEstudio({ ...c.estudio, ...valores }) }), chave);
+  // Ao escrever, mantém o espaço no fim da última palavra até à próxima tecla.
+  const mudarPost = (campos, chave) => mudar(c => ({ ...c, estudio: { ...c.estudio, ...campos } }), chave);
+  const mudarEstilo = (estilo, chave) => mudarEstudio({ estilo }, chave);
+  const luz = cena.estudio?.luz ?? LUZ_DE_ORIGEM[cena.estudio?.id];
   const sugestaoTitulo = principal?.nome ? `Vídeo de ${principal.nome}` : 'Vídeo';
 
   async function onGravar() {
@@ -445,9 +466,9 @@ export default function CriadorVideo() {
       const tecla = e.key.toLowerCase();
       if (comando && tecla === 'z' && !e.shiftKey) anular();
       else if (comando && (tecla === 'y' || (tecla === 'z' && e.shiftKey))) refazer();
-      else if (comando && tecla === 'd') duplicar();
+      else if (!cena.estudio && comando && tecla === 'd') duplicar();
       else if (!comando && e.key === ' ') tocar(!aTocar);
-      else if (!comando && (e.key === 'Delete' || e.key === 'Backspace')) tirar();
+      else if (!cena.estudio && !comando && (e.key === 'Delete' || e.key === 'Backspace')) tirar();
       else return;
       e.preventDefault();
     };
@@ -533,7 +554,7 @@ export default function CriadorVideo() {
             </div>
 
             {cena.estudio ? (
-              <p className="text-xs text-cinza">Numa cena pronta, a câmara, a luz e o movimento são os do estúdio. Para mexer em tudo, volta à cena livre.</p>
+              <p className="text-xs text-cinza">Escolhe um preset em «Editar movimento 3D» e arrasta os losangos para ajustar o tempo.</p>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="w-64 max-w-full"><Opcoes rotulo="O que fazer ao arrastar um objeto" valor={ferramenta} opcoes={FERRAMENTAS} onChange={setFerramenta} desativado={aGravar} /></div>
@@ -622,6 +643,17 @@ export default function CriadorVideo() {
 
           <Opcoes rotulo="Partes do criador" valor={separador} opcoes={SEPARADORES} onChange={escolherSeparador} />
 
+          {cena.estudio?.id === 'post' && (separador === 'objetos' || separador === 'cenario') && (
+            <CamposPost valores={cena.estudio} originais={textosPost} onMudar={mudarPost} desativado={aGravar} />
+          )}
+
+          {cena.estudio && (separador === 'objetos' || separador === 'camara') && (
+            <MovimentoEstudio estudio={cena.estudio.id} estilo={cena.estudio.estilo} onMudar={mudarEstilo} desativado={aGravar}
+              tipoSelecionado={selecao === 'camara' ? 'camara' : 'objeto'}
+              onTipo={tipo => setSelecao(tipo === 'camara' ? 'camara' : principal?.id)}
+              relogio={relogio} duracao={cena.duracao} onIr={ir} />
+          )}
+
           {separador === 'objetos' && (
             <>
               <Seccao titulo="Cenas prontas">
@@ -638,12 +670,30 @@ export default function CriadorVideo() {
                     tocar(true);
                   }} />
                 <p className="text-xs text-cinza">Estúdios com luz e câmara de cinema, feitos à volta do modelo escolhido. Trocam o que está na cena; o Anular traz tudo de volta.</p>
+                {luz && (
+                  <fieldset className="space-y-2" disabled={aGravar}>
+                    <legend className="text-sm font-medium">Luz</legend>
+                    {ANGULOS_DA_LUZ.map(({ campo, rotulo }) => {
+                      const { min, max } = LIMITES_LUZ_ESTUDIO[campo];
+                      return <Deslizador key={campo} rotulo={rotulo} valor={luz[campo]} uso={[min, max]} passo={1} unidade="°"
+                        desativado={aGravar} onChange={valor => mudarEstudio({ luz: { ...luz, [campo]: valor } }, `estudio-luz-${campo}`)} />;
+                    })}
+                    <button type="button" className="botao h-8 px-3 text-xs" disabled={aGravar || !cena.estudio.luz}
+                      onClick={() => mudarEstudio({ luz: undefined })}>Repor</button>
+                  </fieldset>
+                )}
                 {cena.estudio && (
                   <button type="button" className="botao h-8 px-3 text-xs" onClick={() => mudar(semCenaPronta(cena))} disabled={aGravar}>
                     Voltar à cena livre
                   </button>
                 )}
               </Seccao>
+
+              {cena.estudio && (
+                <Seccao titulo="Estilo do vídeo">
+                  <EstiloVideo estilo={cena.estudio.estilo} onMudar={mudarEstilo} desativado={aGravar} />
+                </Seccao>
+              )}
 
               {cena.estudio && principal && (
                 <Seccao titulo="Neste estúdio">
@@ -673,20 +723,6 @@ export default function CriadorVideo() {
                           style={{ background: hex }} />
                       ))}
                     </div>
-                  )}
-                  {cena.estudio.id === 'post' && (
-                    <>
-                      <label className="block space-y-1 text-[13px] text-tinta-2">
-                        <span>Nome no post</span>
-                        <input className={`${inputCls} h-9 py-1`} maxLength={30} placeholder={textosPost.nome ?? ''} value={cena.estudio.nome} disabled={aGravar}
-                          onChange={e => mudarEstudio({ nome: e.target.value }, 'estudio-nome')} />
-                      </label>
-                      <label className="block space-y-1 text-[13px] text-tinta-2">
-                        <span>Texto do post</span>
-                        <input className={`${inputCls} h-9 py-1`} maxLength={120} placeholder={textosPost.texto} value={cena.estudio.texto} disabled={aGravar}
-                          onChange={e => mudarEstudio({ texto: e.target.value }, 'estudio-texto')} />
-                      </label>
-                    </>
                   )}
                 </Seccao>
               )}
@@ -750,8 +786,8 @@ export default function CriadorVideo() {
             </>
           )}
           {(separador === 'camara' || separador === 'cenario') && cena.estudio && (
-            <Seccao>
-              <p className="text-sm text-tinta-2">A câmara e o cenário são os do estúdio «{CENAS_PRONTAS.find(c => c.valor === cena.estudio.id)?.rotulo}».</p>
+            <Seccao titulo={separador === 'camara' ? 'Câmara do estúdio' : 'Cenário do estúdio'}>
+              <EstiloVideo estilo={cena.estudio.estilo} onMudar={mudarEstilo} desativado={aGravar} parte={separador} />
               <button type="button" className="botao h-8 px-3 text-xs" onClick={() => mudar(semCenaPronta(cena))} disabled={aGravar}>Voltar à cena livre</button>
             </Seccao>
           )}

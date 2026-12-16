@@ -62,7 +62,9 @@ export async function montar({ renderer, scene, est }) {
 
   function luzes(q) {
     const { centroY, h, altoProj, forcaProj, aberto, distR } = medidas;
-    proj.intensity = valorNasChaves(f.projetor_energia, q) * forcaProj / (4 * Math.PI);
+    const abertura = valorNasChaves(f.projetor_energia, q);
+    proj.intensity = abertura * forcaProj / (4 * Math.PI);
+    enchimento.intensity = f.enchimento.energia * (1 + 0.35 * abertura) / (Math.PI * 6.25);
     proj.angle = Math.min(Math.PI / 2 - 0.01, valorNasChaves(f.projetor_abertura, q) * aberto / 2);
     proj.shadow.camera.far = altoProj * 2;
     const braco = THREE.MathUtils.degToRad(valorNasChaves(f.braco, q));
@@ -77,6 +79,7 @@ export async function montar({ renderer, scene, est }) {
   }
 
   return {
+    chave: proj,
     colocar({ ctrl, m }) {
       const rp = Math.max(m.raio * 1.15, 0.2 * k);
       plinto.geometry.dispose();
@@ -104,10 +107,9 @@ export async function montar({ renderer, scene, est }) {
      * O instante da animação: e (0 a 1) é a curva do Blender, q o quadro (1 a 150).
      * Aqui a luz também se anima, por isso o quadro conta. Devolve o alvo da câmara.
      */
-    pose({ ctrl, m }, e, camera, q = 1 + e * 149) {
+    pose({ m }, e, camera, { q }) {
       const c = est.camara;
       const dist = distancia(m, c);
-      ctrl.rotation.y = THREE.MathUtils.degToRad(est.modelo.rot_inicio + (est.modelo.rot_fim - est.modelo.rot_inicio) * e);
       quadro = q;
       if (medidas) luzes(q);
       return poseCamara({

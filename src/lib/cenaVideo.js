@@ -20,6 +20,7 @@
 import { FICHEIROS, FORMATOS, FPS_POSSIVEIS, RESOLUCOES, aspetoDe } from './criadorVideo.js';
 import { MAX_FORMULA, calcular, erroDaFormula } from './formula.js';
 import { CORES_DO_PAPEL, estudioDisponivel } from './estudios/lista.js';
+import { normalizarEstilo } from './estudios/estilos.js';
 
 /* ─── Medidas da cena ──────────────────────────────────────────── */
 
@@ -206,7 +207,7 @@ export const CENA_INICIAL = {
   ambiente: { cor: '#0b0904', cor2: null, luz: 'estudio', intensidade: 1, chao: 'nenhum', alturaChao: -3, particulas: 'nenhumas' },
   camara: CAMARA_INICIAL,
   objetos: [],
-  estudio: null, // a cena pronta: { id, cor, nome, texto }, ou null na cena livre
+  estudio: null, // a cena pronta: { id, cor, nome, texto, luz? }, ou null na cena livre
 };
 
 /** Um objeto novo, completo. `dados` traz pelo menos o tipo: 'modelo', 'texto' ou 'forma' */
@@ -611,20 +612,54 @@ export function normalizarVideo(entrada) {
 export const TIPOS_DE_OBJETO = ['modelo', 'texto', 'forma'];
 
 /** Uma cena inteira, vinda de um ficheiro; null se não for uma cena */
+export const LIMITES_LUZ_ESTUDIO = {
+  azimute: { min: -180, max: 180 },
+  elevacao: { min: 10, max: 80 },
+};
+
+function normalizarLuzEstudio(luz) {
+  if (!ehObjeto(luz)) return null;
+  const azimute = entre(luz.azimute, LIMITES_LUZ_ESTUDIO.azimute);
+  const elevacao = entre(luz.elevacao, LIMITES_LUZ_ESTUDIO.elevacao);
+  return azimute === null || elevacao === null ? null : { azimute, elevacao };
+}
+
 /** A cena pronta em que o vídeo é feito (um estúdio de estudios/lista.js), ou null para a cena livre */
 export function normalizarEstudio(e) {
   if (!ehObjeto(e) || !estudioDisponivel(e.id)) return null;
   const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const luz = normalizarLuzEstudio(e.luz);
+  const estilo = normalizarEstilo(e.estilo);
+  const subtitulo = texto(e.subtitulo, 60);
   return {
     id: e.id,
     cor: Object.hasOwn(CORES_DO_PAPEL, e.cor) ? e.cor : 'terracota', // o papel do estúdio Cor
     nome: texto(e.nome, 30),    // o nome e o texto do post (Sai do post); vazios, ficam os de origem
     texto: texto(e.texto, 120),
+    ...(subtitulo && { subtitulo }),
+    ...(luz && { luz }),
+    ...(estilo && { estilo }),
   };
+}
+
+/** A linha do tempo usa segundos. Os dois movimentos do estúdio guardam frações da duração. */
+export function pontosDoEstudio(cena, id) {
+  const tipo = id === 'camara' ? 'camara' : 'objeto';
+  return cena.estudio?.estilo?.animacao?.[tipo] ?? [];
+}
+
+export function mudarPontosDoEstudio(cena, id, transformar) {
+  if (!cena.estudio) return cena;
+  const tipo = id === 'camara' ? 'camara' : 'objeto';
+  const estilo = cena.estudio.estilo;
+  const animacao = { ...estilo?.animacao, [tipo]: transformar(pontosDoEstudio(cena, id), tipo) };
+  return { ...cena, estudio: normalizarEstudio({ ...cena.estudio, estilo: { ...estilo, animacao } }) };
 }
 
 export function normalizarCena(entrada) {
   if (!ehObjeto(entrada) || !Array.isArray(entrada.objetos)) return null;
+  const estudio = normalizarEstudio(entrada.estudio);
+  const luzGuardada = estudio ? null : normalizarEstudio(entrada.luzEstudio);
   const objetos = [];
   for (const o of entrada.objetos.filter(x => ehObjeto(x) && TIPOS_DE_OBJETO.includes(x.tipo)).slice(0, LIMITES.objetos)) {
     const id = /^o\d{1,4}$/.test(o.id) && !objetos.some(x => x.id === o.id) ? o.id : proximoId(objetos);
@@ -636,6 +671,7 @@ export function normalizarCena(entrada) {
     ambiente: normalizarAmbiente(entrada.ambiente),
     camara: normalizarCamara(entrada.camara),
     objetos,
-    estudio: normalizarEstudio(entrada.estudio),
+    estudio,
+    ...(luzGuardada?.luz && { luzEstudio: { id: luzGuardada.id, luz: luzGuardada.luz } }),
   };
 }

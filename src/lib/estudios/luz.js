@@ -11,6 +11,40 @@
 
 import * as THREE from 'three';
 
+/** Uma parte da luz do painel passa para uma chave com sombra, só ao mover a luz. */
+export function chaveDeArea(scene, painel, distancia, alcance) {
+  const chave = new THREE.DirectionalLight(painel.color, 0);
+  chave.visible = false;
+  chave.castShadow = true;
+  chave.shadow.mapSize.set(1024, 1024);
+  chave.shadow.radius = 5;
+  chave.shadow.bias = -0.0003;
+  chave.shadow.normalBias = 0.002;
+  const cam = chave.shadow.camera;
+  Object.assign(cam, { left: -alcance, right: alcance, top: alcance, bottom: -alcance, near: 0.01, far: distancia + 6 });
+  cam.updateProjectionMatrix();
+  scene.add(chave, chave.target);
+  const inicio = painel.position.clone(), rotacao = painel.quaternion.clone(), intensidade = painel.intensity;
+  chave.intensity = 0.65 * intensidade * painel.width * painel.height / (distancia * distancia);
+  return {
+    chave,
+    mover(direcao, centro) {
+      chave.visible = !!direcao;
+      if (direcao) {
+        painel.intensity = intensidade * 0.35;
+        painel.position.copy(centro).addScaledVector(direcao, distancia);
+        painel.lookAt(centro);
+        chave.position.copy(painel.position);
+        chave.target.position.copy(centro);
+      } else {
+        painel.intensity = intensidade;
+        painel.position.copy(inicio);
+        painel.quaternion.copy(rotacao);
+      }
+    },
+  };
+}
+
 /** Quanto deve brilhar o cartão cinzento na parte mais iluminada (depois da exposição); afinado pela Cor */
 export const LUZ_CERTA = 0.22;
 /** Nunca se baixa mais do que isto (para o caso de a medição falhar) */

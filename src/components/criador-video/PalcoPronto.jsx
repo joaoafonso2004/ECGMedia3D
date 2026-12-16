@@ -13,7 +13,7 @@ import { QUADROS, abrirPalco } from '@/lib/estudios/palco';
 import { avancar, instanteDo } from './relogio';
 
 /**
- * estudio: { id, cor, nome, texto } (lib/cenaVideo.js)
+ * estudio: { id, cor, nome, texto, luz? } (lib/cenaVideo.js)
  * modelo:  { url, rotacao: [x, y, z] em graus }
  * formato: '16:9', '9:16'… a câmara afasta-se conforme o formato, por isso muda-lo abre o estúdio outra vez
  * relogio: o mesmo ref que a linha do tempo e a gravação usam (relogio.js)
@@ -52,7 +52,7 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
       palco.current.desenhar(quadro(relogio.current.t));
     }
 
-    abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number) })
+    abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number), previa: true })
       .then(p => {
         if (!ativo) { p.dispose(); return; }
         palco.current = p;
@@ -63,7 +63,11 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
           camera: p.camera,
           get size() { return { width: canvas.clientWidth, height: canvas.clientHeight }; },
           advance: () => p.desenhar(quadro(instanteDo(relogio))),
-          setFrameloop: v => { aDesenhar = v !== 'never'; antes = performance.now(); },
+          setFrameloop: v => {
+            aDesenhar = v !== 'never';
+            p.mudar({ gravar: !aDesenhar });
+            antes = performance.now();
+          },
           invalidate: () => {},
         };
         onCriada?.(() => estado);
@@ -85,11 +89,24 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
     };
   }, [estudio.id, url, rotacao, formato, relogio, onCriada, onPronto, onErro]);
 
-  // A cor do papel e os textos do post mudam sem montar o estúdio outra vez
+  // Os ajustes ao estúdio mudam sem montar o estúdio outra vez
+  useEffect(() => {
+    if (pronto) palco.current?.mudar({ estilo: estudio.estilo, luz: estudio.luz });
+  }, [pronto, estudio.estilo, estudio.luz]);
+
+  useEffect(() => {
+    if (pronto) palco.current?.mudar({ cor: estudio.cor });
+  }, [pronto, estudio.cor]);
+
   useEffect(() => {
     // O que a pessoa escreveu; o resto vem da entidade (textosDoPost)
-    if (pronto) palco.current?.mudar({ cor: estudio.cor, post: { ...textosPost, ...(estudio.nome && { nome: estudio.nome }), ...(estudio.texto && { texto: estudio.texto }) } });
-  }, [pronto, estudio.cor, estudio.nome, estudio.texto, textosPost]);
+    if (!pronto || estudio.id !== 'post') return;
+    const post = { ...textosPost };
+    if (estudio.nome?.trim()) post.nome = estudio.nome.trim();
+    if (estudio.subtitulo?.trim()) post.subtitulo = estudio.subtitulo.trim();
+    if (estudio.texto?.trim()) post.texto = estudio.texto.trim();
+    palco.current?.mudar({ post });
+  }, [pronto, estudio.id, estudio.nome, estudio.subtitulo, estudio.texto, textosPost]);
 
   return (
     <>

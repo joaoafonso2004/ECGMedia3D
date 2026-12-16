@@ -11,11 +11,12 @@ import {
   ALTURA_CENA, CAMARA_INICIAL, CANAIS, CENA_INICIAL, DISTANCIA, LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, comChao, separaPecas,
   estadoDaCamara, estadoDoObjeto, marcarPonto, moverPonto, mudarItem, mudarValores, normalizarAmbiente, normalizarCamara, normalizarCena,
   normalizarEstudio, normalizarMovimento, normalizarObjeto, normalizarVideo, novoObjeto, pontoEm, proximoId, tamanhoDoModelo, tirarPonto,
-  unidadesPorPixel,
+  unidadesPorPixel, mudarPontosDoEstudio, pontosDoEstudio,
 } from '../src/lib/cenaVideo.js';
 import {
   CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto, semCenaPronta,
 } from '../src/lib/cenasProntas.js';
+import { ESTILO_BASE } from '../src/lib/estudios/estilos.js';
 
 const perto = (a, b, msg = '') => assert.ok(Math.abs(a - b) < 1e-6, `${msg} ${a} ≠ ${b}`);
 const VIDEO = { duracao: 8, ciclo: false };
@@ -398,6 +399,89 @@ describe('Cena: pontos de partida', () => {
     assert.deepEqual(normalizarEstudio({ id: 'cor', cor: 'roxo', nome: 4, texto: 'x'.repeat(300) }),
       { id: 'cor', cor: 'terracota', nome: '', texto: 'x'.repeat(120) });
     assert.equal(normalizarCena({ objetos: [], estudio: { id: 'nada' } }).estudio, null);
+  });
+
+  it('limita os ângulos da luz e preserva a luz de origem sem ajustes', () => {
+    const estudio = { id: 'foco', cor: 'terracota', nome: '', texto: '' };
+    assert.deepEqual(normalizarEstudio(estudio), estudio);
+    assert.deepEqual(normalizarEstudio({ ...estudio, luz: { azimute: -200, elevacao: 90 } }),
+      { ...estudio, luz: { azimute: -180, elevacao: 80 } });
+    assert.deepEqual(normalizarEstudio({ ...estudio, luz: { azimute: 210, elevacao: 0 } }),
+      { ...estudio, luz: { azimute: 180, elevacao: 10 } });
+    assert.deepEqual(normalizarEstudio({ ...estudio, luz: { azimute: 40 } }), estudio);
+  });
+
+  it('mantém o estilo ao trocar de estúdio e voltar a abrir a cena guardada', () => {
+    const pronta = comCenaPronta(cena, 'foco');
+    const estilo = { ...ESTILO_BASE, intensidade: 40, titulo: 'Um novo projeto', autor: 'João', legenda: 'faixa' };
+    const trocada = comCenaPronta({ ...pronta, estudio: { ...pronta.estudio, estilo } }, 'claro');
+    assert.deepEqual(trocada.estudio.estilo, estilo);
+    const reaberta = normalizarCena(JSON.parse(JSON.stringify(trocada)));
+    assert.deepEqual(reaberta.estudio.estilo, estilo);
+  });
+
+  it('preserva os dois movimentos personalizados ao trocar de cenário e reabrir a cena', () => {
+    const pronta = comCenaPronta(cena, 'claro');
+    const animacao = {
+      fixarCamara: true, instanteCamara: 0.3,
+      camara: [{ t: 0, zoom: 100 }, { t: 1, zoom: 124 }],
+      objeto: [{ t: 0, rotacaoY: 0 }, { t: 1, rotacaoY: 360 }],
+    };
+    const trocada = comCenaPronta({ ...pronta, estudio: { ...pronta.estudio, estilo: { animacao } } }, 'escuro');
+    const reaberta = normalizarCena(JSON.parse(JSON.stringify(trocada)));
+    const trilhos = reaberta.estudio.estilo.animacao;
+    assert.equal(trilhos.instanteCamara, 0.3);
+    assert.deepEqual(trilhos.camara.map(p => p.zoom), [100, 124]);
+    assert.deepEqual(trilhos.objeto.map(p => p.rotacaoY), [0, 360]);
+  });
+
+  it('mantém o conteúdo do post separado do título do vídeo e limita o subtítulo', () => {
+    const pronta = comCenaPronta(cena, 'post');
+    const post = { ...pronta.estudio, nome: 'rita', subtitulo: 'Turma 3D', texto: 'O meu primeiro modelo', estilo: { titulo: 'Portefólio' } };
+    const reaberta = normalizarCena(JSON.parse(JSON.stringify({ ...pronta, estudio: post })));
+    assert.equal(reaberta.estudio.nome, 'rita');
+    assert.equal(reaberta.estudio.subtitulo, 'Turma 3D');
+    assert.equal(reaberta.estudio.texto, 'O meu primeiro modelo');
+    assert.equal(reaberta.estudio.estilo.titulo, 'Portefólio');
+    assert.equal(normalizarEstudio({ ...post, subtitulo: 'x'.repeat(90) }).subtitulo.length, 60);
+    assert.equal(normalizarEstudio({ ...post, subtitulo: '  ' }).subtitulo, undefined);
+  });
+
+  it('omite o estilo quando não há ajustes', () => {
+    for (const estilo of [undefined, {}, ESTILO_BASE]) {
+      const estudio = normalizarEstudio({ id: 'foco', estilo });
+      assert.equal(Object.hasOwn(estudio, 'estilo'), false);
+    }
+  });
+
+  it('a linha do tempo edita só os pontos do estúdio e mantém a animação da cena livre', () => {
+    const pronta = comCenaPronta(cena, 'post');
+    const id = pronta.objetos[0].id;
+    const rodada = mudarPontosDoEstudio(pronta, id, () => [{ t: 0.3, rotacaoY: 45 }]);
+    const animada = mudarPontosDoEstudio(rodada, 'camara', () => [{ t: 0.8, zoom: 108 }]);
+    assert.equal(pontosDoEstudio(animada, id)[0].rotacaoY, 45);
+    assert.equal(pontosDoEstudio(animada, 'camara')[0].zoom, 108);
+    const semRotacao = mudarPontosDoEstudio(animada, id, () => []);
+    assert.deepEqual(pontosDoEstudio(semRotacao, id), []);
+    assert.equal(pontosDoEstudio(semRotacao, 'camara')[0].t, 0.8);
+    assert.equal(semRotacao.camara, pronta.camara);
+    assert.equal(semRotacao.objetos, pronta.objetos);
+    assert.equal(mudarPontosDoEstudio(semRotacao, 'camara', () => []).estudio.estilo, undefined);
+  });
+
+  it('recupera a luz ao escolher um estúdio depois de guardar a cena livre', () => {
+    const pronta = comCenaPronta(cena, 'foco');
+    const luz = { azimute: -28, elevacao: 48 };
+    const ajustada = { ...pronta, estudio: { ...pronta.estudio, luz } };
+    const livre = semCenaPronta(normalizarCena(JSON.parse(JSON.stringify(ajustada))));
+    const reaberta = normalizarCena(JSON.parse(JSON.stringify(livre)));
+    assert.equal(reaberta.estudio, null);
+    assert.equal(Object.hasOwn(comCenaPronta(reaberta, 'cor').estudio, 'luz'), false);
+    const retomada = comCenaPronta(reaberta, 'foco');
+    assert.deepEqual(retomada.estudio.luz, luz);
+    assert.equal(Object.hasOwn(retomada, 'luzEstudio'), false);
+    const reposta = { ...retomada, estudio: normalizarEstudio({ ...retomada.estudio, luz: undefined }) };
+    assert.equal(Object.hasOwn(comCenaPronta(semCenaPronta(reposta), 'foco').estudio, 'luz'), false);
   });
 
   it('sem modelos, a cena fica como estava', () => {

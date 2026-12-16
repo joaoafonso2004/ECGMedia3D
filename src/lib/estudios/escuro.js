@@ -1,6 +1,6 @@
 /*
- * Vidro escuro: o modelo flutua sobre um chão negro e polido, à frente de um anel de luz
- * (frio de um lado, quente do outro) que se reflete no chão. Dois recortes com as mesmas cores
+ * Vidro escuro: o modelo assenta em vidro fumado, à frente de um anel de luz
+ * frio de um lado e quente do outro. Dois recortes com as mesmas cores
  * desenham-lhe a silhueta. (No Blender eram duas barras de luz; o João preferiu o anel a 16/12.)
  * Tudo em tempo real. É a cena `vidro_escuro` do estudios.py; o palco mede-se pelo modelo.
  */
@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { SombraContacto, distancia, kelvin, poseCamara, valorNasChaves } from './comum';
+import { chaveDeArea } from './luz';
+import { SombraContacto, distancia, kelvin, poseCamara } from './comum';
 
 export const SOMBRAS = THREE.PCFSoftShadowMap;
 
@@ -67,9 +68,9 @@ uniform vec3 frio, quente; uniform float raio, grossura;
 varying vec2 vP;
 void main() {
 	float d = abs( length( vP ) - raio );
-	float nucleo = smoothstep( grossura, grossura * 0.3, d );
+	float nucleo = 1.0 - smoothstep( grossura * 0.3, grossura + fwidth(d), d );
 	float brilho = exp( -pow( d / ( grossura * 7.0 ), 2.0 ) ) * 0.12 + exp( -d / ( raio * 0.1 ) ) * 0.015;
-	brilho *= smoothstep( 1.3 * raio, 1.12 * raio, length( vP ) ); // a zero antes da borda do plano
+	brilho *= 1.0 - smoothstep( 1.12 * raio, 1.3 * raio, length( vP ) );
 	vec3 cor = mix( frio, quente, smoothstep( -0.7 * raio, 0.7 * raio, vP.x ) );
 	gl_FragColor = vec4( cor * ( nucleo + brilho ), 1.0 );
 }`,
@@ -82,22 +83,21 @@ void main() {
 function fundoAnel(k, v) {
   const grupo = new THREE.Group();
   const parede = paredeAureola(k, { forca: v.aureola ?? 0.07, z: -4 });
-  const anel = anelDeLuz(k, v.anel ?? 2.5);
-  const atras = 1.1 * k;
+  const anel = anelDeLuz(k, v.anel ?? 0.68);
+  const atras = 0.65 * k;
   grupo.add(parede, anel);
   return {
-    grupo, reflexo: [parede, anel],
+    grupo, anel, reflexo: [parede, anel],
     /**
      * O anel fica sempre centrado atrás do modelo, visto da câmara (a câmara anda em arco), a
-     * `atras` do alvo, e ocupa 64 % da altura que a câmara vê ali. Se o centro ficar baixo, o chão
-     * tapa a parte de baixo e o reflexo completa o círculo.
+     * `atras` do alvo. O arco deixa espaço para o objeto, mesmo quando a câmara se aproxima.
      */
     seguir(camera, alvo) {
       const dir = alvo.clone().sub(camera.position).normalize();
       const horizontal = Math.hypot(dir.x, dir.z);
       const t = (Math.hypot(alvo.x - camera.position.x, alvo.z - camera.position.z) + atras) / horizontal;
       const centro = camera.position.clone().addScaledVector(dir, t);
-      const raio = 0.32 * 2 * t * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const raio = 0.405 * 2 * t * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect);
       const lado = raio * 2.6;
       anel.position.copy(centro);
       anel.lookAt(camera.position);
@@ -117,17 +117,47 @@ export async function montar({ renderer, scene, est }) {
   scene.environment = null;
 
   // O chão: um espelho escurecido (o verniz do Blender reflete pouco, sobretudo de frente)
-  const tam = renderer.getSize(new THREE.Vector2());
+  const tam = renderer.getDrawingBufferSize(new THREE.Vector2());
   const chao = new Reflector(new THREE.PlaneGeometry(40 * k, 40 * k), {
     textureWidth: Math.round(tam.x * 0.6), textureHeight: Math.round(tam.y * 0.6),
-    color: new THREE.Color().setScalar(v.reflexo / 2), clipBias: 0.002,
+    clipBias: 0,
   });
+  // O reflexo é nítido junto à base e perde força e definição com a distância.
+  const reflexo = chao.getRenderTarget();
+  reflexo.texture.generateMipmaps = true;
+  reflexo.texture.minFilter = THREE.LinearMipmapLinearFilter;
+  Object.assign(chao.material.uniforms, { raioBase: { value: 0.3 }, forca: { value: v.reflexo } });
+  chao.material.vertexShader = `
+    uniform mat4 textureMatrix;
+    varying vec4 projecao;
+    varying vec3 mundo;
+    void main() {
+      projecao = textureMatrix * vec4(position, 1.0);
+      mundo = (modelMatrix * vec4(position, 1.0)).xyz;
+      gl_Position = projectionMatrix * viewMatrix * vec4(mundo, 1.0);
+    }`;
+  chao.material.fragmentShader = `
+    uniform sampler2D tDiffuse;
+    uniform float raioBase, forca;
+    varying vec4 projecao;
+    varying vec3 mundo;
+    void main() {
+      float r = length(mundo.xz) / raioBase;
+      float afastamento = smoothstep(0.45, 3.8, r);
+      float nivel = log2(max(1.0, float(textureSize(tDiffuse,0).x) / 640.0)) + 0.8 + 3.5 * afastamento;
+      vec3 imagem = textureLod(tDiffuse, projecao.xy / projecao.w, nivel).rgb;
+      vec3 tinta = mix(vec3(0.013,0.023,0.04), vec3(0.033,0.02,0.014), smoothstep(-1.6,1.6,mundo.x));
+      vec3 piso = vec3(0.006,0.008,0.012) + tinta * exp(-0.24 * dot(mundo.xz, mundo.xz));
+      gl_FragColor = vec4(piso + imagem * forca * 0.68 * (1.0 - afastamento), 1.0);
+    }`;
   chao.rotation.x = -Math.PI / 2;
   scene.add(chao);
 
   // O fundo: a parede com a auréola e o anel de luz atrás do modelo
   const fundo = fundoAnel(k, v);
   scene.add(fundo.grupo);
+  // A oclusão não deve desenhar o retângulo transparente que suporta o néon.
+  scene.onBeforeRender = () => { fundo.anel.visible = !scene.overrideMaterial; };
 
   // Os recortes (frio à esquerda, quente à direita) e uma chave suave de frente
   const recortes = [
@@ -137,14 +167,13 @@ export async function montar({ renderer, scene, est }) {
   ];
   for (const r of recortes) scene.add(r.luz);
 
-  // O brilho das luzes no verniz: soma-se ao reflexo (o espelho sozinho não recebe luz)
-  const brilho = new THREE.Mesh(new THREE.PlaneGeometry(40 * k, 40 * k), new THREE.MeshStandardMaterial({
-    color: new THREE.Color().setScalar(v.chao_cor), roughness: v.chao_rugosidade, metalness: 0,
-    transparent: true, opacity: v.chao_brilho, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 0,
-  }));
-  brilho.rotation.x = -Math.PI / 2;
-  brilho.position.y = 0.0005;
-  scene.add(brilho);
+  const sombra = new THREE.Mesh(chao.geometry, new THREE.ShadowMaterial({ opacity: 0.38, depthWrite: false }));
+  sombra.rotation.x = -Math.PI / 2;
+  sombra.position.y = 0.0007;
+  sombra.visible = false;
+  sombra.receiveShadow = true;
+  sombra.renderOrder = -2;
+  scene.add(sombra);
 
   // O que o modelo reflete: o fundo, o anel e o chão escuro, numa imagem 360°
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -155,39 +184,58 @@ export async function montar({ renderer, scene, est }) {
   scene.environment = luz360;
   scene.environmentIntensity = v.ambiente;
 
-  // Sombra suave por baixo do modelo (o modelo flutua: fica fraca e larga)
-  const contacto = new SombraContacto({ renderer, scene, tamanho: 1, alcance: 0.5 * k, escuridao: 0.9, desfoque: 3.5, camada: 1, circulo: true, y: 0.001 });
+  const contacto = new SombraContacto({ renderer, scene, tamanho: 1, alcance: 0.2 * k, escuridao: 1.5, desfoque: 2, camada: 1, circulo: true, y: 0.0005 });
+  contacto.cam.position.y = -0.001;
+  contacto.plano.renderOrder = -1;
   scene.add(contacto.grupo);
 
+  // No vidro só se vê o modelo. O anel e as sombras pertencem à vista principal.
+  const refletir = chao.onBeforeRender;
+  chao.onBeforeRender = function (...args) {
+    if (scene.overrideMaterial) return;
+    const visivel = sombra.visible;
+    fundo.grupo.visible = sombra.visible = contacto.grupo.visible = false;
+    try { refletir.apply(this, args); }
+    finally {
+      fundo.grupo.visible = contacto.grupo.visible = true;
+      sombra.visible = visivel;
+    }
+  };
+
   let medidas = null;
+  let principal;
   return {
+    get chave() { return principal.chave; },
+    moverPainel(direcao, centro) {
+      principal.mover(direcao, centro);
+      sombra.visible = !!direcao;
+    },
     colocar({ ctrl, m }) {
-      const flutua = v.flutua * k;
-      ctrl.position.set(0, flutua + m.altura / 2, 0);
-      const alvo = new THREE.Vector3(0, flutua + m.altura / 2, 0);
+      ctrl.position.set(0, m.altura / 2, 0);
+      const alvo = ctrl.position.clone();
+      chao.material.uniforms.raioBase.value = Math.max(m.raio, 0.2 * k);
       for (const r of recortes) {
         r.luz.position.set(r.pos[0] * k, r.pos[1] * k, r.pos[2] * k);
         r.luz.lookAt(alvo);
       }
+      principal = chaveDeArea(scene, recortes[2].luz, recortes[2].luz.position.distanceTo(alvo), k);
       contacto.redimensionar(Math.max(m.raio * 3, 0.5 * k));
-      contacto.cam.far = flutua + m.altura * 0.6;
-      contacto.cam.updateProjectionMatrix();
       const dist = distancia(m, est.camara);
-      medidas = { flutua, dist, alturaOlho: flutua + m.altura * 0.5 + dist * (0.07 + 0.36 * plano(m)) };
+      medidas = { dist, alturaOlho: m.altura * 0.5 + dist * (0.085 + 0.17 * plano(m)) };
     },
-    /** Sobe e desce devagar e roda; a câmara fica baixa para apanhar o reflexo */
-    pose({ ctrl, m }, e, camera, q = 1 + e * 149) {
-      const { flutua, dist, alturaOlho } = medidas;
-      ctrl.position.y = valorNasChaves([[1, flutua], [75, flutua * 1.6], [150, flutua]], q) + m.altura / 2;
-      ctrl.rotation.y = THREE.MathUtils.degToRad(est.modelo.rot_inicio + (est.modelo.rot_fim - est.modelo.rot_inicio) * e);
-      const alvo = poseCamara({
+    pose({ m }, e, camera) {
+      const { dist, alturaOlho } = medidas;
+      return poseCamara({
         camera, c: est.camara, e, dist, centro: new THREE.Vector3(),
-        alturaOlho, alvo: new THREE.Vector3(0, flutua * 1.3 + m.altura * 0.5, 0), // o meio do modelo a meio da subida
+        alturaOlho, alvo: new THREE.Vector3(0, m.altura * 0.48, 0),
       });
-      fundo.seguir?.(camera, alvo);
-      return alvo;
     },
-    antesDeDesenhar() { contacto.atualizar(); },
+    seguir: fundo.seguir,
+    antesDeDesenhar() {
+      renderer.getDrawingBufferSize(tam);
+      reflexo.setSize(Math.max(1, Math.round(tam.x * 0.6)), Math.max(1, Math.round(tam.y * 0.6)));
+      contacto.atualizar();
+    },
     camadasDoModelo: [1],
     modeloRecebeSombra: false,
     dispose() {

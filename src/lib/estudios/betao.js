@@ -55,6 +55,9 @@ export async function montar({ renderer, scene, carregador, pasta, est }) {
   });
   if (Object.keys(pecas).length !== 4) throw new Error('Faltam peças no palco.glb');
   scene.add(palco);
+  // Continua o chão junto à câmara para os enquadramentos verticais e elevados.
+  pecas.chao.scale.set(1.6, 1, 1.8);
+  pecas.chao.position.z = 1.2;
   const bloco = pecas.bloco;
   bloco.layers.enable(2); // para a sombra de contacto no chão
   const H = est.bloco.altura;
@@ -223,6 +226,10 @@ ${usar}
 
   const k = est.alvo / 0.6;
   return {
+    chave: sol,
+    mudarLuz(direcao) {
+      enquadrar(sol, direcao ?? paraSol, s.angulo, new THREE.Vector3(cx, H, cz));
+    },
     colocar({ ctrl, m }) {
       // O bloco cresce com o modelo (palco_betao no Blender)
       // A malha vem com os vértices no sítio, por isso escala-se à volta do centro do bloco
@@ -236,16 +243,19 @@ ${usar}
       enquadrarLuzes(new THREE.Vector3(cx, H + m.altura / 2, cz));
     },
     // O instante e (0 a 1) da animação do Blender: a câmara e a rotação do modelo. Devolve o alvo da câmara.
-    pose({ ctrl, m }, e, camera) {
+    pose({ m }, e, camera, { cena }) {
       const cam = est.camara;
       const dist = distancia(m, cam);
-      ctrl.rotation.y = THREE.MathUtils.degToRad(est.modelo.rot_inicio + (est.modelo.rot_fim - est.modelo.rot_inicio) * e);
-      u = e; // as cáusticas andam com a mesma curva
+      u = cena; // As cáusticas continuam a mover-se com a câmara fixa.
       return poseCamara({
         camera, c: cam, e, dist, centro: new THREE.Vector3(cx, 0, cz),
         alturaOlho: H + m.altura * 0.5 + dist * cam.altura_extra,
         alvo: new THREE.Vector3(cx, H + m.altura * 0.5, cz),
       });
+    },
+    seguir(camera) {
+      // Nas órbitas largas, filmamos do lado de fora da parede lateral.
+      pecas.lateral.visible = camera.position.x > -1.79;
     },
     antesDeDesenhar({ dt = 0, animar = false } = {}) {
       if (animar) u += dt / c.segundos;

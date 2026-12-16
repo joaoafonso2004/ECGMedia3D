@@ -103,6 +103,7 @@ export async function montar({ renderer, scene, est }) {
 
   let medidas = null;
   return {
+    chave: sol,
     colocar({ ctrl, m }) {
       const hp = c.plinto_altura * k;
       const rp = Math.max(m.raio * 1.12, 0.2 * k);
@@ -133,12 +134,12 @@ export async function montar({ renderer, scene, est }) {
       medidas = { centro, d: distancia(m, est.camara), olho: centro.y + distancia(m, est.camara) * (0.07 + 0.36 * plano(m)) };
     },
     /** A câmara desliza de lado (e de 0 a 1, a curva do Blender); o modelo roda um oitavo de volta */
-    pose({ ctrl }, e, camera) {
+    pose(_modelo, e, camera) {
       const { centro, d, olho } = medidas;
-      ctrl.rotation.y = THREE.MathUtils.degToRad(est.modelo.rot_inicio + (est.modelo.rot_fim - est.modelo.rot_inicio) * e);
       camera.position.set(d * (-0.2 + 0.27 * e), olho, d * (1.05 - 0.05 * e));
       // O alvo vai um pouco à direita do modelo: ele fica à esquerda, com espaço para o título
-      const alvo = new THREE.Vector3(d * (0.05 + 0.07 * e), centro.y, 0);
+      const margem = Math.min(1, camera.aspect) * est.camara.sensor / est.camara.lente;
+      const alvo = new THREE.Vector3(d * margem * (0.05 + 0.09 * e), centro.y, 0);
       camera.lookAt(alvo);
       return alvo;
     },

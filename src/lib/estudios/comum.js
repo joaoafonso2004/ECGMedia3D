@@ -8,6 +8,7 @@
  */
 
 import * as THREE from 'three';
+import { codigoAcabamento } from './acabamento';
 import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js';
 import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
@@ -47,17 +48,23 @@ export function shaderCor(exposicao) {
   const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
   const agx = chunk.includes(sigmoide) ? chunk.replace(sigmoide, 'color = curvaBlender( color );') : chunk;
   return {
-    uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: 2 ** exposicao } },
+    uniforms: {
+      tDiffuse: { value: null }, toneMappingExposure: { value: 2 ** exposicao },
+      faixa: { value: null }, pesoCor: { value: 0 }, textoVisivel: { value: 0 }, cortina: { value: 1 },
+      tratamento: { value: 0 }, transicao: { value: 0 },
+    },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: `
 #include <common>
 ${funcaoCurva()}
 ${agx}
+${codigoAcabamento}
 uniform sampler2D tDiffuse;
 varying vec2 vUv;
 void main() {
 	vec4 c = texture2D( tDiffuse, vUv );
-	gl_FragColor = sRGBTransferOETF( vec4( AgXToneMapping( c.rgb ), 1.0 ) );
+	vec3 cor = sRGBTransferOETF( vec4( AgXToneMapping( c.rgb ), 1.0 ) ).rgb;
+	gl_FragColor = vec4( acabamento( cor, vUv ), 1.0 );
 }`,
   };
 }

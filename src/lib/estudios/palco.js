@@ -14,6 +14,10 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { comPenumbra, shaderCor } from './comum';
 import { LUZ_CERTA, comLuzDoModelo, medirLuzDoModelo } from './luz';
+import { direcaoLuz, ruidoOclusao, subquadros } from './qualidade';
+import { criarDesfoque } from './desfoque';
+import { criarAcabamento } from './acabamento';
+import { ajustarCamara, ajustarObjeto } from './pose';
 import { ESTUDIOS, estudioDisponivel } from './lista';
 
 const MODULOS = {
@@ -61,7 +65,7 @@ async function carregarModelo(url, est, estudio, modulo, carregador, rotacao) {
   const ctrl = new THREE.Group();
   ctrl.add(virado);
   ctrl.scale.setScalar(s);
-  const m = { largura: tam.x * s, fundo: tam.z * s, altura: tam.y * s };
+  const m = { largura: tam.x * s, fundo: tam.z * s, altura: tam.y * s, escalaInicial: s };
   m.raio = 0.5 * Math.hypot(m.largura, m.fundo);
   return { ctrl, m };
 }
@@ -88,10 +92,10 @@ function acertarLente(camera, est, largura, altura) {
 
 /**
  * Monta o estúdio `estudio` (um dos ESTUDIOS de lista.js) com o modelo em `url` no renderer dado.
- * Devolve { camera, desenhar(q), mudar({ cor, post }), dispose() }. O tamanho é sempre o do renderer;
+ * Devolve { camera, desenhar(q), mudar({ cor, post, luz, estilo, gravar }), dispose() }. O tamanho é sempre o do renderer;
  * a distância da câmara é a do formato que ele tem ao abrir (para outro formato, abre-se outra vez).
  */
-export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0] }) {
+export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], previa = false }) {
   if (!estudioDisponivel(estudio) || !MODULOS[estudio]) throw new Error(`Estúdio desconhecido: ${estudio}`);
   const def = ESTUDIOS.find(e => e.id === estudio);
   const [modulo, est] = await Promise.all([
@@ -111,14 +115,30 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0] }
   // Alvo com multiamostragem, para as arestas e o texto não ficarem serrilhados.
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(tam.x, tam.y, { type: THREE.HalfFloatType, samples: 4 }));
   composer.setPixelRatio(1);
+  composer.renderToScreen = false;
+  for (const alvo of [composer.readBuffer, composer.writeBuffer]) {
+    alvo.depthTexture = new THREE.DepthTexture(tam.x, tam.y);
+  }
   composer.addPass(new RenderPass(scene, camera));
   const ao = new GTAOPass(scene, camera, tam.x, tam.y);
+  const ruido = ao.pdNoiseTexture.image.data;
+  ruido.set(ruidoOclusao(ruido.length));
   ao.output = GTAOPass.OUTPUT.Default;
   ao.blendIntensity = 0.85;
   ao.updateGtaoMaterial({ radius: 0.07, distanceExponent: 1.2, thickness: 1, scale: 1, samples: 16 });
   ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
   composer.addPass(ao);
-  composer.addPass(new ShaderPass(shaderCor(est.exposicao ?? 0)));
+  const desfoque = criarDesfoque(camera, est.camara);
+  desfoque.uniforms.geometria.value = ao.depthTexture;
+  const linear = new THREE.WebGLRenderTarget(tam.x, tam.y, { type: THREE.HalfFloatType, depthBuffer: false });
+  const final = new ShaderPass(shaderCor(est.exposicao ?? 0));
+  final.renderToScreen = true;
+  const acabamento = criarAcabamento(desfoque, final);
+  let gravar = false;
+
+  function libertarPassos() {
+    for (const passo of [ao, composer, desfoque, linear, final, acabamento]) passo.dispose();
+  }
 
   let montado = null, modelo = null;
   const luzDoModelo = { value: 1 };
@@ -131,8 +151,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0] }
     modelo.ctrl.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) comLuzDoModelo(m, luzDoModelo); });
   } catch (e) {
     montado?.dispose?.();
-    ao.dispose();
-    composer.dispose();
+    libertarPassos();
     libertar(scene);
     throw e;
   }
@@ -146,41 +165,120 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0] }
     largura = agora.x;
     altura = agora.y;
     composer.setSize(largura, altura);
+    linear.setSize(largura, altura);
     acertarLente(camera, est, largura, altura);
   }
 
-  /** Põe o modelo, a câmara e as luzes no quadro q (de 1 a 150; pode ter casas decimais) */
-  function posar(q) {
-    const i = Math.min(Math.max(q, 1), QUADROS) - 1;
+  const { chave } = montado;
+  const inicio = chave.position.clone(), alvo = chave.target.position.clone();
+  const distancia = inicio.distanceTo(modelo.ctrl.position);
+  const { ctrl, m } = modelo;
+  const origem = ctrl.position.clone();
+  const piso = estudio === 'post' ? -1.35 : origem.y - m.altura / 2;
+  let animacao;
+  let direcao = null;
+
+  function curva(i) {
     const a = Math.floor(i), b = Math.min(a + 1, QUADROS - 1);
-    const e = est.curva[a] + (est.curva[b] - est.curva[a]) * (i - a);
-    montado.pose(modelo, e, camera, i + 1);
+    return est.curva[a] + (est.curva[b] - est.curva[a]) * (i - a);
+  }
+
+  /** Reconstitui a pose antes de aplicar os dois trilhos independentes. */
+  function posar(q, medirLuz = false) {
+    const i = Math.min(Math.max(q, 1), QUADROS) - 1;
+    const t = i / (QUADROS - 1);
+    const a = medirLuz ? undefined : animacao;
+    const ic = a?.fixarCamara ? a.instanteCamara * (QUADROS - 1) : i;
+    const io = a?.fixarObjeto ? a.instanteObjeto * (QUADROS - 1) : i;
+    ctrl.position.copy(origem);
+    ctrl.scale.setScalar(m.escalaInicial);
+    if (estudio !== 'post') {
+      ctrl.rotation.set(0, THREE.MathUtils.degToRad(THREE.MathUtils.lerp(est.modelo.rot_inicio, est.modelo.rot_fim, curva(io))), 0);
+    }
+    if (camera.zoom !== 1) {
+      camera.zoom = 1;
+      camera.updateProjectionMatrix();
+    }
+    const centro = montado.pose(modelo, curva(ic), camera, {
+      q: i + 1, cena: curva(i), qObjeto: io + 1, qCamara: ic + 1,
+    });
+    if (!medirLuz) {
+      ajustarObjeto(modelo, a?.objeto, t, est.alvo);
+      ajustarCamara(camera, centro, a?.camara, t, piso);
+      acabamento.preparar(camera, modelo, centro, t, ic / (QUADROS - 1));
+    }
+    montado.seguir?.(camera, centro);
+    if (direcao) {
+      if (montado.moverPainel) montado.moverPainel(direcao, ctrl.position);
+      else if (chave.isSpotLight) {
+        chave.target.position.copy(ctrl.position);
+        chave.position.copy(ctrl.position).addScaledVector(direcao, distancia);
+      }
+    }
     montado.antesDeDesenhar({});
   }
 
-  // A luz no modelo (luz.js): mede-se uma vez, ao abrir, e serve para todos os quadros
+  function medir() {
+    luzDoModelo.value = medirLuzDoModelo({
+      renderer, scene, camera, modelo, posar: q => posar(q, true), exposicao: est.exposicao ?? 0, certa: est.luz_certa ?? LUZ_CERTA,
+    });
+  }
   acertarTamanho();
-  luzDoModelo.value = medirLuzDoModelo({
-    renderer, scene, camera, modelo, posar, exposicao: est.exposicao ?? 0, certa: est.luz_certa ?? LUZ_CERTA,
-  });
+  medir();
 
   return {
     camera,
     /** Desenha o quadro q (de 1 a 150; pode ter casas decimais) */
     desenhar(q) {
       acertarTamanho();
-      posar(q);
-      composer.render();
+      const tempos = gravar ? subquadros(q) : [q];
+      desfoque.uniforms.pesoQuadro.value = 1 / tempos.length;
+      const limpar = renderer.autoClear;
+      try {
+        for (const [i, tempo] of tempos.entries()) {
+          posar(tempo);
+          const profundidade = composer.readBuffer.depthTexture;
+          composer.render(0);
+          desfoque.preparar(modelo.ctrl, profundidade, previa && !gravar);
+          // A primeira imagem substitui a anterior. As restantes somam-se em luz linear.
+          desfoque.material.blending = i === 0 ? THREE.NoBlending : THREE.AdditiveBlending;
+          renderer.autoClear = false;
+          desfoque.render(renderer, linear, composer.readBuffer);
+          renderer.autoClear = limpar;
+          renderer.setRenderTarget(null);
+        }
+        acabamento.terminar((q - 1) / (QUADROS - 1), largura, altura);
+        final.render(renderer, null, linear);
+      } finally {
+        renderer.autoClear = limpar;
+      }
     },
-    /** As escolhas de cada estúdio: a cor do papel (Cor) e os textos do post (Sai do post) */
-    mudar({ cor, post } = {}) {
+    mudar(opcoes = {}) {
+      const { cor, post, luz } = opcoes;
+      if ('estilo' in opcoes) animacao = acabamento.mudar(opcoes.estilo);
+      if ('gravar' in opcoes) gravar = opcoes.gravar;
       if (cor) montado.mudarCor?.(cor);
       if (post) montado.mudarPost?.(post);
+      if ('luz' in opcoes) {
+        const nova = luz ? direcaoLuz(luz) : null;
+        if (nova ? direcao?.equals(nova) : !direcao) return;
+        direcao = nova;
+        if (direcao) {
+          chave.target.position.copy(modelo.ctrl.position);
+          chave.position.copy(modelo.ctrl.position).addScaledVector(direcao, distancia);
+        } else {
+          chave.position.copy(inicio);
+          chave.target.position.copy(alvo);
+          montado.moverPainel?.(null);
+        }
+        montado.mudarLuz?.(direcao);
+        medir();
+      }
     },
     dispose() {
+      chave.shadow.dispose();
       montado.dispose?.();
-      ao.dispose();
-      composer.dispose();
+      libertarPassos();
       libertar(scene);
     },
   };

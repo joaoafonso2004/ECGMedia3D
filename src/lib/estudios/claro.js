@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { SombraContacto, ambiente, distancia, poseCamara, textura } from './comum';
 
-export const SOMBRAS = THREE.VSMShadowMap;
+export const SOMBRAS = THREE.PCFShadowMap;
 
 /**
  * Num formato ao alto (9:16) a câmara afasta-se e veria a ponta do chão do Blender: a borda da frente
@@ -44,7 +44,7 @@ export async function montar({ renderer, scene, carregador, pasta, est }) {
     const fator = ehPodio ? est.podio.fator_luz : est.ciclorama.fator_luz;
     o.material = new THREE.MeshBasicMaterial({
       map: ehPodio ? mapaPodio : mapaCiclorama,
-      color: new THREE.Color().setScalar((ehPodio ? 0.92 : 1) / fator),
+      color: new THREE.Color().setScalar((ehPodio ? 0.24 : 1) / fator),
     });
     if (ehPodio) { podio = o; o.castShadow = true; o.layers.enable(2); }
     else puxarFrente(o, 30);
@@ -52,22 +52,22 @@ export async function montar({ renderer, scene, carregador, pasta, est }) {
   scene.add(palco);
   const H = est.podio.altura;
 
-  // A sombra da caixa de luz principal (suave), só como sombra: a luz já vem da imagem 360°
+  // Na posição de origem, a luz principal já vem na imagem 360°.
   const chave = new THREE.DirectionalLight(0xffffff, 0);
   chave.castShadow = true;
-  chave.shadow.mapSize.set(512, 512);
+  chave.shadow.mapSize.set(1024, 1024);
   Object.assign(chave.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.1, far: 8 });
-  chave.shadow.radius = 28;
-  chave.shadow.blurSamples = 32;
+  chave.shadow.radius = 14;
+  chave.shadow.camera.updateProjectionMatrix();
   chave.shadow.bias = -0.0004;
   scene.add(chave, chave.target);
 
   const corSombra = new THREE.Color(0x2b2219);
-  const chaoSombra = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: corSombra, opacity: 0.17 }));
+  const chaoSombra = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: corSombra, opacity: 0.4, depthWrite: false }));
   chaoSombra.rotation.x = -Math.PI / 2;
   chaoSombra.position.y = 0.0008;
   chaoSombra.receiveShadow = true;
-  const topoSombra = new THREE.Mesh(new THREE.CircleGeometry(1, 128), new THREE.ShadowMaterial({ color: corSombra, opacity: 0.3 }));
+  const topoSombra = new THREE.Mesh(new THREE.CircleGeometry(1, 128), new THREE.ShadowMaterial({ color: corSombra, opacity: 0.78, depthWrite: false }));
   topoSombra.rotation.x = -Math.PI / 2;
   topoSombra.position.y = H + 0.0008;
   topoSombra.receiveShadow = true;
@@ -78,6 +78,11 @@ export async function montar({ renderer, scene, carregador, pasta, est }) {
   scene.add(contactoTopo.grupo, contactoChao.grupo);
 
   return {
+    chave,
+    mudarLuz(direcao) {
+      scene.environmentIntensity = direcao ? 0.32 : 0.8;
+      chave.intensity = direcao ? 32 : 0;
+    },
     // O palco ajusta-se ao modelo: o pódio cresce com ele
     colocar({ ctrl, m }) {
       ctrl.position.set(0, H + m.altura / 2, 0);
@@ -85,15 +90,17 @@ export async function montar({ renderer, scene, carregador, pasta, est }) {
       podio.scale.set(podioR / est.podio.raio_ref, 1, podioR / est.podio.raio_ref);
       topoSombra.scale.setScalar(podioR * 0.985);
       contactoTopo.redimensionar(podioR * 2 * 0.985);
+      // A câmara começa abaixo da base para apanhar também as peças mais finas.
+      contactoTopo.cam.position.y = -0.002;
+      if (m.altura < m.raio * 0.5) contactoTopo.desfoque = 1.2;
       contactoChao.redimensionar(podioR * 2 + 0.5);
       chave.target.position.set(0, H + m.altura / 2, 0);
       chave.position.fromArray(est.chave.posicao).add(new THREE.Vector3(0, H + m.altura / 2 - est.ambiente.centro_y, 0));
     },
     // O instante e (0 a 1) da animação do Blender: a câmara e a rotação do modelo. Devolve o alvo da câmara.
-    pose({ ctrl, m }, e, camera) {
+    pose({ m }, e, camera) {
       const c = est.camara;
       const dist = distancia(m, c);
-      ctrl.rotation.y = THREE.MathUtils.degToRad(est.modelo.rot_inicio + (est.modelo.rot_fim - est.modelo.rot_inicio) * e);
       return poseCamara({
         camera, c, e, dist, centro: new THREE.Vector3(),
         alturaOlho: m.altura * 0.5 + H + dist * c.altura_extra,

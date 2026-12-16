@@ -8,7 +8,8 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { itemDaCena, marcarPonto, moverPonto, mudarItem, pontoEm, tirarPonto } from '@/lib/cenaVideo';
+import { itemDaCena, marcarPonto, moverPonto, mudarItem, mudarPontosDoEstudio, pontoEm, pontosDoEstudio, tirarPonto } from '@/lib/cenaVideo';
+import { indiceNoInstante, marcarPonto as marcarNoEstudio, moverInstante } from '@/lib/estudios/movimento';
 import { BotaoSinal } from './controlos';
 
 const PASSO = 0.05; // segundos: ao arrastar, os instantes ficam certos
@@ -22,7 +23,7 @@ function marcas(duracao) {
 }
 
 /** Uma linha: o nome, a barra (quando se vê) e os pontos */
-function Linha({ id, nome, item: o, escolhido, noPonto, duracao, arrastar, onSelecionar, onIr, onMudar }) {
+function Linha({ id, nome, item: o, trilho, escolhido, noPonto, duracao, arrastar, onSelecionar, onIr, onMudar }) {
   const entra = o.entra ?? 0;
   const sai = Math.min(o.sai ?? duracao, duracao);
   const daCamara = id === 'camara';
@@ -36,7 +37,7 @@ function Linha({ id, nome, item: o, escolhido, noPonto, duracao, arrastar, onSel
       <div className="relative my-px h-6 rounded bg-papel" onPointerDown={e => { onSelecionar(id); arrastar(e, t => onIr(acertar(t))); }}>
         <div className={`absolute inset-y-1 rounded ${escolhido ? 'bg-acao/35' : 'bg-mosaico-2'}`}
           style={{ left: `${(Math.min(entra, duracao) / duracao) * 100}%`, right: `${100 - (sai / duracao) * 100}%` }}>
-          {!daCamara && escolhido && ['entra', 'sai'].map(lado => (
+          {!trilho && !daCamara && escolhido && ['entra', 'sai'].map(lado => (
             <span key={lado} title={lado === 'entra' ? 'Arrasta para mudar quando aparece' : 'Arrasta para mudar quando desaparece'}
               className={`absolute inset-y-0 w-2 cursor-ew-resize touch-none rounded bg-acao/70 ${lado === 'entra' ? 'left-0' : 'right-0'}`}
               onPointerDown={e => arrastar(e, t => {
@@ -47,7 +48,7 @@ function Linha({ id, nome, item: o, escolhido, noPonto, duracao, arrastar, onSel
               })} />
           ))}
         </div>
-        {o.pontos.map((p, i) => p.t <= duracao && (
+        {(trilho ? trilho.map(p => ({ t: p.t * duracao })) : o.pontos).map((p, i) => p.t <= duracao && (
           <button key={i} type="button" aria-label={`Ponto de ${nome} aos ${segundos(p.t)}`} title={`${segundos(p.t)} · arrasta para mudar o instante`}
             className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-ew-resize touch-none border border-superficie
               ${i === noPonto ? 'bg-ecgm-r' : 'bg-acao'}`}
@@ -57,6 +58,12 @@ function Linha({ id, nome, item: o, escolhido, noPonto, duracao, arrastar, onSel
               onSelecionar(id);
               arrastar(e, (t, andou) => {
                 if (!andou) return; // carregar sem arrastar só leva o vídeo para lá (onClick)
+                if (trilho) {
+                  const pontos = moverInstante(trilho, i, acertar(t) / duracao);
+                  onMudar(c => mudarPontosDoEstudio(c, id, () => pontos), `estudio-ponto-${id}-${i}`);
+                  onIr(pontos[i].t * duracao);
+                  return;
+                }
                 const novo = moverPonto(o, i, acertar(t), duracao).pontos[i].t;
                 onMudar(c => mudarItem(c, id, x => moverPonto(x, i, novo, duracao)), `ponto-${id}-${i}`);
                 onIr(novo);
@@ -114,7 +121,7 @@ export default function LinhaDoTempo({
   }
 
   const item = itemDaCena(cena, selecao);
-  const indice = item ? pontoEm(item, instante) : -1;
+  const indice = cena.estudio ? indiceNoInstante(pontosDoEstudio(cena, selecao), instante / duracao) : item ? pontoEm(item, instante) : -1;
   const linhas = [{ id: 'camara', nome: 'Câmara', item: cena.camara }, ...cena.objetos.map(o => ({ id: o.id, nome: nomes[o.id], item: o }))];
 
   return (
@@ -132,7 +139,9 @@ export default function LinhaDoTempo({
         <div className="ml-auto flex items-center gap-2">
           {indice >= 0 && !aTocar && (
             <button type="button" className="botao h-8 px-3 text-xs" disabled={desativado}
-              onClick={() => onMudar(c => mudarItem(c, selecao, o => tirarPonto(o, indice)))}>
+              onClick={() => onMudar(c => c.estudio
+                ? mudarPontosDoEstudio(c, selecao, pontos => pontos.filter((_, i) => i !== indice))
+                : mudarItem(c, selecao, o => tirarPonto(o, indice)))}>
               Tirar ponto
             </button>
           )}
@@ -141,7 +150,9 @@ export default function LinhaDoTempo({
             onClick={() => {
               const t = relogio.current.t;
               onIr(t);
-              onMudar(c => mudarItem(c, selecao, o => marcarPonto(o, t)));
+              onMudar(c => c.estudio
+                ? mudarPontosDoEstudio(c, selecao, (pontos, tipo) => marcarNoEstudio(tipo, pontos, t / duracao))
+                : mudarItem(c, selecao, o => marcarPonto(o, t)));
             }}>
             <span aria-hidden className="size-2 rotate-45 bg-acao" /> Marcar ponto
           </button>
@@ -167,6 +178,7 @@ export default function LinhaDoTempo({
           <div className="relative">
             {linhas.map(l => (
               <Linha key={l.id} {...l} escolhido={l.id === selecao} noPonto={l.id === selecao && !aTocar ? indice : -1} duracao={duracao}
+                trilho={cena.estudio ? pontosDoEstudio(cena, l.id) : null}
                 arrastar={arrastar} onSelecionar={onSelecionar} onIr={onIr} onMudar={onMudar} />
             ))}
             {/* O cursor, por cima das linhas todas */}
