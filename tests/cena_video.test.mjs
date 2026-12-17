@@ -11,7 +11,7 @@ import {
   ALTURA_CENA, CAMARA_INICIAL, CANAIS, CENA_INICIAL, DISTANCIA, LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, comChao, separaPecas,
   estadoDaCamara, estadoDoObjeto, marcarPonto, moverPonto, mudarItem, mudarValores, normalizarAmbiente, normalizarCamara, normalizarCena,
   normalizarEstudio, normalizarMovimento, normalizarObjeto, normalizarVideo, novoObjeto, pontoEm, proximoId, tamanhoDoModelo, tirarPonto,
-  unidadesPorPixel, mudarLimiteDoMovimento, mudarPontosDoEstudio, pontosDoEstudio,
+  unidadesPorPixel, ajustarFaixaDoItem, mudarLimiteDoMovimento, mudarPontosDoEstudio, pontosDoEstudio, redimensionarMovimento,
 } from '../src/lib/cenaVideo.js';
 import {
   CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto, semCenaPronta,
@@ -38,6 +38,40 @@ describe('Cena: movimentos que se repetem', () => {
     assert.equal(mudarLimiteDoMovimento(curto, 'inicio', 7, 8).inicio, 3.95);
     assert.equal(mudarLimiteDoMovimento(curto, 'fim', 0, 8).fim, 1.05);
     assert.deepEqual(mudarLimiteDoMovimento(curto, 'fim', 8, 8), rodar);
+  });
+
+  it('um efeito de 180° mantém a velocidade sem Ctrl e as poses com Ctrl', () => {
+    const rodar = normalizarMovimento({ tipo: 'rodar', velocidade: 0.5, inicio: 2, fim: 6 });
+    const normal = redimensionarMovimento(rodar, 'fim', 8, VIDEO, false, false);
+    const esticado = redimensionarMovimento(rodar, 'fim', 8, VIDEO, false, true);
+    const reaberto = normalizarMovimento(JSON.parse(JSON.stringify(esticado)));
+    const peloInicio = redimensionarMovimento(rodar, 'inicio', 0, VIDEO, false, true);
+    perto(normal.velocidade, 0.5);
+    perto(em(objeto({ movimentos: [normal] }), 8).ry, 270);
+    perto(em(objeto({ movimentos: [reaberto] }), 2).ry, 0);
+    perto(em(objeto({ movimentos: [reaberto] }), 8).ry, 180);
+    perto(em(objeto({ movimentos: [peloInicio] }), 6).ry, 180);
+  });
+
+  it('conserva as poses do tremor ao mudar a duração pela ponta esquerda', () => {
+    const tremer = normalizarMovimento({ tipo: 'tremer', velocidade: 0.8, inicio: 2, fim: 6 });
+    const ajustado = redimensionarMovimento(tremer, 'inicio', 1, VIDEO, false, true);
+    for (const [antes, depois] of [[2, 1], [4, 3.5], [6, 6]]) {
+      perto(em(objeto({ movimentos: [tremer] }), antes).rz, em(objeto({ movimentos: [ajustado] }), depois).rz);
+    }
+  });
+
+  it('a faixa dos pontos sem Ctrl apara sem apagar pontos e com Ctrl conserva as poses aparadas', () => {
+    const o = objeto({ pontos: [{ t: 2, ry: 0 }, { t: 4, ry: 90, transicao: 'linear' }, { t: 6, ry: 180, transicao: 'linear' }] });
+    const curto = ajustarFaixaDoItem(o, o, 'fim', 5, 0.05, 8, false);
+    assert.equal(curto.pontos, o.pontos);
+    perto(em(curto, 4).ry, 90);
+    perto(em(curto, 7).ry, 135);
+    const longo = ajustarFaixaDoItem(curto, curto, 'fim', 8, 0.05, 8, true);
+    perto(em(longo, 8).ry, 135);
+    perto(em(longo, 2).ry, 0);
+    const reaberto = normalizarCena(JSON.parse(JSON.stringify({ ...CENA_INICIAL, objetos: [curto] })));
+    perto(em(reaberto.objetos[0], 7).ry, 135);
   });
 
   it('juntam-se todos: rodar, flutuar e pulsar ao mesmo tempo', () => {

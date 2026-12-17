@@ -62,7 +62,8 @@ export function comMovimentoPronto(item, valor, duracao) {
   const daCamara = !('tipo' in item);
   const pronto = (daCamara ? MOVIMENTOS_PRONTOS_CAMARA : MOVIMENTOS_PRONTOS).find(m => m.valor === valor);
   if (!pronto) return item;
-  const parado = { ...item, ...SEM_MOVIMENTO, ...(item.tipo === 'modelo' ? { clipe: -1 } : {}) };
+  const { intervaloPontos, ...resto } = item;
+  const parado = { ...resto, ...SEM_MOVIMENTO, ...(item.tipo === 'modelo' ? { clipe: -1 } : {}) };
   const normalizar = daCamara ? normalizarCamara : normalizarObjeto;
   return normalizar(pronto.de(parado, duracao), parado);
 }
@@ -87,7 +88,8 @@ const ajustarModelo = v => ({
 });
 
 function pontosParaEstudio(item, cena, estado, adaptar) {
-  const dinamico = item.movimentos.length > 0 || Object.keys(item.formulas).length > 0;
+  const recorte = item.intervaloPontos;
+  const dinamico = recorte || item.movimentos.length > 0 || Object.keys(item.formulas).length > 0;
   const converter = (segundos, transicao) => ({
     t: segundos / cena.duracao, ...adaptar(estado(item, segundos, cena)), ...(transicao && { transicao }),
   });
@@ -101,6 +103,10 @@ function pontosParaEstudio(item, cena, estado, adaptar) {
 
   const instantes = new Set([0, cena.duracao]);
   for (const p of item.pontos) if (p.t < cena.duracao) instantes.add(p.t);
+  if (recorte) {
+    instantes.add(Math.min(cena.duracao, recorte.inicio));
+    instantes.add(Math.min(cena.duracao, recorte.fim));
+  }
   for (const m of item.movimentos) {
     if (m.inicio < cena.duracao) {
       instantes.add(m.inicio);

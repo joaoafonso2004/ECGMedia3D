@@ -15,6 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { comPenumbra, shaderCor } from './comum';
 import { LUZ_CERTA, comLuzDoModelo, medirLuzDoModelo } from './luz';
 import { direcaoLuz, ruidoOclusao, subquadros } from './qualidade';
+import { instanteNoIntervalo } from '../intervaloAnimacao';
 import { criarDesfoque } from './desfoque';
 import { criarAcabamento } from './acabamento';
 import { ajustarCamara, ajustarObjeto } from './pose';
@@ -204,8 +205,8 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
       q: i + 1, cena: curva(i), qObjeto: io + 1, qCamara: ic + 1,
     });
     if (!medirLuz) {
-      ajustarObjeto(modelo, a?.objeto, t, est.alvo, dancar ? batida : 0);
-      ajustarCamara(camera, centro, a?.camara, t, piso);
+      ajustarObjeto(modelo, a?.objeto, instanteNoIntervalo(t, a?.intervaloObjeto), est.alvo, dancar ? batida : 0);
+      ajustarCamara(camera, centro, a?.camara, instanteNoIntervalo(t, a?.intervaloCamara), piso);
       acabamento.preparar(camera, modelo, centro, t, ic / (QUADROS - 1));
     }
     montado.seguir?.(camera, centro);

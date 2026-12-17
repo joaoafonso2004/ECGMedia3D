@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import {
-  PREDEFINICOES, TRILHOS, aplicarMovimento, copiarTrilho, indiceNoInstante, inverterMovimento,
-  marcarPonto, movimentoEscolhido, presetsDoEstudio, redimensionarTrilho, valorNoInstante,
+  PREDEFINICOES, TRILHOS, ajustarFaixaDoEstudio, aplicarMovimento, campoIntervaloDoEstudio, copiarTrilho, indiceNoInstante, inverterMovimento,
+  marcarPonto, movimentoEscolhido, presetsDoEstudio, valorNoInstante,
 } from '@/lib/estudios/movimento';
+import { intervaloDosPontos } from '@/lib/intervaloAnimacao';
 import { Abrir, Deslizador, Fichas } from './controlos';
 import PresetsGuardados from './PresetsGuardados';
 
@@ -23,11 +24,13 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
   const [instante, setInstante] = useState(0);
   const animacao = estilo?.animacao ?? {};
   const pontos = animacao[tipo] ?? [];
+  const campoIntervalo = campoIntervaloDoEstudio(tipo);
+  const intervalo = intervaloDosPontos(pontos, animacao[campoIntervalo], 1);
   const fixar = tipo === 'camara' ? 'fixarCamara' : 'fixarObjeto';
   const t = limitar(instante / duracao);
   const atual = valorNoInstante(tipo, pontos, t);
   const ponto = pontos[indiceNoInstante(pontos, t)];
-  const escolhido = movimentoEscolhido(tipo, pontos, estudio);
+  const escolhido = !animacao[campoIntervalo] && movimentoEscolhido(tipo, pontos, estudio);
 
   useEffect(() => {
     if (!aberto) return;
@@ -45,9 +48,9 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
     onMudar({ ...estilo, animacao: { ...animacao, ...campos } }, chave);
   }
 
-  function aplicar(novos) {
+  function aplicar(novos, novoIntervalo) {
     ir(0);
-    onMudar({ ...estilo, animacao: aplicarMovimento(animacao, tipo, novos) });
+    onMudar({ ...estilo, animacao: { ...aplicarMovimento(animacao, tipo, novos), [campoIntervalo]: novoIntervalo } });
   }
 
   function guardarPonto(campo, valor) {
@@ -128,12 +131,13 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
             </div>
           </div>
           {pontos.length >= 2 && (
-            <Abrir titulo="Duração do movimento" nota={`${TEMPO.format((pontos.at(-1).t - pontos[0].t) * duracao)} s`}>
+            <Abrir titulo="Duração do movimento" nota={`${TEMPO.format((intervalo.fim - intervalo.inicio) * duracao)} s`}>
               {['inicio', 'fim'].map(lado => (
                 <Deslizador key={lado} rotulo={lado === 'inicio' ? 'Início do movimento' : 'Fim do movimento'}
-                  valor={(lado === 'inicio' ? pontos[0].t : pontos.at(-1).t) * duracao}
+                  valor={intervalo[lado] * duracao}
                   uso={[0, duracao]} unidade="s" passo={0.05} desativado={desativado}
-                  onChange={v => mudar({ [tipo]: redimensionarTrilho(pontos, lado, v / duracao, 0.05 / duracao) }, `intervalo-${tipo}-${lado}`)} />
+                  onChange={v => mudar(ajustarFaixaDoEstudio(animacao, animacao, tipo, lado, v / duracao, 0.05 / duracao, false),
+                    `intervalo-${tipo}-${lado}`)} />
               ))}
             </Abrir>
           )}
@@ -160,7 +164,8 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
               {tipo === 'camara' ? 'Fixar câmara' : 'Fixar objeto'}
             </label>
             <button type="button" className={BOTAO} disabled={desativado || pontos.length < 2}
-              onClick={() => aplicar(inverterMovimento(pontos))}>Inverter</button>
+              onClick={() => aplicar(inverterMovimento(pontos), animacao[campoIntervalo]
+                ? { inicio: 1 - intervalo.fim, fim: 1 - intervalo.inicio } : undefined)}>Inverter</button>
             <button type="button" className={BOTAO} disabled={desativado || (!animacao[fixar] && pontos.length === 0)}
               onClick={() => mudar({ [tipo]: [], [fixar]: false })}>Repor movimento</button>
           </div>
@@ -185,7 +190,7 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
               const trilho = copiarTrilho(guardado, tipo);
               if (!trilho) return;
               ir(0);
-              mudar(trilho);
+              mudar({ [campoIntervalo]: undefined, ...trilho });
             }} />
         </div>
       )}

@@ -9,18 +9,21 @@
 
 import { useEffect, useRef } from 'react';
 import {
-  LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, intervaloDoMovimento, itemDaCena, marcarPontoNaCena, moverPonto, mudarItem,
-  mudarLimiteDoMovimento, mudarPontosDoEstudio, pontoEm, pontosDoEstudio, tirarPonto,
+  LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, ajustarFaixaDoItem, intervaloDoMovimento, itemDaCena, marcarPontoNaCena, moverPonto,
+  mudarItem, mudarPontosDoEstudio, pontoEm, pontosDoEstudio, redimensionarFaixaDoEstudio, redimensionarMovimento, tirarPonto,
 } from '@/lib/cenaVideo';
-import { indiceNoInstante, moverInstante, redimensionarTrilho } from '@/lib/estudios/movimento';
+import { intervaloDosPontos } from '@/lib/intervaloAnimacao';
+import { campoIntervaloDoEstudio, indiceNoInstante, moverInstante } from '@/lib/estudios/movimento';
 import { BotaoSinal } from './controlos';
 
 const PASSO = 0.05; // segundos: ao arrastar, os instantes ficam certos
 const acertar = t => Math.round(t / PASSO) * PASSO;
-const segundos = t => `${t.toFixed(1).replace('.', ',')} s`;
+const formatoDoTempo = new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const segundos = t => `${formatoDoTempo.format(t)} s`;
 const GRELHA = 'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2';
+const esticar = e => e.ctrlKey || e.metaKey;
 
-function Faixa({ nome, inicio, fim, duracao, arrastar, onMudar, desativado }) {
+function Faixa({ nome, inicio, fim, duracao, arrastar, onMudar, desativado, segueMusica = false }) {
   const inicioPercentagem = 100 * inicio / duracao;
   const fimPercentagem = 100 * fim / duracao;
   return (
@@ -36,18 +39,19 @@ function Faixa({ nome, inicio, fim, duracao, arrastar, onMudar, desativado }) {
             ? `clamp(0px, calc(${inicioPercentagem}% - 0.625rem), calc(100% - 2.5rem))`
             : `clamp(1.25rem, max(calc(${fimPercentagem}% - 0.625rem), calc(${inicioPercentagem}% + 0.625rem)), calc(100% - 1.25rem))`;
           return (
-            <button key={lado} type="button" aria-label={`${rotulo}, ${segundos(t)}`} title={`${rotulo} · ${segundos(t)}`}
+            <button key={lado} type="button" aria-label={`${rotulo}, ${segundos(t)}`}
+              title={`${rotulo} · ${segundos(t)}${segueMusica ? '' : ' · Ctrl para manter as poses'}`}
               disabled={desativado}
               className="absolute inset-y-0 z-10 grid w-5 cursor-ew-resize touch-none place-items-center rounded focus-visible:outline-2 focus-visible:outline-acao disabled:cursor-default"
               style={{ left: esquerda }}
-              onPointerDown={e => arrastar(e, (segundo, andou) => {
-                if (andou) onMudar(lado, acertar(segundo));
+              onPointerDown={e => arrastar(e, (segundo, andou, evento) => {
+                if (andou) onMudar(lado, acertar(segundo), esticar(evento));
               }, t)}
               onKeyDown={e => {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
                 e.preventDefault();
                 const destinos = { ArrowLeft: t - 0.1, ArrowRight: t + 0.1, Home: 0, End: duracao };
-                onMudar(lado, acertar(Math.max(0, Math.min(duracao, destinos[e.key]))));
+                onMudar(lado, acertar(Math.max(0, Math.min(duracao, destinos[e.key]))), esticar(e));
               }}>
               <span aria-hidden className="h-4 w-1.5 rounded-sm bg-acao shadow-sm" />
             </button>
@@ -65,7 +69,7 @@ function marcas(duracao) {
 }
 
 /** Uma linha: o nome, a barra (quando se vê) e os pontos */
-function Linha({ id, nome, item: o, trilho, escolhido, noPonto, duracao, arrastar, onSelecionar, onIr, onMudar }) {
+function Linha({ id, nome, item: o, trilho, intervalo, escolhido, noPonto, duracao, arrastar, onSelecionar, onIr, onMudar }) {
   const entra = o.entra ?? 0;
   const sai = Math.min(o.sai ?? duracao, duracao);
   const daCamara = id === 'camara';
@@ -93,7 +97,7 @@ function Linha({ id, nome, item: o, trilho, escolhido, noPonto, duracao, arrasta
         {(trilho ? trilho.map(p => ({ t: p.t * duracao })) : o.pontos).map((p, i) => p.t <= duracao && (
           <button key={i} type="button" aria-label={`Ponto de ${nome} aos ${segundos(p.t)}`} title={`${segundos(p.t)} · arrasta para mudar o instante`}
             className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-ew-resize touch-none border border-superficie
-              ${i === noPonto ? 'bg-ecgm-r' : 'bg-acao'}`}
+              ${i === noPonto ? 'bg-ecgm-r' : 'bg-acao'} ${intervalo && (p.t < intervalo.inicio || p.t > intervalo.fim) ? 'opacity-40' : ''}`}
             style={{ left: `${(p.t / duracao) * 100}%` }}
             onClick={() => { onSelecionar(id); onIr(p.t); }}
             onPointerDown={e => {
@@ -151,7 +155,7 @@ export default function LinhaDoTempo({
       const segundo = valorInicial === undefined
         ? (ev.clientX - caixa.left) / caixa.width * duracao
         : valorInicial + (ev.clientX - inicio) / caixa.width * duracao;
-      aoMexer(Math.min(duracao, Math.max(0, segundo)), andou);
+      aoMexer(Math.min(duracao, Math.max(0, segundo)), andou, ev);
     };
     const largar = () => {
       alvo.removeEventListener('pointermove', mexer);
@@ -168,6 +172,12 @@ export default function LinhaDoTempo({
 
   const item = itemDaCena(cena, selecao);
   const trilho = cena.estudio ? pontosDoEstudio(cena, selecao) : null;
+  const intervaloEstudio = id => {
+    const tipo = id === 'camara' ? 'camara' : 'objeto';
+    const intervalo = cena.estudio?.estilo?.animacao?.[campoIntervaloDoEstudio(tipo)];
+    return intervalo && { inicio: intervalo.inicio * duracao, fim: intervalo.fim * duracao };
+  };
+  const pontosEmSegundos = trilho?.map(p => ({ t: p.t * duracao }));
   const indice = trilho ? indiceNoInstante(trilho, instante / duracao) : item ? pontoEm(item, instante) : -1;
   const linhas = [{ id: 'camara', nome: 'Câmara', item: cena.camara }, ...objetos.map(o => ({ id: o.id, nome: nomes[o.id], item: o }))];
   const efeitos = cena.estudio ? [] : item?.movimentos ?? [];
@@ -240,28 +250,29 @@ export default function LinhaDoTempo({
             {linhas.map(l => (
               <Linha key={l.id} {...l} escolhido={l.id === selecao} noPonto={l.id === selecao && !aTocar ? indice : -1} duracao={duracao}
                 trilho={cena.estudio ? pontosDoEstudio(cena, l.id) : null}
+                intervalo={cena.estudio ? intervaloEstudio(l.id) : l.item.intervaloPontos}
                 arrastar={arrastar} onSelecionar={onSelecionar} onIr={onIr} onMudar={onMudar} />
             ))}
             {trilho?.length >= 2 && (
               <Faixa nome={selecao === 'camara' ? 'Movimento da câmara' : 'Movimento do objeto'}
-                inicio={trilho[0].t * duracao} fim={trilho.at(-1).t * duracao} duracao={duracao}
+                {...intervaloDosPontos(pontosEmSegundos, intervaloEstudio(selecao), duracao)} duracao={duracao}
                 arrastar={arrastar} desativado={desativado}
-                onMudar={(lado, t) => onMudar(c => mudarPontosDoEstudio(c, selecao,
-                  pontos => redimensionarTrilho(pontos, lado, t / duracao, PASSO / duracao)), `intervalo-${selecao}-${lado}`)} />
+                onMudar={(lado, t, comCtrl) => onMudar(c => redimensionarFaixaDoEstudio(c, cena, selecao, lado, t, PASSO, comCtrl),
+                  `intervalo-${selecao}-${lado}`)} />
             )}
             {podeEsticarPontos && (
               <Faixa nome={selecao === 'camara' ? 'Pontos da câmara' : 'Pontos do objeto'}
-                inicio={pontosLivres[0].t} fim={Math.min(duracao, pontosLivres.at(-1).t)} duracao={duracao}
+                {...intervaloDosPontos(pontosLivres, item.intervaloPontos, duracao)} duracao={duracao}
                 arrastar={arrastar} desativado={desativado}
-                onMudar={(lado, t) => onMudar(c => mudarItem(c, selecao, o => ({
-                  ...o, pontos: redimensionarTrilho(o.pontos, lado, t, PASSO, duracao),
-                })), `intervalo-${selecao}-${lado}`)} />
+                onMudar={(lado, t, comCtrl) => onMudar(c => mudarItem(c, selecao, o =>
+                  ajustarFaixaDoItem(o, item, lado, t, PASSO, duracao, comCtrl)), `intervalo-${selecao}-${lado}`)} />
             )}
             {efeitos.map((m, i) => (
               <Faixa key={i} nome={regras.find(r => r.tipo === m.tipo)?.rotulo ?? m.tipo}
-                {...intervaloDoMovimento(m, duracao)} duracao={duracao} arrastar={arrastar} desativado={desativado}
-                onMudar={(lado, t) => onMudar(c => mudarItem(c, selecao, o => ({
-                  ...o, movimentos: o.movimentos.map((mov, j) => j === i ? mudarLimiteDoMovimento(mov, lado, t, duracao) : mov),
+                {...intervaloDoMovimento(m, duracao)} duracao={duracao} arrastar={arrastar} desativado={desativado} segueMusica={m.tipo === 'musica'}
+                onMudar={(lado, t, comCtrl) => onMudar(c => mudarItem(c, selecao, o => ({
+                  ...o, movimentos: o.movimentos.map((mov, j) => j === i
+                    ? redimensionarMovimento(m, lado, t, cena, selecao === 'camara', comCtrl) : mov),
                 })), `efeito-${selecao}-${i}-${lado}`)} />
             ))}
             {/* O cursor, por cima das linhas todas */}
@@ -271,7 +282,7 @@ export default function LinhaDoTempo({
           </div>
       </div>
       {(trilho?.length >= 2 || podeEsticarPontos || efeitos.length > 0) && (
-        <p className="mt-1 px-1 text-[11px] text-cinza">Arrasta as pontas da barra para ajustar o início e o fim.</p>
+        <p className="mt-1 px-1 text-[11px] text-cinza">Arrasta uma ponta para mudar a duração. Mantém Ctrl ou ⌘ para conservar as poses e ajustar a velocidade.</p>
       )}
     </div>
   );

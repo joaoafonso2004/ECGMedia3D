@@ -10,6 +10,8 @@ const ATALHOS = [
   ['Shift + D / Ctrl + D', 'Duplicar o objeto na cena livre'],
   ['X / Delete / Backspace', 'Retirar o objeto da cena livre'],
   ['I', 'Marcar um ponto no instante atual'],
+  ['Arrastar uma ponta da barra', 'Mudar a duração do efeito, mantendo a velocidade'],
+  ['Ctrl + arrastar uma ponta', 'Mudar a duração e adaptar a velocidade para conservar as poses inicial e final'],
   ['Espaço', 'Ver ou pausar'],
   ['Ctrl + Z', 'Anular'],
   ['Ctrl + Shift + Z / Ctrl + Y', 'Refazer'],
@@ -37,6 +39,7 @@ export default function AjudaAtalhos({ ref }) {
         ))}
       </dl>
       <p className="mt-3 text-xs text-cinza">No Mac, usa ⌘ onde diz Ctrl. Na câmara, usa os eixos X e Y. Mantém Shift ao usar as setas para fazer um ajuste mais fino.</p>
+      <p className="mt-2 text-xs text-cinza">Nas pontas da linha de tempo, Ctrl também funciona com as setas. «Dançar com a música» continua a seguir o áudio.</p>
     </dialog>
   );
 }

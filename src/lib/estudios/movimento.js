@@ -1,4 +1,5 @@
 import { progressoDaTransicao, transicaoValida } from './transicoes.js';
+import { ajustarFaixaDosPontos, normalizarIntervalo } from '../intervaloAnimacao.js';
 
 const LIMITE_PONTOS = 150;
 const DISTANCIA_PONTO = 0.002;
@@ -116,7 +117,19 @@ export function presetsDoEstudio(tipo, estudio) {
 
 /** Cada aplicação dá ao aluno uma cópia independente dos pontos. */
 export function aplicarMovimento(animacao, tipo, pontos) {
-  return { ...animacao, [tipo]: normalizarPontos(TRILHOS[tipo], pontos) };
+  return { ...animacao, [tipo]: normalizarPontos(TRILHOS[tipo], pontos), [campoIntervaloDoEstudio(tipo)]: undefined };
+}
+
+export const campoIntervaloDoEstudio = tipo => tipo === 'camara' ? 'intervaloCamara' : 'intervaloObjeto';
+
+export function ajustarFaixaDoEstudio(animacao, base, tipo, lado, t, margem, esticar) {
+  const campo = campoIntervaloDoEstudio(tipo);
+  const originais = base[tipo] ?? [];
+  const { pontos, intervalo } = ajustarFaixaDosPontos(originais, base[campo], {
+    lado, t, margem, limite: 1, esticar, maxPontos: LIMITE_PONTOS,
+    valores: instante => valorNoInstante(tipo, originais, instante),
+  });
+  return { ...animacao, [tipo]: pontos, [campo]: intervalo ?? undefined };
 }
 
 export function copiarTrilho(animacao, tipo) {
@@ -125,7 +138,8 @@ export function copiarTrilho(animacao, tipo) {
   const fixar = tipo === 'camara' ? 'fixarCamara' : 'fixarObjeto';
   const instante = tipo === 'camara' ? 'instanteCamara' : 'instanteObjeto';
   if (!a[tipo].length && !a[fixar]) return null;
-  return { [tipo]: a[tipo], [fixar]: a[fixar], [instante]: a[instante] ?? 0 };
+  const campo = campoIntervaloDoEstudio(tipo);
+  return { [tipo]: a[tipo], [fixar]: a[fixar], [instante]: a[instante] ?? 0, ...(a[campo] && { [campo]: a[campo] }) };
 }
 
 export function movimentoEscolhido(tipo, pontos, estudio) {
@@ -145,18 +159,6 @@ export function moverInstante(pontos, indice, t) {
   const fim = indice + 1 < pontos.length ? pontos[indice + 1].t - margem : 1;
   if (!pontos[indice] || inicio > fim) return pontos;
   return pontos.map((p, i) => i === indice ? { ...p, t: limitar(t, inicio, fim) } : p);
-}
-
-export function redimensionarTrilho(pontos, lado, t, margem, limite = 1) {
-  if (pontos.length < 2) return pontos;
-  const primeiro = pontos[0].t;
-  const ultimo = pontos.at(-1).t;
-  if (ultimo <= primeiro) return pontos;
-  const minimo = Math.min(margem, ultimo - primeiro);
-  const inicio = lado === 'inicio' ? limitar(t, 0, Math.min(ultimo, limite) - minimo) : primeiro;
-  const fim = lado === 'fim' ? limitar(t, Math.min(primeiro + minimo, limite), limite) : ultimo;
-  if (fim <= inicio) return pontos;
-  return pontos.map(p => ({ ...p, t: inicio + (p.t - primeiro) * (fim - inicio) / (ultimo - primeiro) }));
 }
 
 export function indiceNoInstante(pontos, t) {
@@ -211,9 +213,13 @@ export function normalizarAnimacao(entrada) {
   const objeto = normalizarPontos(TRILHOS.objeto, entrada.objeto);
   const fixarCamara = entrada.fixarCamara === true;
   const fixarObjeto = entrada.fixarObjeto === true;
+  const intervaloCamara = camara.length >= 2 && normalizarIntervalo(entrada.intervaloCamara, 1);
+  const intervaloObjeto = objeto.length >= 2 && normalizarIntervalo(entrada.intervaloObjeto, 1);
   if (!camara.length && !objeto.length && !fixarCamara && !fixarObjeto) return undefined;
   return {
     camara, objeto, fixarCamara, fixarObjeto,
+    ...(intervaloCamara && { intervaloCamara }),
+    ...(intervaloObjeto && { intervaloObjeto }),
     ...(fixarCamara && { instanteCamara: tempo(entrada.instanteCamara) }),
     ...(fixarObjeto && { instanteObjeto: tempo(entrada.instanteObjeto) }),
   };

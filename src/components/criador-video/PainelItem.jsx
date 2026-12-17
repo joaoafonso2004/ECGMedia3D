@@ -8,7 +8,7 @@
 
 import { useState } from 'react';
 import {
-  CANAIS, FORMAS, LETRAS, LIMITES, MATERIAIS, MOVIMENTOS, MOVIMENTOS_CAMARA, TRANSICOES,
+  CANAIS, FORMAS, LETRAS, LIMITES, MATERIAIS, MOVIMENTOS, MOVIMENTOS_CAMARA, TRANSICOES, VELOCIDADE_MAX_ESTICADA,
   canaisDe, intervaloDoMovimento, mudarLimiteDoMovimento, mudarValores, normalizarMovimento, normalizarObjeto, pontoEm, pousar, valoresDosPontos,
 } from '@/lib/cenaVideo';
 import { MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comMovimentoPronto } from '@/lib/cenasProntas';
@@ -37,7 +37,7 @@ function Movimento({ m, regra, duracao, onMudar, onTirar, desativado }) {
     <Abrir titulo={regra.rotulo} nota={nota}>
       <p className="text-xs text-cinza">{regra.ajuda}</p>
       {!regra.semVelocidade && (
-        <Deslizador rotulo="Velocidade" unidade="×" valor={m.velocidade} uso={[0, 4]} max={LIMITES.velocidade.max} passo={0.05}
+        <Deslizador rotulo="Velocidade" unidade="×" valor={m.velocidade} uso={[0, 4]} max={m.esticado ? VELOCIDADE_MAX_ESTICADA : LIMITES.velocidade.max} passo={0.05}
           onChange={v => mudar('velocidade', v)} desativado={desativado} />
       )}
       {!regra.semForca && (
@@ -138,7 +138,7 @@ function SeparadorPosicao({ item, instante, onInstante, chao, onMudar, desativad
         <button type="button" className="botao h-8 px-3 text-xs" disabled={desativado}
           onClick={() => onMudar(o => {
             const base = Object.fromEntries(Object.entries(canais).map(([c, d]) => [c, d.base]));
-            return { ...o, ...base, ...(daCamara ? {} : { assente: false }), pontos: [] };
+            return { ...o, ...base, ...(daCamara ? {} : { assente: false }), pontos: [], intervaloPontos: undefined };
           })}>
           Repor tudo
         </button>

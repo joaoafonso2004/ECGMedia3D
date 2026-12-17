@@ -21,8 +21,9 @@ import { FICHEIROS, FORMATOS, FPS_POSSIVEIS, RESOLUCOES, aspetoDe } from './cria
 import { MAX_FORMULA, calcular, erroDaFormula } from './formula.js';
 import { CORES_DO_PAPEL, estudioDisponivel } from './estudios/lista.js';
 import { normalizarEstilo } from './estudios/estilos.js';
-import { marcarPonto as marcarPontoDoEstudio } from './estudios/movimento.js';
+import { ajustarFaixaDoEstudio, marcarPonto as marcarPontoDoEstudio } from './estudios/movimento.js';
 import { progressoDaTransicao } from './estudios/transicoes.js';
+import { ajustarFaixaDosPontos, instanteNoIntervalo, normalizarIntervalo } from './intervaloAnimacao.js';
 
 /* ─── Medidas da cena ──────────────────────────────────────────── */
 
@@ -248,6 +249,36 @@ export function mudarLimiteDoMovimento(movimento, lado, t, duracao) {
   return { ...movimento, fim: novo === duracao ? null : novo };
 }
 
+export const VELOCIDADE_MAX_ESTICADA = 12000;
+
+/** Altera a velocidade para percorrer a mesma parte do efeito no novo intervalo. */
+export function redimensionarMovimento(movimento, lado, t, cena, daCamara, esticar) {
+  const novo = mudarLimiteDoMovimento(movimento, lado, t, cena.duracao);
+  const anterior = intervaloDoMovimento(movimento, cena.duracao);
+  const atual = intervaloDoMovimento(novo, cena.duracao);
+  if (anterior.inicio === atual.inicio && anterior.fim === atual.fim) return movimento;
+  if (movimento.tipo === 'musica' || anterior.fim <= anterior.inicio) return novo;
+  const frequencia = (daCamara ? FREQUENCIA_CAMARA : FREQUENCIA)[movimento.tipo];
+  if (!frequencia) return novo;
+  const velocidadeEfetiva = m => m.tipo === 'tremer' ? m.velocidade : frequenciaDoMovimento(m, frequencia, cena) / frequencia;
+  const anteriorVelocidade = velocidadeEfetiva(movimento);
+  if (!esticar && anteriorVelocidade === velocidadeEfetiva(novo)) return novo;
+  const fator = esticar ? (anterior.fim - anterior.inicio) / (atual.fim - atual.inicio) : 1;
+  const velocidade = Math.min(VELOCIDADE_MAX_ESTICADA, anteriorVelocidade * fator);
+  return {
+    ...novo, velocidade, esticado: true,
+    ...(movimento.tipo === 'tremer' && { faseTremer: movimento.faseTremer ?? movimento.inicio * movimento.velocidade }),
+  };
+}
+
+export function ajustarFaixaDoItem(item, base, lado, t, margem, duracao, esticar) {
+  const { pontos, intervalo } = ajustarFaixaDosPontos(base.pontos, base.intervaloPontos, {
+    lado, t, margem, limite: duracao, esticar, maxPontos: LIMITES.pontos,
+    valores: instante => valoresDosPontos(base, canaisDe(base), instante),
+  });
+  return { ...item, pontos, intervaloPontos: intervalo ?? undefined };
+}
+
 /** Os valores no instante t só com os pontos (ou os valores fixos, se não houver pontos) */
 export function valoresDosPontos(item, canais, t) {
   const nomes = Object.keys(canais);
@@ -278,10 +309,15 @@ const FREQUENCIA_CAMARA = { rodar: 1 / 12, balancar: 0.12, flutuar: 0.12, pulsar
  *   voltas — quantas já deu (no fim do movimento, para);
  *   peso   — vai de 1 a 0 a seguir ao fim, para acabar sem um salto.
  */
-function ritmo(m, t, frequencia, { duracao, ciclo }) {
+function frequenciaDoMovimento(m, frequencia, { duracao, ciclo }) {
+  const f = frequencia * m.velocidade;
+  return ciclo && !m.esticado && f > 0 && m.inicio === 0 && m.fim === null
+    ? Math.max(1, Math.round(f * duracao)) / duracao : f;
+}
+
+function ritmo(m, t, frequencia, cena) {
   if (t < m.inicio) return null;
-  let f = frequencia * m.velocidade;
-  if (ciclo && f > 0 && m.inicio === 0 && m.fim === null) f = Math.max(1, Math.round(f * duracao)) / duracao;
+  const f = frequenciaDoMovimento(m, frequencia, cena);
   const acabou = m.fim !== null && t > m.fim;
   return {
     fase: (t - m.inicio) * f * VOLTA * m.sentido,
@@ -289,6 +325,10 @@ function ritmo(m, t, frequencia, { duracao, ciclo }) {
     peso: acabou ? Math.max(0, 1 - (t - m.fim) / 0.3) : 1,
   };
 }
+
+const instanteDoTremor = (m, t) => m.faseTremer === undefined
+  ? t * m.velocidade
+  : m.faseTremer + (t - m.inicio) * m.velocidade;
 
 function comFormulas(v, formulas, canais, t, cena) {
   for (const [canal, formula] of Object.entries(formulas)) {
@@ -304,7 +344,7 @@ const somEm = (cena, t) => cena.som?.(t) ?? 0;
 
 /** O estado de um objeto no instante t: todos os CANAIS e `visivel`. Da cena só usa { duracao, ciclo, som }. */
 export function estadoDoObjeto(objeto, t, cena) {
-  const v = valoresDosPontos(objeto, CANAIS, t);
+  const v = valoresDosPontos(objeto, CANAIS, instanteNoIntervalo(t, objeto.intervaloPontos));
   objeto.movimentos.forEach((m, i) => {
     const r = ritmo(m, t, FREQUENCIA[m.tipo], cena);
     if (!r) return;
@@ -325,9 +365,9 @@ export function estadoDoObjeto(objeto, t, cena) {
       case 'balancar': v[`r${m.eixo}`] += onda * forca * 20; break;
       case 'pulsar': v.escala *= Math.max(0, 1 + onda * forca * 0.15); break;
       case 'tremer':
-        v.x += tremor(t * m.velocidade, i + 1) * forca * 0.25;
-        v.y += tremor(t * m.velocidade, i + 5) * forca * 0.25;
-        v.rz += tremor(t * m.velocidade, i + 9) * forca * 4;
+        v.x += tremor(instanteDoTremor(m, t), i + 1) * forca * 0.25;
+        v.y += tremor(instanteDoTremor(m, t), i + 5) * forca * 0.25;
+        v.rz += tremor(instanteDoTremor(m, t), i + 9) * forca * 4;
         break;
       case 'piscar': v.opacidade *= 1 - abreEFecha * Math.min(1, forca); break;
       case 'explodir': v.explodir += abreEFecha * forca; break;
@@ -351,7 +391,7 @@ export const separaPecas = o => o.explodir > 0 || 'explodir' in o.formulas
 
 /** A câmara no instante t: os CANAIS_CAMARA, a posição no espaço e o ponto para onde olha */
 export function estadoDaCamara(camara, t, cena) {
-  const v = valoresDosPontos(camara, CANAIS_CAMARA, t);
+  const v = valoresDosPontos(camara, CANAIS_CAMARA, instanteNoIntervalo(t, camara.intervaloPontos));
   camara.movimentos.forEach((m, i) => {
     const r = ritmo(m, t, FREQUENCIA_CAMARA[m.tipo], cena);
     if (!r) return;
@@ -363,8 +403,8 @@ export function estadoDaCamara(camara, t, cena) {
       case 'flutuar': v.altura += onda * forca * 20; break;
       case 'pulsar': v.distancia *= Math.max(0.1, 1 - onda * forca * 0.25); break;
       case 'tremer': // bem mais devagar do que o tremor dos objetos
-        v.x += tremor(t * m.velocidade * 0.12, i + 2) * forca * 0.15;
-        v.y += tremor(t * m.velocidade * 0.12, i + 7) * forca * 0.15;
+        v.x += tremor(instanteDoTremor(m, t) * 0.12, i + 2) * forca * 0.15;
+        v.y += tremor(instanteDoTremor(m, t) * 0.12, i + 7) * forca * 0.15;
         break;
       default:
     }
@@ -423,7 +463,10 @@ export const mudarValores = (item, t, valores) => (
 export function tirarPonto(item, indice) {
   const tirado = item.pontos[indice];
   const pontos = item.pontos.filter((_, i) => i !== indice);
-  return { ...item, ...(tirado && !pontos.length ? limitados(tirado, canaisDe(item)) : {}), pontos };
+  return {
+    ...item, ...(tirado && !pontos.length ? limitados(tirado, canaisDe(item)) : {}),
+    ...(pontos.length < 2 && item.intervaloPontos && { intervaloPontos: undefined }), pontos,
+  };
 }
 
 /** Muda o instante de um ponto, sem passar por cima dos vizinhos nem sair do vídeo */
@@ -497,14 +540,18 @@ export function normalizarMovimento(m, lista = MOVIMENTOS) {
   const velocidade = numero(m.velocidade) ?? 1;
   const inicio = entre(m.inicio, INSTANTE) ?? 0;
   const fim = entre(m.fim, INSTANTE);
+  const esticado = m.esticado === true;
+  const faseTremer = m.tipo === 'tremer' && esticado ? numero(m.faseTremer) : null;
   return {
     tipo: regra.tipo,
     ...(regra.eixos ? { eixo: Object.hasOwn(regra.eixos, m.eixo) ? m.eixo : Object.keys(regra.eixos)[0] } : {}),
     forca: entre(m.forca, LIMITES.forca) ?? 1,
-    velocidade: entre(Math.abs(velocidade), LIMITES.velocidade),
+    velocidade: esticado ? limitar(Math.abs(velocidade), { min: 0, max: VELOCIDADE_MAX_ESTICADA }) : entre(Math.abs(velocidade), LIMITES.velocidade),
     sentido: velocidade < 0 || m.sentido === -1 ? -1 : 1, // uma velocidade negativa é andar ao contrário
     inicio,
     fim: fim !== null && fim > inicio ? fim : null,
+    ...(esticado && { esticado }),
+    ...(faseTremer !== null && { faseTremer: limitar(faseTremer, { min: 0, max: LIMITES.duracao.max * VELOCIDADE_MAX_ESTICADA }) }),
   };
 }
 
@@ -541,8 +588,14 @@ function normalizarMovimentacao(entrada, base, canais, lista) {
   if (Array.isArray(entrada.movimentos)) {
     r.movimentos = entrada.movimentos.map(m => normalizarMovimento(m, lista)).filter(Boolean).slice(0, LIMITES.movimentos);
   }
-  if (Array.isArray(entrada.pontos)) r.pontos = normalizarPontos(entrada.pontos, canais, { ...base, ...valores });
-  else if (Object.keys(valores).length) r.pontos = base.pontos.map(p => ({ ...p, ...valores })); // para se notar num item com pontos
+  if (Array.isArray(entrada.pontos)) {
+    r.pontos = normalizarPontos(entrada.pontos, canais, { ...base, ...valores });
+    const intervalo = r.pontos.length >= 2 && normalizarIntervalo(entrada.intervaloPontos, LIMITES.duracao.max);
+    if (intervalo || base.intervaloPontos) r.intervaloPontos = intervalo || undefined;
+  } else if ('intervaloPontos' in entrada) {
+    r.intervaloPontos = normalizarIntervalo(entrada.intervaloPontos, LIMITES.duracao.max) ?? undefined;
+  }
+  if (!Array.isArray(entrada.pontos) && Object.keys(valores).length) r.pontos = base.pontos.map(p => ({ ...p, ...valores })); // para se notar num item com pontos
   if (ehObjeto(entrada.formulas)) r.formulas = normalizarFormulas(entrada.formulas, canais);
   return r;
 }
@@ -671,6 +724,15 @@ export function marcarPontoNaCena(cena, id, t) {
   return cena.estudio
     ? mudarPontosDoEstudio(cena, id, (pontos, tipo) => marcarPontoDoEstudio(tipo, pontos, t / cena.duracao))
     : mudarItem(cena, id, item => marcarPonto(item, t));
+}
+
+export function redimensionarFaixaDoEstudio(cena, base, id, lado, t, margem, esticar) {
+  if (!cena.estudio || cena.estudio.id !== base.estudio?.id) return cena;
+  const tipo = id === 'camara' ? 'camara' : 'objeto';
+  const estilo = cena.estudio.estilo;
+  const animacao = ajustarFaixaDoEstudio(estilo?.animacao ?? {}, base.estudio.estilo?.animacao ?? {},
+    tipo, lado, t / cena.duracao, margem / cena.duracao, esticar);
+  return { ...cena, estudio: normalizarEstudio({ ...cena.estudio, estilo: { ...estilo, animacao } }) };
 }
 
 export function normalizarCena(entrada) {

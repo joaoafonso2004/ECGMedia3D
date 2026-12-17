@@ -5,8 +5,9 @@ import { ajustarCamara, ajustarObjeto } from '../src/lib/estudios/pose.js';
 import { normalizarEstilo } from '../src/lib/estudios/estilos.js';
 import {
   PREDEFINICOES, TRILHOS, aplicarMovimento, copiarTrilho, inverterMovimento, marcarPonto,
-  indiceNoInstante, moverInstante, movimentoEscolhido, normalizarAnimacao, presetsDoEstudio, redimensionarTrilho, valorNoInstante,
+  ajustarFaixaDoEstudio, indiceNoInstante, moverInstante, movimentoEscolhido, normalizarAnimacao, presetsDoEstudio, valorNoInstante,
 } from '../src/lib/estudios/movimento.js';
+import { instanteNoIntervalo } from '../src/lib/intervaloAnimacao.js';
 
 const BASE_CAMARA = { azimute: 0, elevacao: 0, zoom: 100, x: 0, y: 0 };
 const BASE_OBJETO = { rotacaoY: 0, rotacaoX: 0, rotacaoZ: 0, escala: 100, x: 0, y: 0, z: 0 };
@@ -174,11 +175,14 @@ it('aplica a batida ao modelo do estúdio mesmo sem pontos personalizados', () =
   assert.ok(ctrl.position.y > 0);
 });
 
-it('redimensiona as pontas do trilho mantendo os valores e os intervalos proporcionais', () => {
-  const pontos = [{ t: 0, zoom: 80 }, { t: 0.5, zoom: 110 }, { t: 1, zoom: 130 }];
-  const curto = redimensionarTrilho(pontos, 'fim', 0.5, 0.01);
-  const maisTarde = redimensionarTrilho(curto, 'inicio', 0.25, 0.01);
-  assert.deepEqual(maisTarde.map(p => p.t), [0.25, 0.375, 0.5]);
-  assert.deepEqual(maisTarde.map(p => p.zoom), pontos.map(p => p.zoom));
-  assert.deepEqual(redimensionarTrilho(maisTarde, 'fim', 1, 0.01).map(p => p.t), [0.25, 0.625, 1]);
+it('o trilho de estúdio mantém os pontos sem Ctrl e reescala com as poses do trecho com Ctrl', () => {
+  const original = normalizarAnimacao({ camara: [{ t: 0, zoom: 80 }, { t: 0.5, zoom: 110 }, { t: 1, zoom: 130 }] });
+  const corte = ajustarFaixaDoEstudio(original, original, 'camara', 'fim', 0.5, 0.01, false);
+  assert.equal(corte.camara, original.camara);
+  const reaberto = normalizarAnimacao(JSON.parse(JSON.stringify(corte)));
+  assert.deepEqual(reaberto.intervaloCamara, { inicio: 0, fim: 0.5 });
+  assert.equal(valorNoInstante('camara', reaberto.camara, instanteNoIntervalo(1, reaberto.intervaloCamara)).zoom, 110);
+  const esticado = ajustarFaixaDoEstudio(reaberto, reaberto, 'camara', 'fim', 1, 0.01, true);
+  assert.deepEqual(esticado.camara.map(p => [p.t, p.zoom]), [[0, 80], [1, 110]]);
+  assert.equal(esticado.intervaloCamara, undefined);
 });
