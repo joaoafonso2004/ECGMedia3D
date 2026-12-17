@@ -209,7 +209,33 @@
         "incorretos": "Incorrect email or password.",
         "semUtilizador": "The signed-in user could not be found.",
         "confirmar": "Account created. We sent you a confirmation email: open the link to sign in.",
-        "criada": "Account created. Opening the dashboard…"
+        "criada": "Account created. Opening the dashboard…",
+        "linkEnviado": "If there is an account with this email, you will receive a link within minutes. If you do not see it, check your spam folder too.",
+        "envioFalhou": "The link could not be sent. Try again later."
+      },
+      "esqueci": "Forgot your password?",
+      "recuperar": "Reset your password",
+      "textoRecuperar": "Enter the email of your account. We will send you a link to choose a new password. Open it in this browser.",
+      "enviarLink": "Send the link",
+      "aEnviar": "Sending…",
+      "voltarEntrar": "Back to sign in",
+      "novaPasse": {
+        "titulo": "New password",
+        "texto": "Choose a new password with at least {n} characters. After that, sessions open on other devices are signed out.",
+        "nova": "New password",
+        "confirmar": "Repeat the new password",
+        "guardar": "Save the password",
+        "aGuardar": "Saving…",
+        "pedirOutro": "Request another link",
+        "avisos": {
+          "semSessao": "The link has expired, was already used or was opened in another browser. Request another link on the sign-in page.",
+          "curta": "The password must have at least {n} characters.",
+          "diferentes": "The two passwords do not match.",
+          "igual": "The new password must be different from the old one.",
+          "fraca": "The password is weak. Choose another one with at least {n} characters.",
+          "falhou": "The password could not be changed: {erro}",
+          "mudada": "Password changed. Opening the dashboard…"
+        }
       }
     }
   },

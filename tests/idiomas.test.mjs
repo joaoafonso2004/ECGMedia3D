@@ -161,6 +161,7 @@ const TRADUTOR = /const (\w+) = (?:useTranslations|await getTranslations)\('([\w
 /** Páginas e componentes já traduzidos: não podem voltar a ter textos fixos */
 const TRADUZIDOS = [
   'app/layout.js', 'app/page.js', 'app/error.js', 'app/not-found.js', 'app/pesquisa/page.js', 'app/entrar/page.js',
+  'app/entrar/pecas.jsx', 'app/entrar/nova-passe/page.js',
   'app/[entidade]/page.js', 'app/[entidade]/[programa]/page.js', 'app/[entidade]/[programa]/[modulo]/page.js',
   'app/[entidade]/[programa]/[modulo]/[projeto]/page.js',
   ...['SiteHeader', 'SiteFooter', 'SeletorIdioma', 'BotaoTema', 'Localizacao', 'CampoPesquisa', 'ModulosGrid', 'ModuloCard',

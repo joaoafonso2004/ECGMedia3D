@@ -209,7 +209,33 @@
         "incorretos": "Email ou palavra-passe incorretos.",
         "semUtilizador": "Não foi possível obter o utilizador autenticado.",
         "confirmar": "Conta criada. Enviámos um email de confirmação: abre o link para entrar.",
-        "criada": "Conta criada. A abrir o painel…"
+        "criada": "Conta criada. A abrir o painel…",
+        "linkEnviado": "Se houver uma conta com este email, vais receber um link dentro de minutos. Se não o vires, procura também no spam.",
+        "envioFalhou": "Não foi possível enviar o link. Tenta outra vez mais tarde."
+      },
+      "esqueci": "Esqueci-me da palavra-passe",
+      "recuperar": "Recuperar a palavra-passe",
+      "textoRecuperar": "Escreve o email da tua conta. Enviamos-te um link para escolheres uma palavra-passe nova. Abre-o neste browser.",
+      "enviarLink": "Enviar o link",
+      "aEnviar": "A enviar…",
+      "voltarEntrar": "Voltar a entrar",
+      "novaPasse": {
+        "titulo": "Palavra-passe nova",
+        "texto": "Escolhe uma palavra-passe nova, com pelo menos {n} caracteres. Depois disso, as sessões abertas noutros dispositivos terminam.",
+        "nova": "Palavra-passe nova",
+        "confirmar": "Repete a palavra-passe nova",
+        "guardar": "Guardar a palavra-passe",
+        "aGuardar": "A guardar…",
+        "pedirOutro": "Pedir outro link",
+        "avisos": {
+          "semSessao": "O link expirou, já foi usado ou foi aberto noutro browser. Pede outro link na página de entrada.",
+          "curta": "A palavra-passe tem de ter pelo menos {n} caracteres.",
+          "diferentes": "As duas palavras-passe não são iguais.",
+          "igual": "A palavra-passe nova tem de ser diferente da antiga.",
+          "fraca": "A palavra-passe é fraca. Escolhe outra, com pelo menos {n} caracteres.",
+          "falhou": "Não foi possível mudar a palavra-passe: {erro}",
+          "mudada": "Palavra-passe mudada. A abrir o painel…"
+        }
       }
     }
   },
