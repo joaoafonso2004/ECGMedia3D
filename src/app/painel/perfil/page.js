@@ -97,10 +97,12 @@ function DadosPessoais({ p }) {
       const sb = createSupabaseBrowser();
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return;
-      const { data: linha } = await sb.from('utilizadores').select('nome, email').eq('id_utilizadores', user.id).maybeSingle();
+      const { data: linha } = await sb.from('utilizadores').select('nome').eq('id_utilizadores', user.id).maybeSingle();
       // O email da conta só muda depois de confirmado; as listas de membros
       // leem-no da tabela utilizadores, por isso ela acompanha a conta.
-      if (linha && user.email && linha.email !== user.email) {
+      // A base de dados copia-o da conta (20261217_emails_privados.sql) e
+      // não deixa ler a coluna, por isso escreve-se sem comparar.
+      if (linha && user.email) {
         await sb.from('utilizadores').update({ email: user.email }).eq('id_utilizadores', user.id);
       }
       if (ativo) setConta({ nome: linha?.nome ?? '', email: user.email ?? '', emailPendente: user.new_email ?? null });

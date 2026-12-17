@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getTranslations } from 'next-intl/server';
 import { clienteServico, sessaoDoPedido } from '@/lib/servidor';
-import { lerPedidoDeMembro } from '@/lib/estrutura';
+import { lerPedidoDeMembro, semCuringas } from '@/lib/estrutura';
 
 /*
  * Junta uma pessoa a uma entidade com uma função (página Membros do painel).
@@ -15,6 +15,30 @@ import { lerPedidoDeMembro } from '@/lib/estrutura';
  */
 
 const erro = (mensagem, estado) => NextResponse.json({ error: mensagem }, { status: estado });
+
+/**
+ * A conta deste email: { id, temPerfil } ou { erro }. Procura na conta
+ * (auth.users), pelo email exato, e não na tabela utilizadores.
+ * Sem a migração 20261217_emails_privados.sql, procura na tabela, também
+ * pelo email exato (sem curingas).
+ */
+async function contaPeloEmail(servico, email) {
+  const { data: id, error } = await servico.rpc('conta_pelo_email', { p_email: email });
+  if (error && error.code !== 'PGRST202') return { erro: error.message };
+  if (!error) {
+    if (!id) return { id: null };
+    const { data: perfil, error: erroPerfil } = await servico
+      .from('utilizadores').select('id_utilizadores').eq('id_utilizadores', id).maybeSingle();
+    if (erroPerfil) return { erro: erroPerfil.message };
+    return { id, temPerfil: Boolean(perfil) };
+  }
+
+  const { data: linhas, error: erroProcura } = await servico
+    .from('utilizadores').select('id_utilizadores').ilike('email', semCuringas(email)).limit(1);
+  if (erroProcura) return { erro: erroProcura.message };
+  const antigo = linhas?.[0]?.id_utilizadores ?? null;
+  return { id: antigo, temPerfil: Boolean(antigo) };
+}
 
 /** A entidade de um alvo (a própria, a do programa ou a do programa do módulo) */
 async function entidadeDoAlvo(servico, { id_entidade, id_programa, id_modulo }) {
@@ -48,11 +72,11 @@ export async function POST(request) {
   const servico = clienteServico();
 
   // 2. A conta: a que já existe com este email, ou uma nova
-  const { data: existentes, error: erroProcura } = await servico
-    .from('utilizadores').select('id_utilizadores').ilike('email', email).limit(1);
-  if (erroProcura) return erro(erroProcura.message, 500);
+  const conta = await contaPeloEmail(servico, email);
+  if (conta.erro) return erro(conta.erro, 500);
+  if (conta.id && !conta.temPerfil) return erro(texto('semPerfil'), 400);
 
-  let idUtilizador = existentes?.[0]?.id_utilizadores ?? null;
+  let idUtilizador = conta.id;
   let criada = false;
   if (!idUtilizador) {
     if (!nome) return erro(texto('semNome'), 400);

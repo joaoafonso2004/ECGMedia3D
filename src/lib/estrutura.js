@@ -205,3 +205,20 @@ export function lerPedidoDeMembro(corpo = {}, texto) {
     alvo,
   };
 }
+
+/**
+ * O texto para um ilike que só encontra esse texto: o % e o _ deixam de
+ * ser curingas ("a_b@x.pt" já não encontra "axb@x.pt").
+ */
+export function semCuringas(texto) {
+  return String(texto ?? '').replace(/[\\%_]/g, c => `\\${c}`);
+}
+
+/**
+ * Junta aos perfis ({ id_utilizadores, nome }) o email que a base de
+ * dados deixa ver (emails_dos_membros). Quem não se pode ver fica sem email.
+ */
+export function juntarEmails(perfis, emails) {
+  const porId = new Map((emails ?? []).map(e => [e.id_utilizadores, e.email]));
+  return (perfis ?? []).map(p => ({ ...p, email: porId.get(p.id_utilizadores) ?? null }));
+}

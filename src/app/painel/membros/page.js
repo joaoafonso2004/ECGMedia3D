@@ -16,7 +16,8 @@ import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula } from '@/lib/terminologia';
 import {
-  alvosParaFuncao, filtrarMembros, funcoesQuePodeDar, membrosDaEntidade, podeNaEntidade, podeTirar, programasOndePode,
+  alvosParaFuncao, filtrarMembros, funcoesQuePodeDar, juntarEmails, membrosDaEntidade, podeNaEntidade, podeTirar,
+  programasOndePode,
 } from '@/lib/estrutura';
 import { modulosOndePode } from '@/lib/painel';
 import { Campo, inputCls, Modal, useAviso } from '@/components/tipos/ui';
@@ -40,10 +41,24 @@ async function buscar(idEntidade) {
     .select('id_atribuicao, id_utilizador, id_funcao, id_entidade, id_programa, id_modulo').or(filtros.join(',')));
 
   const ids = [...new Set(membros.map(m => m.id_utilizador))];
-  const utilizadores = ids.length
-    ? semErro(await sb.from('utilizadores').select('id_utilizadores, nome, email').in('id_utilizadores', ids))
-    : [];
+  const utilizadores = await lerPerfis(sb, ids);
   return { programas, modulos, membros, atribuicoes, utilizadores };
+}
+
+/**
+ * O nome e o email destas pessoas. O email não se lê da tabela: vem de
+ * emails_dos_membros(), que só o dá a quem gere membros na entidade.
+ * Sem a migração 20261217_emails_privados.sql, lê-se da tabela, como antes.
+ */
+async function lerPerfis(sb, ids) {
+  if (!ids.length) return [];
+  const { data: emails, error } = await sb.rpc('emails_dos_membros', { p_ids: ids });
+  if (error?.code === 'PGRST202') {
+    return semErro(await sb.from('utilizadores').select('id_utilizadores, nome, email').in('id_utilizadores', ids));
+  }
+  if (error) throw new Error(error.message);
+  const perfis = semErro(await sb.from('utilizadores').select('id_utilizadores, nome').in('id_utilizadores', ids));
+  return juntarEmails(perfis, emails);
 }
 
 export default function MembrosPage() {
