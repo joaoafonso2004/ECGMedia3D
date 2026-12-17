@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import {
   PREDEFINICOES, TRILHOS, aplicarMovimento, copiarTrilho, indiceNoInstante, inverterMovimento,
-  marcarPonto, movimentoEscolhido, presetsDoEstudio, valorNoInstante,
+  marcarPonto, movimentoEscolhido, presetsDoEstudio, redimensionarTrilho, valorNoInstante,
 } from '@/lib/estudios/movimento';
-import { Deslizador, Fichas } from './controlos';
+import { Abrir, Deslizador, Fichas } from './controlos';
 import PresetsGuardados from './PresetsGuardados';
 
 const TIPOS = [
@@ -103,7 +103,7 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
             <label className="block text-xs font-medium text-cinza">
               <span className="flex items-center justify-between gap-2">
                 <span>Instante do movimento</span>
-                <span className="tabular-nums">{TEMPO.format(instante)} / {TEMPO.format(duracao)} s</span>
+                <span className="tabular-nums">{TEMPO.format(Math.min(instante, duracao))} / {TEMPO.format(duracao)} s</span>
               </span>
               <span className="relative mx-2 mt-1 block h-2" aria-hidden="true">
                 {pontos.map(p => (
@@ -127,6 +127,16 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
                 }}>Remover ponto</button>
             </div>
           </div>
+          {pontos.length >= 2 && (
+            <Abrir titulo="Duração do movimento" nota={`${TEMPO.format((pontos.at(-1).t - pontos[0].t) * duracao)} s`}>
+              {['inicio', 'fim'].map(lado => (
+                <Deslizador key={lado} rotulo={lado === 'inicio' ? 'Início do movimento' : 'Fim do movimento'}
+                  valor={(lado === 'inicio' ? pontos[0].t : pontos.at(-1).t) * duracao}
+                  uso={[0, duracao]} unidade="s" passo={0.05} desativado={desativado}
+                  onChange={v => mudar({ [tipo]: redimensionarTrilho(pontos, lado, v / duracao, 0.05 / duracao) }, `intervalo-${tipo}-${lado}`)} />
+              ))}
+            </Abrir>
+          )}
           {pontos.length > 0 && (
             <div role="group" aria-label="Pontos do trilho" className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
               {pontos.map(p => (
@@ -155,8 +165,8 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
               onClick={() => mudar({ [tipo]: [], [fixar]: false })}>Repor movimento</button>
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
-            {TRILHOS[tipo].map(({ campo, rotulo, min, max, passo, unidade, base }) => (
-              <Deslizador key={campo} rotulo={rotulo} valor={atual[campo] ?? base} uso={[min, max]} passo={passo} unidade={unidade}
+            {TRILHOS[tipo].map(({ campo, rotulo, min, max, uso, passo, unidade, base }) => (
+              <Deslizador key={campo} rotulo={rotulo} valor={atual[campo] ?? base} uso={uso} min={min} max={max} passo={passo} unidade={unidade}
                 desativado={desativado} onChange={valor => guardarPonto(campo, valor)} />
             ))}
           </div>

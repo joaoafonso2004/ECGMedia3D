@@ -21,6 +21,7 @@ import { FICHEIROS, FORMATOS, FPS_POSSIVEIS, RESOLUCOES, aspetoDe } from './cria
 import { MAX_FORMULA, calcular, erroDaFormula } from './formula.js';
 import { CORES_DO_PAPEL, estudioDisponivel } from './estudios/lista.js';
 import { normalizarEstilo } from './estudios/estilos.js';
+import { progressoDaTransicao } from './estudios/transicoes.js';
 
 /* ─── Medidas da cena ──────────────────────────────────────────── */
 
@@ -85,23 +86,6 @@ export const TRANSICOES = [
   { valor: 'ressalto', rotulo: 'Com ressalto' },
   { valor: 'corte', rotulo: 'De repente' },
 ];
-
-const CURVAS = {
-  suave: k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
-  linear: k => k,
-  acelerar: k => k * k * k,
-  travar: k => 1 - Math.pow(1 - k, 3),
-  mola: k => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2), // passa um pouco do sítio e volta
-  ressalto: k => {
-    const n = 7.5625;
-    const d = 2.75;
-    if (k < 1 / d) return n * k * k;
-    if (k < 2 / d) return n * (k - 1.5 / d) ** 2 + 0.75;
-    if (k < 2.5 / d) return n * (k - 2.25 / d) ** 2 + 0.9375;
-    return n * (k - 2.625 / d) ** 2 + 0.984375;
-  },
-  corte: k => (k < 1 ? 0 : 1),
-};
 
 const EIXOS = { y: 'para cima e para baixo', x: 'para os lados', z: 'para a frente e para trás' };
 
@@ -241,6 +225,25 @@ const VOLTA = Math.PI * 2;
 const misturar = (a, b, k) => a + (b - a) * k;
 const limitar = (n, { min, max }) => Math.min(max, Math.max(min, n));
 
+export function intervaloDoMovimento(movimento, duracao) {
+  return {
+    inicio: Math.min(movimento.inicio, duracao),
+    fim: Math.min(movimento.fim ?? duracao, duracao),
+  };
+}
+
+export function mudarLimiteDoMovimento(movimento, lado, t, duracao) {
+  const { inicio, fim } = intervaloDoMovimento(movimento, duracao);
+  const margem = 0.05;
+  if (lado === 'inicio') {
+    const novo = limitar(t, { min: 0, max: Math.max(0, fim - margem) });
+    return { ...movimento, inicio: novo };
+  }
+  if (inicio >= duracao - margem) return movimento;
+  const novo = limitar(t, { min: inicio + margem, max: duracao });
+  return { ...movimento, fim: novo === duracao ? null : novo };
+}
+
 /** Os valores no instante t só com os pontos (ou os valores fixos, se não houver pontos) */
 export function valoresDosPontos(item, canais, t) {
   const nomes = Object.keys(canais);
@@ -252,7 +255,7 @@ export function valoresDosPontos(item, canais, t) {
   if (i < 0) return de(pontos.at(-1));
   const a = pontos[i - 1];
   const b = pontos[i];
-  const k = (CURVAS[b.transicao] ?? CURVAS.suave)((t - a.t) / (b.t - a.t));
+  const k = progressoDaTransicao(b.transicao, (t - a.t) / (b.t - a.t));
   return Object.fromEntries(nomes.map(c => [c, misturar(a[c], b[c], k)]));
 }
 

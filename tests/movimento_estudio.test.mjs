@@ -5,7 +5,7 @@ import { ajustarCamara, ajustarObjeto } from '../src/lib/estudios/pose.js';
 import { normalizarEstilo } from '../src/lib/estudios/estilos.js';
 import {
   PREDEFINICOES, TRILHOS, aplicarMovimento, copiarTrilho, inverterMovimento, marcarPonto,
-  indiceNoInstante, moverInstante, movimentoEscolhido, normalizarAnimacao, presetsDoEstudio, valorNoInstante,
+  indiceNoInstante, moverInstante, movimentoEscolhido, normalizarAnimacao, presetsDoEstudio, redimensionarTrilho, valorNoInstante,
 } from '../src/lib/estudios/movimento.js';
 
 const BASE_CAMARA = { azimute: 0, elevacao: 0, zoom: 100, x: 0, y: 0 };
@@ -129,10 +129,10 @@ describe('marcarPonto', () => {
 
   it('substitui um ponto próximo e limita o instante e os valores', () => {
     const pontos = [{ t: 0.5, ...BASE_CAMARA, zoom: 140 }];
-    const movidos = marcarPonto('camara', pontos, 0.502, { azimute: 90 });
-    assert.deepEqual(movidos, [{ t: 0.502, ...BASE_CAMARA, zoom: 140, azimute: 45 }]);
+    const movidos = marcarPonto('camara', pontos, 0.502, { azimute: 9000 });
+    assert.deepEqual(movidos, [{ t: 0.502, ...BASE_CAMARA, zoom: 140, azimute: 7200 }]);
     assert.deepEqual(marcarPonto('camara', movidos, 2, { zoom: 10 })[1], {
-      t: 1, ...BASE_CAMARA, zoom: 60, azimute: 45,
+      t: 1, ...BASE_CAMARA, zoom: 16, azimute: 7200,
     });
   });
 });
@@ -148,11 +148,11 @@ describe('normalizarAnimacao', () => {
 
   it('ordena, limita e desduplica pontos com o mesmo instante', () => {
     const animacao = normalizarAnimacao({
-      objeto: [{ t: 2, y: 180 }, { t: -1, escala: 10 }, { t: 0, escala: 30, rotacaoY: -900 }],
+      objeto: [{ t: 2, y: 480 }, { t: -1, escala: 10 }, { t: 0, escala: 30, rotacaoY: -9000 }],
     });
     assert.deepEqual(animacao.objeto, [
-      { t: 0, ...BASE_OBJETO, escala: 30, rotacaoY: -720 },
-      { t: 1, ...BASE_OBJETO, y: 150 },
+      { t: 0, ...BASE_OBJETO, escala: 30, rotacaoY: -7200 },
+      { t: 1, ...BASE_OBJETO, y: 400 },
     ]);
   });
 
@@ -162,4 +162,13 @@ describe('normalizarAnimacao', () => {
     assert.equal(animacao.camara.length, 150);
     assert.equal(animacao.objeto.length, 150);
   });
+});
+
+it('redimensiona as pontas do trilho mantendo os valores e os intervalos proporcionais', () => {
+  const pontos = [{ t: 0, zoom: 80 }, { t: 0.5, zoom: 110 }, { t: 1, zoom: 130 }];
+  const curto = redimensionarTrilho(pontos, 'fim', 0.5, 0.01);
+  const maisTarde = redimensionarTrilho(curto, 'inicio', 0.25, 0.01);
+  assert.deepEqual(maisTarde.map(p => p.t), [0.25, 0.375, 0.5]);
+  assert.deepEqual(maisTarde.map(p => p.zoom), pontos.map(p => p.zoom));
+  assert.deepEqual(redimensionarTrilho(maisTarde, 'fim', 1, 0.01).map(p => p.t), [0.25, 0.625, 1]);
 });

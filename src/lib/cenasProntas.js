@@ -4,7 +4,10 @@
  * e as cenas prontas (os estúdios do Blender). Testes em tests/cena_video.test.mjs.
  */
 
-import { SEM_MOVIMENTO, itemDaCena, normalizarCamara, normalizarEstudio, normalizarObjeto, novoObjeto } from './cenaVideo.js';
+import {
+  ALTURA_CENA, CAMARA_INICIAL, LIMITES, SEM_MOVIMENTO, estadoDaCamara, estadoDoObjeto,
+  itemDaCena, normalizarCamara, normalizarEstudio, normalizarObjeto, novoObjeto, proximoId,
+} from './cenaVideo.js';
 import { estudioDisponivel } from './estudios/lista.js';
 
 /* ─── Movimentos de um objeto ──────────────────────────────────── */
@@ -72,18 +75,59 @@ function modeloPrincipal(cena, selecao) {
   return atual?.tipo === 'modelo' ? atual : cena.objetos.find(o => o.tipo === 'modelo') ?? null;
 }
 
-const soModelo = ({ fonte, nome }) => ({ tipo: 'modelo', fonte, nome });
+// O palco tem a sua própria escala. Os desvios da cena livre passam a frações do enquadramento.
+const percentagem = n => 100 * n / ALTURA_CENA;
+const ajustarCamara = v => ({
+  azimute: v.angulo, elevacao: v.altura - CAMARA_INICIAL.altura, zoom: 100 / v.distancia,
+  x: percentagem(v.x), y: percentagem(v.y),
+});
+const ajustarModelo = v => ({
+  rotacaoX: v.rx, rotacaoY: v.ry, rotacaoZ: v.rz, escala: 100 * v.escala,
+  x: percentagem(v.x), y: percentagem(v.y), z: percentagem(v.z),
+});
 
-/** Até `quantos` modelos: o principal, os outros da cena, e depois os da biblioteca (sem repetir) */
-function elenco(principal, cena, biblioteca, quantos) {
-  const daBiblioteca = biblioteca.map(m => ({ fonte: { origem: 'biblioteca', id: m.id }, nome: m.nome }));
-  const vistos = new Set();
-  return [principal, ...cena.objetos.filter(o => o.tipo === 'modelo'), ...daBiblioteca].filter(m => {
-    const chave = JSON.stringify(m?.fonte);
-    if (!m?.fonte || vistos.has(chave)) return false;
-    vistos.add(chave);
-    return true;
-  }).slice(0, quantos).map(soModelo);
+function pontosParaEstudio(item, cena, estado, adaptar) {
+  const dinamico = item.movimentos.length > 0 || Object.keys(item.formulas).length > 0;
+  const converter = (segundos, transicao) => ({
+    t: segundos / cena.duracao, ...adaptar(estado(item, segundos, cena)), ...(transicao && { transicao }),
+  });
+  if (!dinamico) {
+    const poses = item.pontos.filter(p => p.t <= cena.duracao);
+    if (item.pontos.some(p => p.t > cena.duracao)) poses.push({ t: cena.duracao, transicao: 'suave' });
+    if (poses.length) return poses.map(p => converter(p.t, p.transicao));
+    const pose = converter(0);
+    return Object.entries(pose).some(([campo, valor]) => valor !== (['zoom', 'escala'].includes(campo) ? 100 : 0)) ? [pose] : [];
+  }
+
+  const instantes = new Set([0, cena.duracao]);
+  for (const p of item.pontos) if (p.t < cena.duracao) instantes.add(p.t);
+  for (const m of item.movimentos) {
+    if (m.inicio < cena.duracao) {
+      instantes.add(m.inicio);
+      if (m.inicio > 0) instantes.add(Math.max(0, m.inicio - 0.001));
+    }
+    if (m.fim != null && m.fim < cena.duracao) instantes.add(m.fim);
+  }
+  const fixos = new Set([...instantes].map(t => t / cena.duracao));
+  for (let i = 1; i < 80; i++) instantes.add(cena.duracao * i / 80);
+  const pontos = [...instantes].sort((a, b) => a - b).map(t => converter(t, 'linear'));
+  const campos = Object.keys(adaptar(estado(item, 0, cena)));
+  // Retira amostras redundantes quando o movimento já é linear entre dois pontos.
+  const simples = pontos.reduce((lista, seguinte) => {
+    while (lista.length >= 2 && !fixos.has(lista.at(-1).t)) {
+      const a = lista.at(-2);
+      const b = lista.at(-1);
+      const k = (b.t - a.t) / (seguinte.t - a.t);
+      if (!campos.every(c => Math.abs(b[c] - (a[c] + (seguinte[c] - a[c]) * k)) < 0.02)) break;
+      lista.pop();
+    }
+    lista.push(seguinte);
+    return lista;
+  }, []);
+  const mesmaPose = (a, b) => campos.every(c => Math.abs(a[c] - b[c]) < 0.00001);
+  while (simples.length > 2 && mesmaPose(simples[0], simples[1])) simples.shift();
+  while (simples.length > 2 && mesmaPose(simples.at(-2), simples.at(-1))) simples.pop();
+  return simples.length === 2 && mesmaPose(simples[0], simples[1]) ? [simples[0]] : simples;
 }
 
 // As cenas prontas são os estúdios do Blender (estudios/), desenhados no browser com o modelo da pessoa.
@@ -99,23 +143,34 @@ export const CENAS_PRONTAS = [
 
 /**
  * Põe a cena num estúdio pronto, com o modelo escolhido (ou o primeiro que houver na cena ou na biblioteca).
- * `biblioteca`: [{ id, nome }]. Só o modelo fica; o formato, o ficheiro e a qualidade ficam como estavam.
+ * O primeiro modelo é o que aparece no estúdio. Os outros objetos continuam na cena livre.
  * Sem nenhum modelo para usar, a cena fica igual.
  */
-export function comCenaPronta(cena, valor, { selecao, biblioteca = [] } = {}) {
+export function comCenaPronta(cena, valor, { selecao, biblioteca = [], som } = {}) {
   const pronta = CENAS_PRONTAS.find(c => c.valor === valor);
-  const principal = modeloPrincipal(cena, selecao) ?? elenco(null, cena, biblioteca, 1)[0];
-  if (!pronta || !principal?.fonte) return cena;
+  if (!pronta || valor === cena.estudio?.id) return cena;
+  const primeiro = biblioteca[0];
+  const principal = modeloPrincipal(cena, selecao) ?? (primeiro && cena.objetos.length < LIMITES.objetos
+    ? novoObjeto({ tipo: 'modelo', fonte: { origem: 'biblioteca', id: primeiro.id }, nome: primeiro.nome }, proximoId(cena.objetos))
+    : null);
+  if (!principal?.fonte) return cena;
   const { luzEstudio, ...livre } = cena;
+  const ativa = { duracao: cena.duracao, ciclo: cena.ciclo, som };
+  const estilo = cena.estudio?.estilo ?? (!cena.estudio ? {
+    animacao: {
+      camara: pontosParaEstudio(cena.camara, ativa, estadoDaCamara, ajustarCamara),
+      objeto: pontosParaEstudio(principal, ativa, estadoDoObjeto, ajustarModelo),
+    },
+  } : undefined);
   return {
     ...livre,
-    duracao: pronta.duracao,
     estudio: normalizarEstudio({
       ...cena.estudio,
       id: valor,
-      luz: cena.estudio?.id === valor ? cena.estudio.luz : luzEstudio?.id === valor ? luzEstudio.luz : undefined,
+      estilo,
+      luz: cena.estudio?.luz ?? (luzEstudio?.id === valor ? luzEstudio.luz : undefined),
     }),
-    objetos: [normalizarObjeto(soModelo(principal), novoObjeto({ tipo: 'modelo' }, 'o1'))],
+    objetos: [principal, ...cena.objetos.filter(o => o.id !== principal.id)],
   };
 }
 

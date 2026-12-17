@@ -58,15 +58,15 @@ export function PainelCenario({ cena, onMudar, tipoFundo, onTipoFundo, media, on
   );
 }
 
-export function PainelVideo({ cena, onMudar, saida, sugestaoTitulo, nomeDoSom, onFicheiroSom, erroSom, desativado }) {
+export function PainelVideo({ cena, onMudar, onDuracao, saida, sugestaoTitulo, nomeDoSom, onFicheiroSom, erroSom, desativado }) {
   const mudar = (campo, valor, chave) => onMudar(c => ({ ...c, ...normalizarVideo({ [campo]: valor }) }), chave);
   const gif = cena.ficheiro === 'gif';
   return (
     <>
       <Seccao titulo="Vídeo">
         <Escolha id="criador-formato" rotulo="Formato" valor={cena.formato} opcoes={FORMATOS} onChange={v => mudar('formato', v)} desativado={desativado} />
-        <Deslizador rotulo="Duração" unidade="s" valor={cena.duracao} uso={[LIMITES.duracao.min, 30]} max={LIMITES.duracao.max} passo={0.5}
-          onChange={v => mudar('duracao', v, 'duracao')} desativado={desativado} />
+        <Deslizador rotulo="Duração do vídeo" unidade="s" valor={cena.duracao} uso={[LIMITES.duracao.min, LIMITES.duracao.max]} passo={0.1}
+          onChange={onDuracao} desativado={desativado} />
         <label className="flex cursor-pointer items-start gap-2.5 text-sm text-tinta-2">
           <input type="checkbox" checked={cena.ciclo} disabled={desativado} onChange={e => mudar('ciclo', e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-acao" />
           <span>Ciclo perfeito <span className="block text-xs text-cinza">Os movimentos que se repetem acabam onde começaram, para o vídeo tocar sem fim.</span></span>

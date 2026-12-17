@@ -2,17 +2,16 @@
 
 /**
  * O que se pode mudar num objeto ou na câmara do criador de vídeo: o
- * movimento (pronto, a juntar, com pontos ou com fórmulas), a posição e o
+ * movimento (pronto, a juntar ou com pontos), a posição e o
  * aspeto. `onMudar(item => novo, chave)` troca só este item.
  */
 
 import { useState } from 'react';
 import {
   CANAIS, FORMAS, LETRAS, LIMITES, MATERIAIS, MOVIMENTOS, MOVIMENTOS_CAMARA, TRANSICOES,
-  canaisDe, mudarValores, normalizarMovimento, normalizarObjeto, pontoEm, pousar, valoresDosPontos,
+  canaisDe, intervaloDoMovimento, mudarLimiteDoMovimento, mudarValores, normalizarMovimento, normalizarObjeto, pontoEm, pousar, valoresDosPontos,
 } from '@/lib/cenaVideo';
 import { MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comMovimentoPronto } from '@/lib/cenasProntas';
-import { MAX_FORMULA, erroDaFormula } from '@/lib/formula';
 import { inputCls } from '@/components/tipos/ui';
 import { Abrir, BotaoSinal, Cor, Deslizador, Escolha, Fichas, Opcoes, Seccao } from './controlos';
 
@@ -28,7 +27,9 @@ function prontoAtual(item, prontos, duracao) {
 
 function Movimento({ m, regra, duracao, onMudar, onTirar, desativado }) {
   const mudar = (campo, valor) => onMudar({ ...m, [campo]: valor });
+  const { inicio, fim } = intervaloDoMovimento(m, duracao);
   const nota = [
+    `${decimal(inicio)}–${decimal(fim)} s`,
     !regra.semForca && m.forca !== 1 && `força ${decimal(m.forca)}`,
     !regra.semVelocidade && `${decimal(m.velocidade)}×`,
   ].filter(Boolean).join(' · ');
@@ -50,50 +51,11 @@ function Movimento({ m, regra, duracao, onMudar, onTirar, desativado }) {
         <Opcoes rotulo="Sentido" valor={m.sentido} onChange={v => mudar('sentido', v)} desativado={desativado}
           opcoes={[{ valor: 1, rotulo: 'Para a direita' }, { valor: -1, rotulo: 'Para a esquerda' }]} />
       )}
-      <Deslizador rotulo="Começa aos" unidade="s" valor={m.inicio} uso={[0, duracao]} passo={0.1}
-        onChange={v => onMudar({ ...m, inicio: v, fim: m.fim !== null && m.fim <= v ? null : m.fim })} desativado={desativado} />
-      <Deslizador rotulo={m.fim === null ? 'Acaba no fim do vídeo' : 'Acaba aos'} unidade="s" valor={m.fim ?? duracao} uso={[0, duracao]} passo={0.1}
-        onChange={v => mudar('fim', v >= duracao || v <= m.inicio ? null : v)} desativado={desativado} />
+      <Deslizador rotulo="Início do efeito" unidade="s" valor={inicio} uso={[0, duracao]} passo={0.05}
+        onChange={v => onMudar(mudarLimiteDoMovimento(m, 'inicio', v, duracao))} desativado={desativado} />
+      <Deslizador rotulo="Fim do efeito" unidade="s" valor={fim} uso={[0, duracao]} passo={0.05}
+        onChange={v => onMudar(mudarLimiteDoMovimento(m, 'fim', v, duracao))} desativado={desativado} />
       <button type="button" onClick={onTirar} disabled={desativado} className="text-xs text-ecgm-r underline">Tirar este movimento</button>
-    </Abrir>
-  );
-}
-
-function Formulas({ item, canais, onMudar, desativado }) {
-  const [rascunho, setRascunho] = useState({}); // o que se está a escrever, mesmo com erros
-  const { formulas } = item;
-  const quantas = Object.keys(formulas).length;
-
-  function escrever(canal, texto) {
-    setRascunho(r => ({ ...r, [canal]: texto }));
-    const limpo = texto.trim();
-    if (!limpo) {
-      onMudar(o => ({ ...o, formulas: Object.fromEntries(Object.entries(o.formulas).filter(([c]) => c !== canal)) }), `formula-${canal}`);
-    } else if (!erroDaFormula(limpo)) {
-      onMudar(o => ({ ...o, formulas: { ...o.formulas, [canal]: limpo } }), `formula-${canal}`);
-    }
-  }
-
-  return (
-    <Abrir titulo="Fórmulas" nota={quantas ? `${quantas} ${quantas === 1 ? 'posta' : 'postas'}` : 'qualquer caminho'} aberto={quantas > 0}>
-      <p className="text-xs leading-relaxed text-cinza">
-        Uma conta com o tempo: <b className="font-mono text-tinta-2">t</b> são os segundos, <b className="font-mono text-tinta-2">p</b> vai de 0 a 1 durante o vídeo
-        e <b className="font-mono text-tinta-2">som</b> é a força da música. Por exemplo, <span className="font-mono text-tinta-2">3*cos(2*t)</span> em
-        «{canais.x.rotulo}» anda de um lado para o outro. Também há sin, abs, sqrt, min, max, mod, smooth…
-      </p>
-      {Object.entries(canais).map(([canal, d]) => {
-        const texto = rascunho[canal] !== undefined && (erroDaFormula(rascunho[canal]) || rascunho[canal].trim() === (formulas[canal] ?? ''))
-          ? rascunho[canal] : formulas[canal] ?? '';
-        const erro = texto.trim() ? erroDaFormula(texto) : null;
-        return (
-          <label key={canal} className="block">
-            <span className="mb-1 block text-xs font-medium text-cinza">{d.rotulo} {d.vezes ? '(a multiplicar)' : d.unidade === '°' ? '(graus a somar)' : '(a somar)'}</span>
-            <input className={`${inputCls} font-mono text-[13px]`} value={texto} maxLength={MAX_FORMULA} disabled={desativado} spellCheck={false}
-              aria-invalid={Boolean(erro)} onChange={e => escrever(canal, e.target.value)} placeholder="—" />
-            {erro && <span className="mt-1 block text-xs text-ecgm-r">{erro}</span>}
-          </label>
-        );
-      })}
     </Abrir>
   );
 }
@@ -145,7 +107,6 @@ function SeparadorMovimento({ item, duracao, instante, aTocar, clipes, onMudar, 
         </div>
       )}
 
-      <Formulas item={item} canais={canaisDe(item)} onMudar={onMudar} desativado={desativado} />
     </>
   );
 }

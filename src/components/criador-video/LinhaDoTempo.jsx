@@ -8,13 +8,55 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { itemDaCena, marcarPonto, moverPonto, mudarItem, mudarPontosDoEstudio, pontoEm, pontosDoEstudio, tirarPonto } from '@/lib/cenaVideo';
-import { indiceNoInstante, marcarPonto as marcarNoEstudio, moverInstante } from '@/lib/estudios/movimento';
+import {
+  LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, intervaloDoMovimento, itemDaCena, marcarPonto, moverPonto, mudarItem,
+  mudarLimiteDoMovimento, mudarPontosDoEstudio, pontoEm, pontosDoEstudio, tirarPonto,
+} from '@/lib/cenaVideo';
+import { indiceNoInstante, marcarPonto as marcarNoEstudio, moverInstante, redimensionarTrilho } from '@/lib/estudios/movimento';
 import { BotaoSinal } from './controlos';
 
 const PASSO = 0.05; // segundos: ao arrastar, os instantes ficam certos
 const acertar = t => Math.round(t / PASSO) * PASSO;
 const segundos = t => `${t.toFixed(1).replace('.', ',')} s`;
+const GRELHA = 'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2';
+
+function Faixa({ nome, inicio, fim, duracao, arrastar, onMudar, desativado }) {
+  const inicioPercentagem = 100 * inicio / duracao;
+  const fimPercentagem = 100 * fim / duracao;
+  return (
+    <div className={GRELHA}>
+      <span className="truncate pl-1.5 text-[11px] leading-6 text-cinza" title={nome}>{nome}</span>
+      <div data-regua className="relative my-px h-6 rounded bg-papel">
+        <div className="absolute inset-y-1.5 rounded-sm border border-acao/45 bg-acao/20"
+          style={{ left: `${inicioPercentagem}%`, right: `${100 - fimPercentagem}%` }} />
+        {['inicio', 'fim'].map(lado => {
+          const t = lado === 'inicio' ? inicio : fim;
+          const rotulo = `${lado === 'inicio' ? 'Início' : 'Fim'} de ${nome}`;
+          const esquerda = lado === 'inicio'
+            ? `clamp(0px, calc(${inicioPercentagem}% - 0.625rem), calc(100% - 2.5rem))`
+            : `clamp(1.25rem, max(calc(${fimPercentagem}% - 0.625rem), calc(${inicioPercentagem}% + 0.625rem)), calc(100% - 1.25rem))`;
+          return (
+            <button key={lado} type="button" aria-label={`${rotulo}, ${segundos(t)}`} title={`${rotulo} · ${segundos(t)}`}
+              disabled={desativado}
+              className="absolute inset-y-0 z-10 grid w-5 cursor-ew-resize touch-none place-items-center rounded focus-visible:outline-2 focus-visible:outline-acao disabled:cursor-default"
+              style={{ left: esquerda }}
+              onPointerDown={e => arrastar(e, (segundo, andou) => {
+                if (andou) onMudar(lado, acertar(segundo));
+              }, t)}
+              onKeyDown={e => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+                e.preventDefault();
+                const destinos = { ArrowLeft: t - 0.1, ArrowRight: t + 0.1, Home: 0, End: duracao };
+                onMudar(lado, acertar(Math.max(0, Math.min(duracao, destinos[e.key]))));
+              }}>
+              <span aria-hidden className="h-4 w-1.5 rounded-sm bg-acao shadow-sm" />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /** Marcas da régua, de 1 em 1 segundo ou mais espaçadas nos vídeos compridos */
 function marcas(duracao) {
@@ -28,13 +70,13 @@ function Linha({ id, nome, item: o, trilho, escolhido, noPonto, duracao, arrasta
   const sai = Math.min(o.sai ?? duracao, duracao);
   const daCamara = id === 'camara';
   return (
-    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2">
+    <div className={GRELHA}>
       <button type="button" onClick={() => onSelecionar(id)} title={nome}
         className={`my-px truncate rounded px-1.5 text-left text-xs leading-6 transition
           ${escolhido ? 'bg-acao/15 font-medium text-acao' : 'text-tinta-2 hover:bg-mosaico'}`}>
         {nome}
       </button>
-      <div className="relative my-px h-6 rounded bg-papel" onPointerDown={e => { onSelecionar(id); arrastar(e, t => onIr(acertar(t))); }}>
+      <div data-regua className="relative my-px h-6 rounded bg-papel" onPointerDown={e => { onSelecionar(id); arrastar(e, t => onIr(acertar(t))); }}>
         <div className={`absolute inset-y-1 rounded ${escolhido ? 'bg-acao/35' : 'bg-mosaico-2'}`}
           style={{ left: `${(Math.min(entra, duracao) / duracao) * 100}%`, right: `${100 - (sai / duracao) * 100}%` }}>
           {!trilho && !daCamara && escolhido && ['entra', 'sai'].map(lado => (
@@ -76,10 +118,9 @@ function Linha({ id, nome, item: o, trilho, escolhido, noPonto, duracao, arrasta
 }
 
 export default function LinhaDoTempo({
-  cena, nomes, selecao, onSelecionar, relogio, aTocar, onTocar, instante, onIr, onMudar, desativado,
+  cena, objetos, nomes, selecao, onSelecionar, relogio, aTocar, onTocar, instante, onIr, onMudar, onDuracao, desativado,
 }) {
   const { duracao } = cena;
-  const regua = useRef(null);
   const cursor = useRef(null);
   const mostrador = useRef(null);
 
@@ -96,33 +137,43 @@ export default function LinhaDoTempo({
   }, [relogio]);
 
   /** Segue o rato até o largar; `aoMexer` recebe o instante debaixo dele, e se o rato já andou desde que carregou */
-  function arrastar(e, aoMexer) {
+  function arrastar(e, aoMexer, valorInicial) {
     if (desativado || e.button > 0) return;
     e.preventDefault();
     e.stopPropagation();
     const alvo = e.currentTarget;
     alvo.setPointerCapture(e.pointerId);
-    const caixa = regua.current.getBoundingClientRect();
+    const caixa = alvo.closest('[data-regua]').getBoundingClientRect();
     const inicio = e.clientX;
     let andou = false;
     const mexer = ev => {
       andou ||= Math.abs(ev.clientX - inicio) > 3;
-      aoMexer(Math.min(duracao, Math.max(0, ((ev.clientX - caixa.left) / caixa.width) * duracao)), andou);
+      const segundo = valorInicial === undefined
+        ? (ev.clientX - caixa.left) / caixa.width * duracao
+        : valorInicial + (ev.clientX - inicio) / caixa.width * duracao;
+      aoMexer(Math.min(duracao, Math.max(0, segundo)), andou);
     };
     const largar = () => {
       alvo.removeEventListener('pointermove', mexer);
       alvo.removeEventListener('pointerup', largar);
       alvo.removeEventListener('pointercancel', largar);
+      alvo.removeEventListener('lostpointercapture', largar);
     };
     alvo.addEventListener('pointermove', mexer);
     alvo.addEventListener('pointerup', largar);
     alvo.addEventListener('pointercancel', largar);
+    alvo.addEventListener('lostpointercapture', largar);
     mexer(e.nativeEvent);
   }
 
   const item = itemDaCena(cena, selecao);
-  const indice = cena.estudio ? indiceNoInstante(pontosDoEstudio(cena, selecao), instante / duracao) : item ? pontoEm(item, instante) : -1;
-  const linhas = [{ id: 'camara', nome: 'Câmara', item: cena.camara }, ...cena.objetos.map(o => ({ id: o.id, nome: nomes[o.id], item: o }))];
+  const trilho = cena.estudio ? pontosDoEstudio(cena, selecao) : null;
+  const indice = trilho ? indiceNoInstante(trilho, instante / duracao) : item ? pontoEm(item, instante) : -1;
+  const linhas = [{ id: 'camara', nome: 'Câmara', item: cena.camara }, ...objetos.map(o => ({ id: o.id, nome: nomes[o.id], item: o }))];
+  const efeitos = cena.estudio ? [] : item?.movimentos ?? [];
+  const pontosLivres = cena.estudio ? [] : item?.pontos ?? [];
+  const podeEsticarPontos = pontosLivres.length >= 2 && pontosLivres[0].t < duracao;
+  const regras = selecao === 'camara' ? MOVIMENTOS_CAMARA : MOVIMENTOS;
 
   return (
     <div className="select-none rounded-xl border border-linha bg-superficie p-3">
@@ -133,9 +184,20 @@ export default function LinhaDoTempo({
             {aTocar ? <path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" /> : <path d="M3.5 1.8v12.4L14 8z" />}
           </svg>
         </BotaoSinal>
-        <span className="text-xs tabular-nums text-tinta-2">
-          <span ref={mostrador} className="inline-block min-w-11 font-medium text-tinta">0,0 s</span> de {segundos(duracao)}
-        </span>
+        <span ref={mostrador} className="inline-block min-w-11 text-xs font-medium tabular-nums text-tinta">0,0 s</span>
+        <label className="flex items-center gap-1 text-xs text-tinta-2">
+          <span>Vídeo</span>
+          <input key={duracao} aria-label="Duração do vídeo em segundos" type="number" defaultValue={duracao}
+            min={LIMITES.duracao.min} max={LIMITES.duracao.max} step={0.1} disabled={desativado}
+            className="h-8 w-16 rounded-lg border border-linha-2 bg-papel px-1.5 text-right tabular-nums"
+            onBlur={e => {
+              const campo = e.currentTarget;
+              if (Number.isFinite(campo.valueAsNumber)) onDuracao(campo.valueAsNumber);
+              campo.value = String(duracao);
+            }}
+            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          <span>s</span>
+        </label>
         <div className="ml-auto flex items-center gap-2">
           {indice >= 0 && !aTocar && (
             <button type="button" className="botao h-8 px-3 text-xs" disabled={desativado}
@@ -159,35 +221,60 @@ export default function LinhaDoTempo({
         </div>
       </div>
 
-      <div className="mt-2 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2">
-        <span />
-        <div ref={regua} role="slider" tabIndex={0} aria-label="Instante do vídeo" aria-valuemin={0} aria-valuemax={duracao} aria-valuenow={instante}
-          aria-valuetext={segundos(instante)}
-          className="relative h-5 cursor-ew-resize touch-none text-[10px] text-cinza focus-visible:outline-2 focus-visible:outline-acao"
-          onPointerDown={e => arrastar(e, t => onIr(acertar(t)))}
-          onKeyDown={e => {
-            const passo = { ArrowLeft: -0.1, ArrowRight: 0.1 }[e.key];
-            if (passo) { e.preventDefault(); onIr(Math.min(duracao, Math.max(0, relogio.current.t + passo))); }
-          }}>
-          {marcas(duracao).map(t => (
-            <span key={t} className="absolute top-0 border-l border-linha-2 pl-1 leading-4" style={{ left: `${(t / duracao) * 100}%` }}>{t}</span>
-          ))}
+      <div className="mt-2 max-h-45 overflow-y-auto overscroll-contain px-1">
+        <div className={GRELHA}>
+          <span />
+          <div data-regua role="slider" tabIndex={0} aria-label="Instante do vídeo" aria-valuemin={0} aria-valuemax={duracao} aria-valuenow={Math.min(instante, duracao)}
+            aria-valuetext={segundos(instante)}
+            className="relative h-5 cursor-ew-resize touch-none text-[10px] text-cinza focus-visible:outline-2 focus-visible:outline-acao"
+            onPointerDown={e => arrastar(e, t => onIr(acertar(t)))}
+            onKeyDown={e => {
+              const passo = { ArrowLeft: -0.1, ArrowRight: 0.1 }[e.key];
+              if (passo) { e.preventDefault(); onIr(Math.min(duracao, Math.max(0, relogio.current.t + passo))); }
+            }}>
+            {marcas(duracao).map(t => (
+              <span key={t} className="absolute top-0 border-l border-linha-2 pl-1 leading-4"
+                style={t === duracao ? { right: 0 } : { left: `${(t / duracao) * 100}%` }}>{t}</span>
+            ))}
+          </div>
         </div>
-
-        <div className="col-span-2 max-h-40 overflow-y-auto overflow-x-hidden">
           <div className="relative">
             {linhas.map(l => (
               <Linha key={l.id} {...l} escolhido={l.id === selecao} noPonto={l.id === selecao && !aTocar ? indice : -1} duracao={duracao}
                 trilho={cena.estudio ? pontosDoEstudio(cena, l.id) : null}
                 arrastar={arrastar} onSelecionar={onSelecionar} onIr={onIr} onMudar={onMudar} />
             ))}
+            {trilho?.length >= 2 && (
+              <Faixa nome={selecao === 'camara' ? 'Movimento da câmara' : 'Movimento do objeto'}
+                inicio={trilho[0].t * duracao} fim={trilho.at(-1).t * duracao} duracao={duracao}
+                arrastar={arrastar} desativado={desativado}
+                onMudar={(lado, t) => onMudar(c => mudarPontosDoEstudio(c, selecao,
+                  pontos => redimensionarTrilho(pontos, lado, t / duracao, PASSO / duracao)), `intervalo-${selecao}-${lado}`)} />
+            )}
+            {podeEsticarPontos && (
+              <Faixa nome={selecao === 'camara' ? 'Pontos da câmara' : 'Pontos do objeto'}
+                inicio={pontosLivres[0].t} fim={Math.min(duracao, pontosLivres.at(-1).t)} duracao={duracao}
+                arrastar={arrastar} desativado={desativado}
+                onMudar={(lado, t) => onMudar(c => mudarItem(c, selecao, o => ({
+                  ...o, pontos: redimensionarTrilho(o.pontos, lado, t, PASSO, duracao),
+                })), `intervalo-${selecao}-${lado}`)} />
+            )}
+            {efeitos.map((m, i) => (
+              <Faixa key={i} nome={regras.find(r => r.tipo === m.tipo)?.rotulo ?? m.tipo}
+                {...intervaloDoMovimento(m, duracao)} duracao={duracao} arrastar={arrastar} desativado={desativado}
+                onMudar={(lado, t) => onMudar(c => mudarItem(c, selecao, o => ({
+                  ...o, movimentos: o.movimentos.map((mov, j) => j === i ? mudarLimiteDoMovimento(mov, lado, t, duracao) : mov),
+                })), `efeito-${selecao}-${i}-${lado}`)} />
+            ))}
             {/* O cursor, por cima das linhas todas */}
             <div className="pointer-events-none absolute inset-y-0 left-28 right-0">
               <div ref={cursor} className="absolute inset-y-0 w-px bg-ecgm-r" />
             </div>
           </div>
-        </div>
       </div>
+      {(trilho?.length >= 2 || podeEsticarPontos || efeitos.length > 0) && (
+        <p className="mt-1 px-1 text-[11px] text-cinza">Arrasta as pontas da barra para ajustar o início e o fim.</p>
+      )}
     </div>
   );
 }

@@ -1,26 +1,28 @@
+import { progressoDaTransicao, transicaoValida } from './transicoes.js';
+
 const LIMITE_PONTOS = 150;
 const DISTANCIA_PONTO = 0.002;
 
-function trilho(campo, rotulo, min, max, unidade, base = 0) {
-  return { campo, rotulo, min, max, passo: 1, unidade, base };
+function trilho(campo, rotulo, min, max, unidade, base = 0, limites = [min, max]) {
+  return { campo, rotulo, min: limites[0], max: limites[1], uso: [min, max], passo: 1, unidade, base };
 }
 
 export const TRILHOS = {
   camara: [
-    trilho('azimute', 'Azimute', -45, 45, '°'),
-    trilho('elevacao', 'Elevação', -25, 40, '°'),
-    trilho('zoom', 'Zoom', 60, 160, '%', 100),
-    trilho('x', 'Desvio horizontal', -40, 40, '%'),
-    trilho('y', 'Desvio vertical', -40, 40, '%'),
+    trilho('azimute', 'Azimute', -45, 45, '°', 0, [-7200, 7200]),
+    trilho('elevacao', 'Elevação', -25, 40, '°', 0, [-89, 85]),
+    trilho('zoom', 'Zoom', 60, 160, '%', 100, [16, 1000]),
+    trilho('x', 'Desvio horizontal', -40, 40, '%', 0, [-400, 400]),
+    trilho('y', 'Desvio vertical', -40, 40, '%', 0, [-400, 400]),
   ],
   objeto: [
-    trilho('rotacaoY', 'Rotação', -720, 720, '°'),
-    trilho('rotacaoX', 'Inclinação', -180, 180, '°'),
-    trilho('rotacaoZ', 'Giro lateral', -180, 180, '°'),
-    trilho('escala', 'Escala', 20, 180, '%', 100),
-    trilho('x', 'Horizontal', -100, 100, '%'),
-    trilho('y', 'Elevar', 0, 150, '%'),
-    trilho('z', 'Profundidade', -100, 100, '%'),
+    trilho('rotacaoY', 'Rotação', -720, 720, '°', 0, [-7200, 7200]),
+    trilho('rotacaoX', 'Inclinação', -180, 180, '°', 0, [-7200, 7200]),
+    trilho('rotacaoZ', 'Giro lateral', -180, 180, '°', 0, [-7200, 7200]),
+    trilho('escala', 'Escala', 20, 180, '%', 100, [0, 2000]),
+    trilho('x', 'Horizontal', -100, 100, '%', 0, [-400, 400]),
+    trilho('y', 'Elevar', 0, 150, '%', 0, [-400, 400]),
+    trilho('z', 'Profundidade', -100, 100, '%', 0, [-1200, 140]),
   ],
 };
 
@@ -42,7 +44,9 @@ function normalizarPontos(trilhos, entrada) {
     if (!registo(ponto) || !Number.isFinite(ponto.t)) continue;
     if (!trilhos.some(({ campo }) => Number.isFinite(ponto[campo]))) continue;
     const t = tempo(ponto.t);
-    pontos.set(t, { t, ...valoresDosTrilhos(trilhos, ponto) });
+    pontos.set(t, { t, ...valoresDosTrilhos(trilhos, ponto),
+      ...(transicaoValida(ponto.transicao) && { transicao: ponto.transicao }),
+    });
     if (pontos.size === LIMITE_PONTOS) break;
   }
   return [...pontos.values()].sort((a, b) => a.t - b.t);
@@ -127,6 +131,7 @@ export function copiarTrilho(animacao, tipo) {
 export function movimentoEscolhido(tipo, pontos, estudio) {
   return presetsDoEstudio(tipo, estudio).find(p => p.pontos.length === pontos.length &&
     p.pontos.every((origem, i) => origem.t === pontos[i].t &&
+      origem.transicao === pontos[i].transicao &&
       TRILHOS[tipo].every(({ campo }) => origem[campo] === pontos[i][campo])));
 }
 
@@ -142,7 +147,29 @@ export function moverInstante(pontos, indice, t) {
   return pontos.map((p, i) => i === indice ? { ...p, t: limitar(t, inicio, fim) } : p);
 }
 
-export const indiceNoInstante = (pontos, t) => pontos.findIndex(p => Math.abs(p.t - t) <= DISTANCIA_PONTO + Number.EPSILON);
+export function redimensionarTrilho(pontos, lado, t, margem, limite = 1) {
+  if (pontos.length < 2) return pontos;
+  const primeiro = pontos[0].t;
+  const ultimo = pontos.at(-1).t;
+  if (ultimo <= primeiro) return pontos;
+  const minimo = Math.min(margem, ultimo - primeiro);
+  const inicio = lado === 'inicio' ? limitar(t, 0, Math.min(ultimo, limite) - minimo) : primeiro;
+  const fim = lado === 'fim' ? limitar(t, Math.min(primeiro + minimo, limite), limite) : ultimo;
+  if (fim <= inicio) return pontos;
+  return pontos.map(p => ({ ...p, t: inicio + (p.t - primeiro) * (fim - inicio) / (ultimo - primeiro) }));
+}
+
+export function indiceNoInstante(pontos, t) {
+  let indice = -1;
+  let distancia = DISTANCIA_PONTO + Number.EPSILON;
+  for (const [i, p] of pontos.entries()) {
+    const diferenca = Math.abs(p.t - t);
+    if (diferenca > distancia) continue;
+    indice = i;
+    distancia = diferenca;
+  }
+  return indice;
+}
 
 export function valorNoInstante(tipo, pontos, t) {
   const trilhos = TRILHOS[tipo];
@@ -158,7 +185,7 @@ export function valorNoInstante(tipo, pontos, t) {
   }
 
   const fracao = (instante - anterior.t) / (seguinte.t - anterior.t);
-  const mistura = fracao * fracao * (3 - 2 * fracao);
+  const mistura = seguinte.transicao ? progressoDaTransicao(seguinte.transicao, fracao) : fracao * fracao * (3 - 2 * fracao);
   const inicio = valoresDosTrilhos(trilhos, anterior);
   const fim = valoresDosTrilhos(trilhos, seguinte);
   return Object.fromEntries(trilhos.map(({ campo }) => [
@@ -171,8 +198,10 @@ export function marcarPonto(tipo, pontos, t, valores) {
   const instante = tempo(t);
   const existentes = normalizarPontos(trilhos, pontos);
   const anteriores = valorNoInstante(tipo, existentes, instante);
-  const restantes = existentes.filter(ponto => Math.abs(ponto.t - instante) > DISTANCIA_PONTO + Number.EPSILON);
-  const ponto = { t: instante, ...valoresDosTrilhos(trilhos, valores, anteriores) };
+  const indice = indiceNoInstante(existentes, instante);
+  const restantes = existentes.filter((_, i) => i !== indice);
+  const transicao = existentes[indice]?.transicao;
+  const ponto = { t: instante, ...valoresDosTrilhos(trilhos, valores, anteriores), ...(transicao && { transicao }) };
   return [...restantes.slice(0, LIMITE_PONTOS - 1), ponto].sort((a, b) => a.t - b.t);
 }
 

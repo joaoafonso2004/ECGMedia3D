@@ -11,7 +11,7 @@ import {
   ALTURA_CENA, CAMARA_INICIAL, CANAIS, CENA_INICIAL, DISTANCIA, LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, comChao, separaPecas,
   estadoDaCamara, estadoDoObjeto, marcarPonto, moverPonto, mudarItem, mudarValores, normalizarAmbiente, normalizarCamara, normalizarCena,
   normalizarEstudio, normalizarMovimento, normalizarObjeto, normalizarVideo, novoObjeto, pontoEm, proximoId, tamanhoDoModelo, tirarPonto,
-  unidadesPorPixel, mudarPontosDoEstudio, pontosDoEstudio,
+  unidadesPorPixel, mudarLimiteDoMovimento, mudarPontosDoEstudio, pontosDoEstudio,
 } from '../src/lib/cenaVideo.js';
 import {
   CENAS_PRONTAS, MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comCenaPronta, comMovimentoPronto, semCenaPronta,
@@ -29,6 +29,15 @@ describe('Cena: movimentos que se repetem', () => {
     assert.deepEqual(em(o, 0), em(o, 5));
     assert.equal(em(o, 3).x, 2);
     assert.equal(em(o, 3).escala, 1.5);
+  });
+
+  it('encurta e estende cada efeito pelas pontas sem alterar a sua velocidade', () => {
+    const rodar = normalizarMovimento({ tipo: 'rodar', velocidade: 2, inicio: 1 });
+    const curto = mudarLimiteDoMovimento(rodar, 'fim', 4, 8);
+    assert.deepEqual(curto, { ...rodar, fim: 4 });
+    assert.equal(mudarLimiteDoMovimento(curto, 'inicio', 7, 8).inicio, 3.95);
+    assert.equal(mudarLimiteDoMovimento(curto, 'fim', 0, 8).fim, 1.05);
+    assert.deepEqual(mudarLimiteDoMovimento(curto, 'fim', 8, 8), rodar);
   });
 
   it('juntam-se todos: rodar, flutuar e pulsar ao mesmo tempo', () => {
@@ -371,13 +380,13 @@ describe('Cena: pontos de partida', () => {
 
   it('cada cena pronta é um estúdio com o modelo da pessoa, e mantém o formato', () => {
     assert.ok(CENAS_PRONTAS.length >= 6);
-    for (const { valor, duracao } of CENAS_PRONTAS) {
-      const nova = comCenaPronta(cena, valor, { selecao: 'o1', biblioteca: BIBLIOTECA });
+    for (const { valor } of CENAS_PRONTAS) {
+      const nova = comCenaPronta({ ...cena, duracao: 7 }, valor, { selecao: 'o1', biblioteca: BIBLIOTECA });
       assert.equal(nova.formato, '9:16');
-      assert.equal(nova.duracao, duracao);
+      assert.equal(nova.duracao, 7);
       assert.equal(nova.estudio.id, valor);
-      assert.deepEqual(nova.objetos.map(o => [o.id, o.fonte.id]), [['o1', 7]], 'só o modelo fica, já sem movimento');
-      assert.equal(nova.objetos[0].x, 0);
+      assert.deepEqual(nova.objetos, cena.objetos);
+      assert.equal(nova.estudio.estilo.animacao.objeto[0].escala, 150);
     }
     const vazia = comCenaPronta(CENA_INICIAL, 'foco', { biblioteca: BIBLIOTECA });
     assert.equal(vazia.objetos[0].fonte.id, 7, 'sem modelo na cena, usa o primeiro da biblioteca');
@@ -387,7 +396,7 @@ describe('Cena: pontos de partida', () => {
     const cor = comCenaPronta(cena, 'cor');
     const salva = { ...cor, estudio: normalizarEstudio({ ...cor.estudio, cor: 'salva', texto: '  Olá  ' }) };
     const post = comCenaPronta(salva, 'post');
-    assert.deepEqual(post.estudio, { id: 'post', cor: 'salva', nome: '', texto: 'Olá' });
+    assert.deepEqual(post.estudio, { ...salva.estudio, id: 'post' });
     const livre = semCenaPronta(post);
     assert.equal(livre.estudio, null);
     assert.deepEqual(livre.objetos, post.objetos);
@@ -433,6 +442,23 @@ describe('Cena: pontos de partida', () => {
     assert.equal(trilhos.instanteCamara, 0.3);
     assert.deepEqual(trilhos.camara.map(p => p.zoom), [100, 124]);
     assert.deepEqual(trilhos.objeto.map(p => p.rotacaoY), [0, 360]);
+  });
+
+  it('adapta o movimento da cena livre ao estúdio e guarda os objetos e a câmara originais', () => {
+    const camara = normalizarCamara({ pontos: [{ t: 0, angulo: -60 }, { t: 4, angulo: 100, transicao: 'linear' }] });
+    const modelo = objeto({ movimentos: [{ tipo: 'rodar', velocidade: 1.5, fim: 5 }] });
+    const texto = novoObjeto({ tipo: 'texto', texto: 'Título' }, 'o2');
+    const livre = { ...CENA_INICIAL, camara, objetos: [modelo, texto], duracao: 7 };
+    const pronta = normalizarCena(JSON.parse(JSON.stringify(comCenaPronta(livre, 'escuro'))));
+    assert.equal(pronta.duracao, 7);
+    assert.deepEqual(pronta.objetos, livre.objetos);
+    assert.deepEqual(pronta.camara, camara);
+    assert.deepEqual(pontosDoEstudio(pronta, 'camara').map(p => [p.t, p.azimute, p.transicao]), [
+      [0, -60, 'suave'], [4 / 7, 100, 'linear'],
+    ]);
+    perto(pontosDoEstudio(pronta, modelo.id).at(-1).t, 5 / 7);
+    assert.equal(pontosDoEstudio(pronta, modelo.id).at(-1).rotacaoY, 675);
+    assert.deepEqual(semCenaPronta(pronta).objetos, livre.objetos);
   });
 
   it('mantém o conteúdo do post separado do título do vídeo e limita o subtítulo', () => {

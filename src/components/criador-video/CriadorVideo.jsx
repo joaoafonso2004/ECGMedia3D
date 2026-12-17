@@ -23,7 +23,7 @@ import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem, modelosSemRepetidos, procurarModelos } from '@/lib/modelos3d';
 import { osMeus } from '@/lib/terminologia';
 import {
-  CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, itemDaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, novoObjeto, proximoId,
+  CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, itemDaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, normalizarVideo, novoObjeto, proximoId,
   valoresDosPontos,
 } from '@/lib/cenaVideo';
 import { CENAS_PRONTAS, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
@@ -92,6 +92,8 @@ export default function CriadorVideo() {
   const [ferramenta, setFerramenta] = useState('mover');
 
   const item = itemDaCena(cena, selecao);
+  const principal = cena.objetos.find(o => o.tipo === 'modelo');
+  const objetosVisiveis = cena.estudio ? (principal ? [principal] : []) : cena.objetos;
   const mudarEste = (mudanca, chave) => mudar(c => mudarItem(c, selecao, mudanca), chave ? `${selecao}-${chave}` : null);
 
   function selecionar(id) {
@@ -137,10 +139,13 @@ export default function CriadorVideo() {
   const [abertos, setAbertos] = useState({});
   const onPronto = useCallback((url, clipes) => setAbertos(a => ({ ...a, [url]: clipes })), []);
   const onErro = useCallback(url => url && setAbertos(a => ({ ...a, [url]: 'erro' })), []);
-  const urlsDaCena = cena.objetos.filter(o => o.tipo === 'modelo').map(o => modelos(o.fonte)?.url ?? null);
+  const urlsDaCena = objetosVisiveis.filter(o => o.tipo === 'modelo').map(o => modelos(o.fonte)?.url ?? null);
   const aCarregar = biblioteca === null || urlsDaCena.some(u => u && !abertos[u]);
-  const comErro = cena.objetos.filter((o, i) => o.tipo === 'modelo' && (urlsDaCena[cena.objetos.slice(0, i).filter(x => x.tipo === 'modelo').length] === null
-    || abertos[modelos(o.fonte)?.url] === 'erro'));
+  const comErro = objetosVisiveis.filter(o => {
+    if (o.tipo !== 'modelo') return false;
+    const url = modelos(o.fonte)?.url;
+    return !url || abertos[url] === 'erro';
+  });
   const clipesDe = o => {
     const c = o?.tipo === 'modelo' ? abertos[modelos(o.fonte)?.url] : null;
     return Array.isArray(c) ? c : [];
@@ -239,7 +244,8 @@ export default function CriadorVideo() {
   const relogio = useRef(null);
   relogio.current ??= novoRelogio(CENA_INICIAL.duracao);
   const [aTocar, setATocar] = useState(true);
-  const [instante, setInstante] = useState(0); // o instante em que a pré-visualização está parada
+  const [instanteParado, setInstante] = useState(0);
+  const instante = Math.min(instanteParado, cena.duracao);
 
   const [som, setSom] = useState(null); // { buffer, nome } do ficheiro de som
   const [erroSom, setErroSom] = useState(null);
@@ -284,6 +290,14 @@ export default function CriadorVideo() {
   function parar() {
     if (aTocar) tocar(false);
     return relogio.current.t;
+  }
+  function mudarDuracao(segundos) {
+    const { duracao } = normalizarVideo({ duracao: segundos });
+    if (duracao === undefined || duracao === cena.duracao) return;
+    const r = relogio.current;
+    r.t = Math.min(r.t, duracao);
+    setInstante(r.t);
+    mudar(c => ({ ...c, duracao }), 'duracao');
   }
   useEffect(() => {
     const r = relogio.current;
@@ -359,7 +373,6 @@ export default function CriadorVideo() {
   const controlo = useRef(null);
   const [gravacao, setGravacao] = useState({ estado: 'parado' });
   const aGravar = gravacao.estado === 'a-gravar';
-  const principal = cena.objetos.find(o => o.tipo === 'modelo');
   const modeloDoEstudio = cena.estudio && principal ? modelos(principal.fonte) : null;
   const mudarEstudio = (valores, chave) => mudar(c => ({ ...c, estudio: normalizarEstudio({ ...c.estudio, ...valores }) }), chave);
   // Ao escrever, mantém o espaço no fim da última palavra até à próxima tecla.
@@ -514,10 +527,10 @@ export default function CriadorVideo() {
         </label>
       </Cabecalho>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
         {/* Pré-visualização, linha do tempo e gravação */}
         <div ref={caixa} className="min-w-0">
-          <div className="space-y-3 lg:sticky lg:top-4">
+          <div className="space-y-3">
             <div
               className={`relative mx-auto overflow-hidden rounded-xl border border-linha bg-mosaico ${aGravar ? '' : 'cursor-grab active:cursor-grabbing'}`}
               style={{ width: previa.largura, height: previa.altura, touchAction: 'none' }}
@@ -535,7 +548,7 @@ export default function CriadorVideo() {
                 <Cena cena={cena} fundo={fundo} modelos={modelos} som={musica?.forca ?? null} relogio={relogio} selecao={selecao}
                   onAgarrar={onAgarrar} onCriada={onCriada} onPronto={onPronto} onErro={onErro} />
               ))}
-              {(aCarregar || comErro.length > 0 || !cena.objetos.length) && !aGravar && (
+              {(aCarregar || comErro.length > 0 || !objetosVisiveis.length) && !aGravar && (
                 <p className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit max-w-[90%] rounded-lg bg-black/60 px-3 py-2 text-center text-sm text-white">
                   {aCarregar ? 'A carregar os modelos 3D…'
                     : comErro.length ? `Não foi possível abrir: ${comErro.map(nomeDe).join(', ')}.`
@@ -554,7 +567,7 @@ export default function CriadorVideo() {
             </div>
 
             {cena.estudio ? (
-              <p className="text-xs text-cinza">Escolhe um preset em «Editar movimento 3D» e arrasta os losangos para ajustar o tempo.</p>
+              <p className="text-xs text-cinza">Os losangos ajustam o instante de cada ponto. As pontas da barra ajustam a duração do movimento.</p>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="w-64 max-w-full"><Opcoes rotulo="O que fazer ao arrastar um objeto" valor={ferramenta} opcoes={FERRAMENTAS} onChange={setFerramenta} desativado={aGravar} /></div>
@@ -564,7 +577,8 @@ export default function CriadorVideo() {
 
             <LinhaDoTempo
               cena={cena}
-              nomes={Object.fromEntries(cena.objetos.map(o => [o.id, nomeDe(o)]))}
+              objetos={objetosVisiveis}
+              nomes={Object.fromEntries(objetosVisiveis.map(o => [o.id, nomeDe(o)]))}
               selecao={selecao}
               onSelecionar={selecionar}
               relogio={relogio}
@@ -573,6 +587,7 @@ export default function CriadorVideo() {
               instante={instante}
               onIr={ir}
               onMudar={mudar}
+              onDuracao={mudarDuracao}
               desativado={aGravar}
             />
 
@@ -588,7 +603,7 @@ export default function CriadorVideo() {
                 ) : (
                   <>
                     <button type="button" className="botao disabled:opacity-50" onClick={onFotografar} disabled={aCarregar} title="Guarda a imagem deste instante (PNG)">Só uma imagem</button>
-                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || !cena.objetos.length}>Gravar e descarregar</button>
+                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || !objetosVisiveis.length}>Gravar e descarregar</button>
                   </>
                 )}
               </div>
@@ -622,7 +637,8 @@ export default function CriadorVideo() {
         </div>
 
         {/* Campos */}
-        <div className="min-w-0 space-y-4">
+        <aside aria-label="Definições do criador" tabIndex={0}
+          className="max-h-[70dvh] min-w-0 space-y-4 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]">
           {aviso && (
             <p role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-ecgm-r/40 bg-superficie p-3 text-sm text-tinta-2">
               {aviso}
@@ -659,7 +675,8 @@ export default function CriadorVideo() {
               <Seccao titulo="Cenas prontas">
                 <Fichas rotulo="Cenas prontas" opcoes={CENAS_PRONTAS} valor={cena.estudio?.id ?? null} desativado={aGravar || aCarregar}
                   onChange={v => {
-                    const nova = comCenaPronta(cena, v, { selecao, biblioteca: biblioteca ?? [] });
+                    if (v === cena.estudio?.id) return;
+                    const nova = comCenaPronta(cena, v, { selecao, biblioteca: biblioteca ?? [], som: musica?.forca });
                     if (nova === cena) {
                       setAviso('Junta primeiro um modelo 3D: as cenas prontas são feitas à volta dele.');
                       return;
@@ -669,7 +686,7 @@ export default function CriadorVideo() {
                     relogio.current.t = 0;
                     tocar(true);
                   }} />
-                <p className="text-xs text-cinza">Estúdios com luz e câmara de cinema, feitos à volta do modelo escolhido. Trocam o que está na cena; o Anular traz tudo de volta.</p>
+                <p className="text-xs text-cinza">O estúdio usa o modelo escolhido e adapta os teus movimentos. Os outros objetos ficam disponíveis em «Voltar à cena livre».</p>
                 {luz && (
                   <fieldset className="space-y-2" disabled={aGravar}>
                     <legend className="text-sm font-medium">Luz</legend>
@@ -796,9 +813,9 @@ export default function CriadorVideo() {
             <PainelCenario cena={cena} onMudar={mudar} tipoFundo={tipoFundo} onTipoFundo={setTipoFundo} media={mediaAtiva} onFicheiroFundo={escolherFundo} desativado={aGravar} />
           )}
           {separador === 'video' && (
-            <PainelVideo cena={cena} onMudar={mudar} saida={saida} sugestaoTitulo={sugestaoTitulo} nomeDoSom={som?.nome} onFicheiroSom={escolherSom} erroSom={erroSom} desativado={aGravar} />
+            <PainelVideo cena={cena} onMudar={mudar} onDuracao={mudarDuracao} saida={saida} sugestaoTitulo={sugestaoTitulo} nomeDoSom={som?.nome} onFicheiroSom={escolherSom} erroSom={erroSom} desativado={aGravar} />
           )}
-        </div>
+        </aside>
       </div>
     </Pagina>
   );
