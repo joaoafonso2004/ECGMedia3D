@@ -9,10 +9,10 @@
 
 import { useEffect, useRef } from 'react';
 import {
-  LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, intervaloDoMovimento, itemDaCena, marcarPonto, moverPonto, mudarItem,
+  LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, intervaloDoMovimento, itemDaCena, marcarPontoNaCena, moverPonto, mudarItem,
   mudarLimiteDoMovimento, mudarPontosDoEstudio, pontoEm, pontosDoEstudio, tirarPonto,
 } from '@/lib/cenaVideo';
-import { indiceNoInstante, marcarPonto as marcarNoEstudio, moverInstante, redimensionarTrilho } from '@/lib/estudios/movimento';
+import { indiceNoInstante, moverInstante, redimensionarTrilho } from '@/lib/estudios/movimento';
 import { BotaoSinal } from './controlos';
 
 const PASSO = 0.05; // segundos: ao arrastar, os instantes ficam certos
@@ -212,9 +212,7 @@ export default function LinhaDoTempo({
             onClick={() => {
               const t = relogio.current.t;
               onIr(t);
-              onMudar(c => c.estudio
-                ? mudarPontosDoEstudio(c, selecao, (pontos, tipo) => marcarNoEstudio(tipo, pontos, t / duracao))
-                : mudarItem(c, selecao, o => marcarPonto(o, t)));
+              onMudar(c => marcarPontoNaCena(c, selecao, t));
             }}>
             <span aria-hidden className="size-2 rotate-45 bg-acao" /> Marcar ponto
           </button>

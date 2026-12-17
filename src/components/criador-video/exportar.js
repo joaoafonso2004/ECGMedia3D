@@ -62,13 +62,14 @@ async function desenhar({ get, relogio, video, largura, altura }, t) {
   get().advance(t);
 }
 
-/** A faixa de som, ou null se não houver música ou o browser não a conseguir gravar */
+/** A faixa de som, ou null se o vídeo não tiver música. */
 async function faixaDeSom(som, ficheiro) {
   if (!som) return null;
   const codec = await getFirstEncodableAudioCodec(CODECS_SOM[ficheiro], {
     numberOfChannels: som.numberOfChannels, sampleRate: som.sampleRate,
   });
-  return codec ? new AudioBufferSource({ codec, quality: QUALITY_HIGH }) : null;
+  if (!codec) throw new Error(`Este navegador não consegue gravar som em ${ficheiro.toUpperCase()}. Experimenta ${ficheiro === 'mp4' ? 'WebM' : 'MP4'}.`);
+  return new AudioBufferSource({ codec, quality: QUALITY_HIGH });
 }
 
 async function gravarVideo(args) {

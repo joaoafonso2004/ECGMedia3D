@@ -176,6 +176,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
   const origem = ctrl.position.clone();
   const piso = estudio === 'post' ? -1.35 : origem.y - m.altura / 2;
   let animacao;
+  let dancar = false;
   let direcao = null;
 
   function curva(i) {
@@ -184,7 +185,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
   }
 
   /** Reconstitui a pose antes de aplicar os dois trilhos independentes. */
-  function posar(q, medirLuz = false) {
+  function posar(q, medirLuz = false, batida = 0) {
     const i = Math.min(Math.max(q, 1), QUADROS) - 1;
     const t = i / (QUADROS - 1);
     const a = medirLuz ? undefined : animacao;
@@ -203,7 +204,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
       q: i + 1, cena: curva(i), qObjeto: io + 1, qCamara: ic + 1,
     });
     if (!medirLuz) {
-      ajustarObjeto(modelo, a?.objeto, t, est.alvo);
+      ajustarObjeto(modelo, a?.objeto, t, est.alvo, dancar ? batida : 0);
       ajustarCamara(camera, centro, a?.camara, t, piso);
       acabamento.preparar(camera, modelo, centro, t, ic / (QUADROS - 1));
     }
@@ -229,14 +230,14 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
   return {
     camera,
     /** Desenha o quadro q (de 1 a 150; pode ter casas decimais) */
-    desenhar(q) {
+    desenhar(q, batida = 0) {
       acertarTamanho();
       const tempos = gravar ? subquadros(q) : [q];
       desfoque.uniforms.pesoQuadro.value = 1 / tempos.length;
       const limpar = renderer.autoClear;
       try {
         for (const [i, tempo] of tempos.entries()) {
-          posar(tempo);
+          posar(tempo, false, batida);
           const profundidade = composer.readBuffer.depthTexture;
           composer.render(0);
           desfoque.preparar(modelo.ctrl, profundidade, previa && !gravar);
@@ -255,7 +256,10 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
     },
     mudar(opcoes = {}) {
       const { cor, post, luz } = opcoes;
-      if ('estilo' in opcoes) animacao = acabamento.mudar(opcoes.estilo);
+      if ('estilo' in opcoes) {
+        animacao = acabamento.mudar(opcoes.estilo);
+        dancar = opcoes.estilo?.dancar === true;
+      }
       if ('gravar' in opcoes) gravar = opcoes.gravar;
       if (cor) montado.mudarCor?.(cor);
       if (post) montado.mudarPost?.(post);

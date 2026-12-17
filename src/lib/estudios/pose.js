@@ -4,10 +4,10 @@ import { valorNoInstante } from './movimento.js';
 const rad = THREE.MathUtils.degToRad;
 
 /** Os ajustes são relativos à pose do estúdio e nunca à imagem anterior. */
-export function ajustarObjeto({ ctrl, m }, pontos, t, unidade) {
-  if (!pontos?.length) return;
+export function ajustarObjeto({ ctrl, m }, pontos, t, unidade, batida = 0) {
+  if (!pontos?.length && !batida) return;
   const p = valorNoInstante('objeto', pontos, t);
-  const escala = p.escala / 100;
+  const escala = p.escala / 100 * (1 + batida * 0.12);
   const rotacao = new THREE.Euler(rad(p.rotacaoX), rad(p.rotacaoY), rad(p.rotacaoZ), 'YXZ');
   ctrl.quaternion.premultiply(new THREE.Quaternion().setFromEuler(rotacao));
   ctrl.scale.multiplyScalar(escala);
@@ -16,7 +16,7 @@ export function ajustarObjeto({ ctrl, m }, pontos, t, unidade) {
   const altura = Math.abs(eixo.x) * m.largura + Math.abs(eixo.y) * m.altura + Math.abs(eixo.z) * m.fundo;
   const apoio = (p.rotacaoX || p.rotacaoZ) ? altura : m.altura;
   ctrl.position.x += unidade * p.x / 100;
-  ctrl.position.y += (apoio * escala - m.altura) / 2 + unidade * p.y / 100;
+  ctrl.position.y += (apoio * escala - m.altura) / 2 + unidade * (p.y / 100 + batida * 0.045);
   ctrl.position.z += unidade * p.z / 100;
 }
 

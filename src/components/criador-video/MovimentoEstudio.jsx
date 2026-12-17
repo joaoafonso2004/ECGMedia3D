@@ -164,6 +164,13 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
             <button type="button" className={BOTAO} disabled={desativado || (!animacao[fixar] && pontos.length === 0)}
               onClick={() => mudar({ [tipo]: [], [fixar]: false })}>Repor movimento</button>
           </div>
+          {tipo === 'objeto' && (
+            <label className="flex items-center gap-2 text-xs font-medium text-tinta-2">
+              <input type="checkbox" className="accent-acao" checked={estilo?.dancar === true} disabled={desativado}
+                onChange={e => onMudar({ ...estilo, dancar: e.target.checked })} />
+              Dançar com a música
+            </label>
+          )}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
             {TRILHOS[tipo].map(({ campo, rotulo, min, max, uso, passo, unidade, base }) => (
               <Deslizador key={campo} rotulo={rotulo} valor={atual[campo] ?? base} uso={uso} min={min} max={max} passo={passo} unidade={unidade}

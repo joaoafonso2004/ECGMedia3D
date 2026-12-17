@@ -4,6 +4,7 @@
 
 import { CHAOS, LIMITES, LUZES, MUSICAS, PARTICULAS, CANAIS, comChao, normalizarAmbiente, normalizarVideo } from '@/lib/cenaVideo';
 import { FICHEIROS, FORMATOS, FPS_POSSIVEIS, RESOLUCOES } from '@/lib/criadorVideo';
+import { intervaloDaMusica } from '@/lib/excertoMusica';
 import { Campo, inputCls } from '@/components/tipos/ui';
 import { Cor, Deslizador, Escolha, Fichas, Opcoes, Seccao, ficheiroCls } from './controlos';
 
@@ -58,7 +59,35 @@ export function PainelCenario({ cena, onMudar, tipoFundo, onTipoFundo, media, on
   );
 }
 
-export function PainelVideo({ cena, onMudar, onDuracao, saida, sugestaoTitulo, nomeDoSom, onFicheiroSom, erroSom, desativado }) {
+function Excerto({ cena, som, onMudar, onOuvir, desativado, aPreparar }) {
+  const total = som.buffer.duration;
+  const { inicio, fim, duracao, minimo } = intervaloDaMusica(cena.musicaInicio, cena.musicaFim, total);
+  const segundos = n => `${n.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} s`;
+  return (
+    <div className="space-y-3 rounded-lg border border-linha bg-papel p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <p className="font-medium text-tinta">Excerto da música</p>
+        <p className="tabular-nums text-cinza">{segundos(duracao)} de {segundos(total)}</p>
+      </div>
+      <div aria-hidden className="relative h-2 rounded-full bg-mosaico-2">
+        <div className="absolute inset-y-0 rounded-full bg-acao"
+          style={{ left: `${100 * inicio / total}%`, right: `${100 * (1 - fim / total)}%` }} />
+      </div>
+      <Deslizador rotulo="Início do excerto" valor={inicio} uso={[0, Math.max(0, fim - minimo)]} unidade="s" passo={0.01}
+        onChange={v => onMudar(c => ({ ...c, musicaInicio: v }), 'musica-inicio')} desativado={desativado || total <= minimo} />
+      <Deslizador rotulo="Fim do excerto" valor={fim} uso={[Math.min(total, inicio + minimo), total]} unidade="s" passo={0.01}
+        onChange={v => onMudar(c => ({ ...c, musicaFim: v >= total - 0.01 ? null : v }), 'musica-fim')} desativado={desativado || total <= minimo} />
+      <label className="flex items-start gap-2 text-xs text-tinta-2">
+        <input type="checkbox" className="accent-acao" checked={cena.musicaRepete} disabled={desativado}
+          onChange={e => onMudar(c => ({ ...c, musicaRepete: e.target.checked }))} />
+        Repetir o excerto até ao fim do vídeo
+      </label>
+      <button type="button" className="botao h-8 px-3 text-xs" onClick={onOuvir} disabled={desativado || aPreparar}>Ouvir desde o início do vídeo</button>
+    </div>
+  );
+}
+
+export function PainelVideo({ cena, onMudar, onDuracao, saida, sugestaoTitulo, som, onFicheiroSom, onOuvir, aPreparar, aAbrirSom, erroSom, desativado }) {
   const mudar = (campo, valor, chave) => onMudar(c => ({ ...c, ...normalizarVideo({ [campo]: valor }) }), chave);
   const gif = cena.ficheiro === 'gif';
   return (
@@ -76,17 +105,25 @@ export function PainelVideo({ cena, onMudar, onDuracao, saida, sugestaoTitulo, n
       <Seccao titulo="Música">
         <Fichas rotulo="Música" opcoes={MUSICAS} valor={cena.musica} onChange={v => mudar('musica', v)} desativado={desativado} />
         {cena.musica === 'ficheiro' && (
-          <Campo rotulo="Ficheiro de som (MP3, WAV, M4A)" htmlFor="criador-som" ajuda={nomeDoSom ? `${nomeDoSom} · se for mais curto do que o vídeo, repete-se.` : undefined}>
-            <input id="criador-som" type="file" accept="audio/*" disabled={desativado} className={ficheiroCls}
-              onChange={e => { onFicheiroSom(e.target.files?.[0]); e.target.value = ''; }} />
-          </Campo>
+          <>
+            <label className="botao h-8 cursor-pointer px-3 text-xs focus-within:outline-2 focus-within:outline-acao">
+              {som ? 'Trocar ficheiro de som' : 'Escolher ficheiro de som'}
+              <input type="file" accept="audio/*,.mp3,.wav,.m4a" className="sr-only" disabled={desativado}
+                onChange={e => { onFicheiroSom(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            <p className="break-words text-xs text-cinza" role="status">{aAbrirSom ? 'A abrir o ficheiro de som…' : som?.nome ?? 'MP3, WAV ou M4A'}</p>
+            {som && <Excerto cena={cena} som={som} onMudar={onMudar} onOuvir={onOuvir} desativado={desativado} aPreparar={aPreparar || aAbrirSom} />}
+          </>
         )}
-        {erroSom && <p className="text-xs text-ecgm-r">{erroSom}</p>}
+        {aPreparar && <p role="status" className="text-xs text-cinza">A preparar a música…</p>}
+        {erroSom && <p role="alert" className="text-xs text-ecgm-r">{erroSom}</p>}
         {cena.musica !== 'nenhuma' && (
           <>
             <Deslizador rotulo="Volume" valor={cena.volume * 100} uso={[0, 100]} unidade="%" passo={5} onChange={v => mudar('volume', v / 100, 'volume')} desativado={desativado} />
             <p className="text-xs text-cinza">
-              {gif ? 'O GIF não tem som. Escolhe MP4 ou WebM para a música ir no vídeo.' : 'Para um objeto mexer ao ritmo, junta-lhe o movimento «Dançar com a música».'}
+              {gif ? 'O GIF não tem som. Escolhe MP4 ou WebM para a música ir no vídeo.' : cena.estudio
+                ? 'Em «Editar movimento 3D», escolhe Objeto 3D e ativa «Dançar com a música».'
+                : 'No movimento do objeto, escolhe «Juntar um movimento» e depois «Dançar com a música».'}
             </p>
           </>
         )}

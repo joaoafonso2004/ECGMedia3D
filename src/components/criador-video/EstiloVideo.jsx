@@ -21,7 +21,9 @@ export default function EstiloVideo({ estilo, onMudar, desativado, parte }) {
     const autoLegenda = (campo === 'titulo' || campo === 'autor') && valor.trim() && atual.legenda === 'nenhuma';
     onMudar({ ...atual, [campo]: valor, ...(autoLegenda && { legenda: 'faixa' }) }, seguido ? `estilo-${campo}` : undefined);
   };
-  const aplicar = opcoes => onMudar({ ...ESTILO_BASE, ...opcoes, titulo: atual.titulo, autor: atual.autor, animacao: opcoes?.animacao ?? atual.animacao });
+  const aplicar = opcoes => onMudar({ ...ESTILO_BASE, ...opcoes, titulo: atual.titulo, autor: atual.autor,
+    animacao: opcoes?.animacao ?? atual.animacao, dancar: opcoes?.dancar ?? atual.dancar,
+  });
 
   function deslizador(campo, rotulo, min, max) {
     return <Deslizador rotulo={rotulo} valor={atual[campo]} uso={[min, max]} passo={1} unidade="%"

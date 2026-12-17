@@ -18,15 +18,17 @@ import { avancar, instanteDo } from './relogio';
  * formato: '16:9', '9:16'… a câmara afasta-se conforme o formato, por isso muda-lo abre o estúdio outra vez
  * relogio: o mesmo ref que a linha do tempo e a gravação usam (relogio.js)
  */
-export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio, textosPost, onCriada, onPronto, onErro }) {
+export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio, textosPost, som, onCriada, onPronto, onErro }) {
   const caixa = useRef(null);
   const palco = useRef(null);
   const tempo = useRef(duracao);
+  const batida = useRef(som);
   const [pronto, setPronto] = useState(false);
   const { url } = modelo;
   const rotacao = modelo.rotacao.join(',');
 
   useEffect(() => { tempo.current = duracao; }, [duracao]);
+  useEffect(() => { batida.current = som; }, [som]);
 
   useEffect(() => {
     // Um canvas novo de cada vez: o contexto WebGL do anterior fica perdido ao sair
@@ -49,7 +51,8 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
         renderer.setPixelRatio(densidade);
         renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
       }
-      palco.current.desenhar(quadro(relogio.current.t));
+      const t = relogio.current.t;
+      palco.current.desenhar(quadro(t), batida.current?.(t));
     }
 
     abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number), previa: true })
@@ -62,7 +65,10 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
           gl: renderer,
           camera: p.camera,
           get size() { return { width: canvas.clientWidth, height: canvas.clientHeight }; },
-          advance: () => p.desenhar(quadro(instanteDo(relogio))),
+          advance: () => {
+            const t = instanteDo(relogio);
+            p.desenhar(quadro(t), batida.current?.(t));
+          },
           setFrameloop: v => {
             aDesenhar = v !== 'never';
             p.mudar({ gravar: !aDesenhar });

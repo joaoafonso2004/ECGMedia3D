@@ -23,13 +23,15 @@ import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem, modelosSemRepetidos, procurarModelos } from '@/lib/modelos3d';
 import { osMeus } from '@/lib/terminologia';
 import {
-  CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, itemDaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, normalizarVideo, novoObjeto, proximoId,
+  CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, itemDaCena, marcarPontoNaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, normalizarVideo, novoObjeto, proximoId,
   valoresDosPontos,
 } from '@/lib/cenaVideo';
 import { CENAS_PRONTAS, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
 import { CORES_DO_PAPEL, textosDoPost } from '@/lib/estudios/lista';
 import { nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '@/lib/criadorVideo';
 import Assistente from './Assistente';
+import AjudaAtalhos from './AjudaAtalhos';
+import { FERRAMENTAS, prepararTransformacao, transformarCena } from './atalhos';
 import CamposPost from './CamposPost';
 import Cena from './Cena';
 import EstiloVideo from './EstiloVideo';
@@ -61,11 +63,6 @@ const ANGULOS_DA_LUZ = [
 
 const ALTURA_MAXIMA = 560; // da pré-visualização, em píxeis
 
-const FERRAMENTAS = [
-  { valor: 'mover', rotulo: 'Mover' },
-  { valor: 'rodar', rotulo: 'Virar' },
-  { valor: 'tamanho', rotulo: 'Tamanho' },
-];
 const SEPARADORES = [
   { valor: 'objetos', rotulo: 'Objetos' },
   { valor: 'camara', rotulo: 'Câmara' },
@@ -86,7 +83,12 @@ export default function CriadorVideo() {
   const p = usePainel();
   const textoPost = useTranslations('painel.ficheiro.post');
   const textosPost = useMemo(() => textosDoPost(p.entidade, textoPost), [p.entidade, textoPost]);
-  const { atual: cena, mudar, anular, refazer, podeAnular, podeRefazer } = useHistorico(CENA_INICIAL);
+  const { atual: cenaBase, mudar, anular, refazer, podeAnular, podeRefazer } = useHistorico(CENA_INICIAL);
+  const [gesto, setGesto] = useState(null);
+  const cena = useMemo(() => gesto ? transformarCena(cenaBase, gesto) : cenaBase, [cenaBase, gesto]);
+  const editor = useRef(null);
+  const ajudaAtalhos = useRef(null);
+  const ponteiro = useRef(null);
   const [selecao, setSelecao] = useState('o1'); // o número de um objeto, ou 'camara'
   const [separador, setSeparador] = useState('objetos');
   const [ferramenta, setFerramenta] = useState('mover');
@@ -249,7 +251,11 @@ export default function CriadorVideo() {
 
   const [som, setSom] = useState(null); // { buffer, nome } do ficheiro de som
   const [erroSom, setErroSom] = useState(null);
-  const musica = useMusica(cena.musica, som?.buffer ?? null, cena.duracao);
+  const [aAbrirSom, setAAbrirSom] = useState(false);
+  const idSom = useRef(0);
+  const { musica, aPreparar, erro: erroMusica } = useMusica(cena, som?.buffer ?? null);
+  const aguardaSom = aPreparar || (cena.musica === 'ficheiro' && aAbrirSom)
+    || (cena.ficheiro !== 'gif' && cena.musica !== 'nenhuma' && !musica);
   const leitor = useRef(null);
   const aOuvir = useRef({});
   useEffect(() => { aOuvir.current = { musica, volume: cena.volume, aTocar }; }, [musica, cena.volume, aTocar]);
@@ -275,12 +281,20 @@ export default function CriadorVideo() {
     };
   }, [acertarSom]);
 
-  function tocar(sim) {
-    relogio.current.aTocar = sim;
-    setInstante(relogio.current.t);
+  function tocar(sim, doInicio = false) {
+    const r = relogio.current;
+    if (doInicio || (sim && r.t >= r.duracao)) r.t = 0;
+    if (sim && cena.musica !== 'nenhuma') {
+      leitor.current ??= new Leitor();
+      leitor.current.ativar();
+    } else if (!sim) leitor.current?.parar();
+    r.aTocar = sim;
+    setInstante(r.t);
     setATocar(sim);
+    if (sim && aTocar) acertarSom();
   }
   function ir(t) {
+    leitor.current?.parar();
     relogio.current.t = Math.min(t, cena.duracao);
     relogio.current.aTocar = false;
     setInstante(relogio.current.t);
@@ -307,11 +321,18 @@ export default function CriadorVideo() {
 
   async function escolherSom(ficheiro) {
     if (!ficheiro) return;
+    const id = ++idSom.current;
+    setAAbrirSom(true);
+    setErroSom(null);
     try {
-      setSom({ buffer: await abrirSom(ficheiro), nome: ficheiro.name });
-      setErroSom(null);
+      const buffer = await abrirSom(ficheiro);
+      if (id !== idSom.current) return;
+      if (som) mudar(c => ({ ...c, musicaInicio: 0, musicaFim: null }));
+      setSom({ buffer, nome: ficheiro.name });
     } catch {
-      setErroSom('Não foi possível abrir este ficheiro de som.');
+      if (id === idSom.current) setErroSom('Não foi possível abrir este ficheiro de som.');
+    } finally {
+      if (id === idSom.current) setAAbrirSom(false);
     }
   }
 
@@ -367,6 +388,26 @@ export default function CriadorVideo() {
   }
   const onPointerUp = () => { arrasto.current = null; };
 
+  function iniciarGesto(modo) {
+    const novo = prepararTransformacao(cenaBase, selecao, modo, parar(), ponteiro.current, previa.altura);
+    if (!novo) return;
+    arrasto.current = null;
+    setFerramenta(modo);
+    setGesto(novo);
+  }
+  function acabarGesto(confirmar) {
+    if (confirmar && cena !== cenaBase) mudar(cena);
+    setGesto(null);
+  }
+  function moverGesto(e) {
+    const { clientX: x, clientY: y } = e;
+    setGesto(atual => {
+      if (!atual) return atual;
+      const posicao = atual.posicao ?? { x: x - atual.dx, y: y - atual.dy };
+      return { ...atual, posicao, dx: x - posicao.x, dy: y - posicao.y };
+    });
+  }
+
   /* ─── Gravar e descarregar; guardar nos trabalhos é à parte ──── */
   const canvas = useRef(null);
   const onCriada = useCallback(get => { canvas.current = get; }, []);
@@ -382,7 +423,7 @@ export default function CriadorVideo() {
   const sugestaoTitulo = principal?.nome ? `Vídeo de ${principal.nome}` : 'Vídeo';
 
   async function onGravar() {
-    if (!canvas.current || aGravar) return;
+    if (!canvas.current || aGravar || aguardaSom) return;
     const c = new AbortController();
     controlo.current = c;
     leitor.current?.parar();
@@ -470,26 +511,54 @@ export default function CriadorVideo() {
     setAnterior(null);
   }
 
-  /* ─── Teclas, quando não se está a escrever ──────────────────── */
+  /* ─── Atalhos do editor ────────────────────────────────────── */
   const teclas = useRef(null);
   useEffect(() => {
     teclas.current = e => {
-      if (aGravar || e.target.closest?.('input, textarea, select, button, summary, [role="dialog"]')) return;
+      if (e.defaultPrevented || e.isComposing || ajudaAtalhos.current?.open) return;
+      if (e.target !== document.body && !editor.current?.contains(e.target)) return;
       const comando = e.ctrlKey || e.metaKey;
       const tecla = e.key.toLowerCase();
-      if (comando && tecla === 'z' && !e.shiftKey) anular();
+      const aEscrever = e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]');
+      if (aEscrever && !(comando && tecla === 's')) return;
+      const ferramenta = !comando && !e.altKey ? FERRAMENTAS.find(f => f.tecla === tecla) : null;
+      if (gesto) {
+        const setas = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] };
+        if (e.key === 'Escape') acabarGesto(false);
+        else if (e.key === 'Enter') acabarGesto(true);
+        else if (!comando && !e.altKey && ['x', 'y', 'z'].includes(tecla) && gesto.modo !== 'tamanho' && (gesto.tipo === 'objeto' || tecla !== 'z')) {
+          setGesto(atual => atual && ({ ...atual, eixo: atual.eixo === tecla ? null : tecla }));
+        } else if (setas[e.key]) {
+          const [dx, dy] = setas[e.key].map(n => n * (e.shiftKey ? 0.25 : 1));
+          setGesto(atual => atual && ({
+            ...atual, dx: atual.dx + dx, dy: atual.dy + dy,
+            posicao: atual.posicao && { x: atual.posicao.x - dx, y: atual.posicao.y - dy },
+          }));
+        } else return;
+      } else if (!comando && !e.altKey && tecla === '?') ajudaAtalhos.current?.showModal();
+      else if (aGravar || e.altKey) return;
+      else if (ferramenta && !e.repeat && item) iniciarGesto(ferramenta.valor);
+      else if (comando && tecla === 's') { if (!e.repeat) guardarCena(); }
+      else if (comando && tecla === 'z' && !e.shiftKey) anular();
       else if (comando && (tecla === 'y' || (tecla === 'z' && e.shiftKey))) refazer();
-      else if (!cena.estudio && comando && tecla === 'd') duplicar();
-      else if (!comando && e.key === ' ') tocar(!aTocar);
-      else if (!cena.estudio && !comando && (e.key === 'Delete' || e.key === 'Backspace')) tirar();
+      else if (!cena.estudio && tecla === 'd' && (comando || e.shiftKey)) { if (!e.repeat) duplicar(); }
+      else if (!comando && tecla === 'i' && item) {
+        if (!e.repeat) {
+          const t = parar();
+          mudar(c => marcarPontoNaCena(c, selecao, t));
+        }
+      }
+      else if (!comando && e.key === ' ' && !e.target.closest?.('button, summary, a, [role="slider"]')) { if (!e.repeat) tocar(!aTocar); }
+      else if (!cena.estudio && !comando && ['delete', 'backspace', 'x'].includes(tecla)) { if (!e.repeat) tirar(); }
       else return;
       e.preventDefault();
+      e.stopPropagation();
     };
   });
   useEffect(() => {
     const ouvir = e => teclas.current?.(e);
-    window.addEventListener('keydown', ouvir);
-    return () => window.removeEventListener('keydown', ouvir);
+    window.addEventListener('keydown', ouvir, true);
+    return () => window.removeEventListener('keydown', ouvir, true);
   }, []);
 
   const saida = tamanhoDeSaida(cena.formato, cena.ficheiro, cena.resolucao);
@@ -516,7 +585,10 @@ export default function CriadorVideo() {
 
   return (
     <Pagina largura="max-w-[96rem]">
+      <div ref={editor} onPointerMoveCapture={e => { ponteiro.current = { x: e.clientX, y: e.clientY }; }}>
       <Cabecalho titulo="Criador de vídeo" descricao="Junta modelos 3D, textos e formas, dá-lhes movimento, mexe a câmara e grava o vídeo.">
+        <button type="button" className="botao size-9 px-0 font-semibold" aria-label="Atalhos do criador" title="Atalhos do criador (?)"
+          onClick={() => ajudaAtalhos.current?.showModal()}>?</button>
         <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={anular} disabled={!podeAnular || aGravar} title="Ctrl + Z">Anular</button>
         <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={refazer} disabled={!podeRefazer || aGravar} title="Ctrl + Y">Refazer</button>
         <button type="button" className="botao h-9 px-3 text-[13px]" onClick={guardarCena} disabled={aGravar} title="Guarda a cena num ficheiro, para continuares depois">Guardar cena</button>
@@ -534,6 +606,10 @@ export default function CriadorVideo() {
             <div
               className={`relative mx-auto overflow-hidden rounded-xl border border-linha bg-mosaico ${aGravar ? '' : 'cursor-grab active:cursor-grabbing'}`}
               style={{ width: previa.largura, height: previa.altura, touchAction: 'none' }}
+              tabIndex={0}
+              role="region"
+              aria-label="Pré-visualização 3D"
+              aria-keyshortcuts="G R S I"
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -542,7 +618,7 @@ export default function CriadorVideo() {
               {previa.largura > 0 && (cena.estudio ? (
                 modeloDoEstudio && (
                   <PalcoPronto estudio={cena.estudio} modelo={modeloDoEstudio} formato={cena.formato} duracao={cena.duracao} relogio={relogio}
-                    textosPost={textosPost} onCriada={onCriada} onPronto={onPronto} onErro={onErro} />
+                    textosPost={textosPost} som={musica?.forca} onCriada={onCriada} onPronto={onPronto} onErro={onErro} />
                 )
               ) : (
                 <Cena cena={cena} fundo={fundo} modelos={modelos} som={musica?.forca ?? null} relogio={relogio} selecao={selecao}
@@ -603,7 +679,7 @@ export default function CriadorVideo() {
                 ) : (
                   <>
                     <button type="button" className="botao disabled:opacity-50" onClick={onFotografar} disabled={aCarregar} title="Guarda a imagem deste instante (PNG)">Só uma imagem</button>
-                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || !objetosVisiveis.length}>Gravar e descarregar</button>
+                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || aguardaSom || !objetosVisiveis.length}>Gravar e descarregar</button>
                   </>
                 )}
               </div>
@@ -666,7 +742,7 @@ export default function CriadorVideo() {
           {cena.estudio && (separador === 'objetos' || separador === 'camara') && (
             <MovimentoEstudio estudio={cena.estudio.id} estilo={cena.estudio.estilo} onMudar={mudarEstilo} desativado={aGravar}
               tipoSelecionado={selecao === 'camara' ? 'camara' : 'objeto'}
-              onTipo={tipo => setSelecao(tipo === 'camara' ? 'camara' : principal?.id)}
+              onTipo={tipo => selecionar(tipo === 'camara' ? 'camara' : principal?.id)}
               relogio={relogio} duracao={cena.duracao} onIr={ir} />
           )}
 
@@ -813,9 +889,24 @@ export default function CriadorVideo() {
             <PainelCenario cena={cena} onMudar={mudar} tipoFundo={tipoFundo} onTipoFundo={setTipoFundo} media={mediaAtiva} onFicheiroFundo={escolherFundo} desativado={aGravar} />
           )}
           {separador === 'video' && (
-            <PainelVideo cena={cena} onMudar={mudar} onDuracao={mudarDuracao} saida={saida} sugestaoTitulo={sugestaoTitulo} nomeDoSom={som?.nome} onFicheiroSom={escolherSom} erroSom={erroSom} desativado={aGravar} />
+            <PainelVideo cena={cena} onMudar={mudar} onDuracao={mudarDuracao} saida={saida} sugestaoTitulo={sugestaoTitulo}
+              som={som} onFicheiroSom={escolherSom} onOuvir={() => tocar(true, true)} aPreparar={aPreparar}
+              aAbrirSom={aAbrirSom} erroSom={erroSom ?? erroMusica} desativado={aGravar} />
           )}
         </aside>
+      </div>
+      <AjudaAtalhos ref={ajudaAtalhos} />
+      {gesto && (
+        <div className="fixed inset-0 z-[45] cursor-move touch-none"
+          onPointerMove={moverGesto} onPointerDown={e => {
+            e.preventDefault();
+            if (e.button === 0 || e.button === 2) acabarGesto(e.button === 0);
+          }} onContextMenu={e => e.preventDefault()}>
+          <p role="status" className="pointer-events-none absolute inset-x-0 bottom-5 mx-auto w-fit max-w-[90%] rounded-lg bg-tinta px-4 py-2 text-sm text-papel shadow">
+            {FERRAMENTAS.find(f => f.valor === gesto.modo)?.rotulo}{gesto.eixo ? ` em ${gesto.eixo.toUpperCase()}` : ''} · Enter confirma · Esc cancela
+          </p>
+        </div>
+      )}
       </div>
     </Pagina>
   );

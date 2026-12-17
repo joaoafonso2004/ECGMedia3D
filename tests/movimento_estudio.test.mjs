@@ -164,6 +164,16 @@ describe('normalizarAnimacao', () => {
   });
 });
 
+it('aplica a batida ao modelo do estúdio mesmo sem pontos personalizados', () => {
+  const ctrl = new Group();
+  const modelo = { ctrl, m: { largura: 1, altura: 1, fundo: 1 } };
+  ajustarObjeto(modelo, [], 0.4, 1, 0);
+  assert.equal(ctrl.scale.x, 1);
+  ajustarObjeto(modelo, [], 0.4, 1, 1);
+  assert.equal(ctrl.scale.x, 1.12);
+  assert.ok(ctrl.position.y > 0);
+});
+
 it('redimensiona as pontas do trilho mantendo os valores e os intervalos proporcionais', () => {
   const pontos = [{ t: 0, zoom: 80 }, { t: 0.5, zoom: 110 }, { t: 1, zoom: 130 }];
   const curto = redimensionarTrilho(pontos, 'fim', 0.5, 0.01);

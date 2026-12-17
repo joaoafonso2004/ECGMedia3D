@@ -4,7 +4,8 @@
  * ficheiro de som do computador da pessoa. Nada é enviado para o servidor.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { intervaloDaMusica } from '@/lib/excertoMusica';
 import { forcaDoSom } from '@/lib/ritmoMusica';
 
 const TAXA = 48000; // amostras por segundo: a dos codificadores de vídeo
@@ -114,20 +115,25 @@ const MUSICAS = {
   },
 };
 
-/** Desenha a música (ou o ficheiro, repetido se for mais curto) com a duração exata do vídeo */
-async function desenhar(musica, ficheiro, duracao) {
+/** Prepara o som que a pré-visualização e a gravação partilham. */
+async function desenhar({ musica, ficheiro, duracao, inicio, fim, repete }) {
   const c = new OfflineAudioContext(2, Math.ceil(duracao * TAXA), TAXA);
   const saida = c.createGain();
-  saida.gain.setValueAtTime(0.9, Math.max(0, duracao - FIM));
-  saida.gain.linearRampToValueAtTime(0, duracao);
+  const trecho = ficheiro && musica === 'ficheiro' ? intervaloDaMusica(inicio, fim, ficheiro.duration) : null;
+  const termina = trecho && !repete ? Math.min(duracao, trecho.duracao) : duracao;
+  saida.gain.setValueAtTime(0.9, 0);
+  saida.gain.setValueAtTime(0.9, Math.max(0, termina - Math.min(FIM, termina / 2)));
+  saida.gain.linearRampToValueAtTime(0, termina);
   const limite = c.createDynamicsCompressor(); // junta tudo sem passar do máximo
   saida.connect(limite).connect(c.destination);
-  if (musica === 'ficheiro') {
+  if (trecho) {
     const som = c.createBufferSource();
     som.buffer = ficheiro;
-    som.loop = true;
+    som.loop = repete;
+    som.loopStart = trecho.inicio;
+    som.loopEnd = trecho.fim;
     som.connect(saida);
-    som.start(0);
+    som.start(0, trecho.inicio, termina);
   } else {
     MUSICAS[musica](c, saida, duracao);
   }
@@ -144,42 +150,51 @@ export async function abrirSom(ficheiro) {
  * A música do vídeo, pronta a tocar e a gravar: { buffer, forca }, ou null.
  * forca(t) é a força do som nesse instante, de 0 a 1.
  */
-export function useMusica(musica, ficheiro, duracao) {
+export function useMusica(cena, ficheiro) {
+  const { musica, duracao, musicaInicio: inicio, musicaFim: fim, musicaRepete: repete } = cena;
+  const pedido = useMemo(() => ({ musica, ficheiro, duracao, inicio, fim, repete }), [musica, ficheiro, duracao, inicio, fim, repete]);
   const [pronta, setPronta] = useState(null);
-  const haMusica = musica === 'ficheiro' ? Boolean(ficheiro) : Boolean(MUSICAS[musica]);
+  const haMusica = musica === 'ficheiro' ? Boolean(ficheiro) : Object.hasOwn(MUSICAS, musica);
   useEffect(() => {
     if (!haMusica) return undefined;
     let ativo = true;
     // Espera um pouco: enquanto se arrasta a duração, não desenha a música a cada passo
     const espera = setTimeout(() => {
-      desenhar(musica, ficheiro, duracao)
-        .then(buffer => { if (ativo) setPronta({ buffer, forca: forcaDoSom(buffer.getChannelData(0), TAXA) }); })
-        .catch(() => { if (ativo) setPronta(null); });
+      desenhar(pedido)
+        .then(buffer => { if (ativo) setPronta({ pedido, musica: { buffer, forca: forcaDoSom(buffer.getChannelData(0), TAXA) } }); })
+        .catch(() => { if (ativo) setPronta({ pedido, erro: 'Não foi possível preparar a música.' }); });
     }, 150);
     return () => {
       ativo = false;
       clearTimeout(espera);
     };
-  }, [haMusica, musica, ficheiro, duracao]);
-  return haMusica ? pronta : null;
+  }, [haMusica, pedido]);
+  const resultado = haMusica && pronta?.pedido === pedido ? pronta : null;
+  return { musica: resultado?.musica ?? null, aPreparar: haMusica && !resultado, erro: resultado?.erro };
 }
 
 /** Toca a música na pré-visualização */
 export class Leitor {
+  ativar() {
+    this.contexto ??= new AudioContext();
+    if (this.contexto.state !== 'running') this.contexto.resume().catch(() => {});
+  }
   tocar(buffer, t, volume) {
     this.parar();
-    this.contexto ??= new AudioContext();
-    this.contexto.resume().catch(() => {});
+    this.ativar();
     this.som = this.contexto.createBufferSource();
     this.som.buffer = buffer;
     this.ganho = this.contexto.createGain();
     this.ganho.gain.value = volume;
     this.som.connect(this.ganho).connect(this.contexto.destination);
-    this.som.start(0, Math.min(t, buffer.duration));
+    this.som.start(0, Math.max(0, Math.min(t, buffer.duration)));
   }
   parar() {
     try { this.som?.stop(); } catch { /* já tinha parado */ }
+    this.som?.disconnect();
+    this.ganho?.disconnect();
     this.som = null;
+    this.ganho = null;
   }
   fechar() {
     this.parar();

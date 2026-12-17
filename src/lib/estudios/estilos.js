@@ -50,6 +50,7 @@ export function normalizarEstilo(valor) {
   const e = { ...ESTILO_BASE };
   const animacao = normalizarAnimacao(valor.animacao);
   if (animacao) e.animacao = animacao;
+  if (valor.dancar === true) e.dancar = true;
   for (const [k, lista] of Object.entries(escolhas)) {
     if (lista.some(o => o.valor === valor[k])) e[k] = valor[k];
   }

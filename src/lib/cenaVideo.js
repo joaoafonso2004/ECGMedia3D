@@ -21,6 +21,7 @@ import { FICHEIROS, FORMATOS, FPS_POSSIVEIS, RESOLUCOES, aspetoDe } from './cria
 import { MAX_FORMULA, calcular, erroDaFormula } from './formula.js';
 import { CORES_DO_PAPEL, estudioDisponivel } from './estudios/lista.js';
 import { normalizarEstilo } from './estudios/estilos.js';
+import { marcarPonto as marcarPontoDoEstudio } from './estudios/movimento.js';
 import { progressoDaTransicao } from './estudios/transicoes.js';
 
 /* ─── Medidas da cena ──────────────────────────────────────────── */
@@ -187,6 +188,9 @@ export const CENA_INICIAL = {
   duracao: 5,
   ciclo: false, // ciclo perfeito: os movimentos que se repetem acertam as voltas, para o fim ligar ao início
   musica: 'nenhuma',
+  musicaInicio: 0,
+  musicaFim: null,
+  musicaRepete: true,
   volume: 0.8,
   ambiente: { cor: '#0b0904', cor2: null, luz: 'estudio', intensidade: 1, chao: 'nenhum', alturaChao: -3, particulas: 'nenhumas' },
   camara: CAMARA_INICIAL,
@@ -606,6 +610,9 @@ export function normalizarVideo(entrada) {
     duracao: entre(entrada.duracao, LIMITES.duracao, 1),
     ciclo: typeof entrada.ciclo === 'boolean' ? entrada.ciclo : null,
     musica: daLista(MUSICAS, entrada.musica),
+    musicaInicio: Number.isFinite(entrada.musicaInicio) ? Math.max(0, entrada.musicaInicio) : null,
+    musicaFim: Number.isFinite(entrada.musicaFim) && entrada.musicaFim > 0 ? entrada.musicaFim : null,
+    musicaRepete: typeof entrada.musicaRepete === 'boolean' ? entrada.musicaRepete : null,
     volume: entre(entrada.volume, { min: 0, max: 1 }),
     titulo: textoCurto(entrada.titulo, LIMITES.titulo),
   };
@@ -657,6 +664,13 @@ export function mudarPontosDoEstudio(cena, id, transformar) {
   const estilo = cena.estudio.estilo;
   const animacao = { ...estilo?.animacao, [tipo]: transformar(pontosDoEstudio(cena, id), tipo) };
   return { ...cena, estudio: normalizarEstudio({ ...cena.estudio, estilo: { ...estilo, animacao } }) };
+}
+
+export function marcarPontoNaCena(cena, id, t) {
+  if (!itemDaCena(cena, id)) return cena;
+  return cena.estudio
+    ? mudarPontosDoEstudio(cena, id, (pontos, tipo) => marcarPontoDoEstudio(tipo, pontos, t / cena.duracao))
+    : mudarItem(cena, id, item => marcarPonto(item, t));
 }
 
 export function normalizarCena(entrada) {
