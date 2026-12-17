@@ -61,9 +61,28 @@ export const ENTRADA_ANTIGA = [
   { source: '/admin/login', destination: '/entrar' },
 ];
 
+/**
+ * Cabeçalhos de segurança, em todas as páginas e rotas:
+ *   • o site só abre dentro de páginas dele próprio, e não dentro de outros
+ *     sites (frame-ancestors, e X-Frame-Options para browsers antigos);
+ *   • o browser não adivinha o tipo de um ficheiro (nosniff);
+ *   • ao seguir um link para fora, o outro site só sabe de que site vem, e
+ *     não a página (Referrer-Policy);
+ *   • a câmara, o microfone e a localização ficam desligados: o site não os usa.
+ * O HTTPS e o HSTS são da Vercel.
+ */
+export const CABECALHOS_SEGURANCA = [
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   redirects: async () => [...ENTRADA_ANTIGA, ...PAGINAS_DO_ALUNO, ...PAGINAS_DA_GESTAO].map(r => ({ ...r, permanent: false })),
+  headers: async () => [{ source: '/:path*', headers: CABECALHOS_SEGURANCA }],
 };
 
 // Idiomas: a configuração de cada pedido está em src/i18n/request.js
