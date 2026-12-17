@@ -127,12 +127,13 @@ function useCapa(urlModelo, estudio) {
 
   useEffect(() => {
     if (!chave) return undefined;
-    let vivo = true;
+    const controlo = new AbortController();
+    const sinal = controlo.signal;
     import('@/lib/estudios/capa')
-      .then(({ gerarCapa }) => gerarCapa({ url: urlModelo, estudio, post }))
-      .then(r => { if (vivo) setCapa({ chave, ...r }); else URL.revokeObjectURL(r.url); })
-      .catch(() => { if (vivo) setCapa({ chave, erro: true }); });
-    return () => { vivo = false; };
+      .then(({ gerarCapa }) => gerarCapa({ url: urlModelo, estudio, post }, { sinal }))
+      .then(r => { if (!sinal.aborted) setCapa({ chave, ...r }); else URL.revokeObjectURL(r.url); })
+      .catch(() => { if (!sinal.aborted) setCapa({ chave, erro: true }); });
+    return () => controlo.abort();
   }, [chave, urlModelo, estudio, post]);
 
   // O endereço local da capa é libertado quando muda ou o formulário fecha
@@ -262,15 +263,16 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
       // A capa sobe depois do modelo, com o nome dele (o JPEG é pequeno: não precisa de barra)
       if (comCapa && capa?.blob) {
         const nome = `${(ficheiro?.name ?? titulo).replace(/\.[^.]+$/, '')}-capa.jpg`;
-        ({ url: urlCapa } = await enviarFicheiro(new File([capa.blob], nome, { type: 'image/jpeg' }), { texto: textoFicheiro }));
+        const ficheiroCapa = new File([capa.blob], nome, { type: 'image/jpeg' });
+        ({ url: urlCapa } = await enviarFicheiro(ficheiroCapa, { texto: textoFicheiro }));
       }
       await onGuardar({
         titulo: titulo.trim(),
         ...(semDescricao ? {} : { descricao: descricao.trim() || null }),
         ...(url ? { url, tipo } : {}),
         ...(urlCapa ? { capa_url: urlCapa, estudio } : {}),
-        // Trocar o modelo por uma imagem ou um vídeo tira a capa antiga
-        ...(!semCapa && ficheiro && !modeloNovo && item?.capa_url ? { capa_url: null, estudio: null } : {}),
+        // Um modelo novo precisa da sua própria capa, mesmo quando a captura falha.
+        ...(!urlCapa && !semCapa && ficheiro ? { capa_url: null, estudio: modeloNovo ? estudio : null } : {}),
         ...(item ? {} : { status: enviar ? estadoAoEnviar(modulo, idsPublicar) : 'pessoal', id_modulo: modulo ? Number(modulo) : null }),
       });
     } catch (e) {

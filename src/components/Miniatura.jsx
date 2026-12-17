@@ -2,10 +2,11 @@
 import { useTranslations } from 'next-intl';
 import { tipoMedia } from '@/lib/media';
 import { IconeCubo, IconePlay } from './Icones';
+import CapaModelo from './CapaModelo';
 
 /**
  * Pré-visualização de um ficheiro da galeria (imagem, vídeo ou modelo 3D).
- * Os modelos 3D mostram a capa tirada no estúdio (ou um ícone, se não tiverem), e abrem no visualizador.
+ * Os modelos 3D mostram uma capa do estúdio e abrem no visualizador.
  */
 export default function Miniatura({ item, className = '' }) {
   const t = useTranslations('site.galeria');
@@ -29,11 +30,16 @@ export default function Miniatura({ item, className = '' }) {
         </>
       )}
 
-      {tipo === 'modelo' && item.capa_url && (
-        <img src={item.capa_url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+      {tipo === 'modelo' && (
+        <CapaModelo item={item} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]">
+          <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-tinta-2">
+            <IconeCubo tamanho={34} espessura={1.4} />
+            <span className="text-xs font-medium">{nomeTipo(tipo)}</span>
+          </span>
+        </CapaModelo>
       )}
 
-      {((tipo === 'modelo' && !item.capa_url) || tipo === 'outro') && (
+      {tipo === 'outro' && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-tinta-2">
           <IconeCubo tamanho={34} espessura={1.4} />
           <span className="text-xs font-medium">{nomeTipo(tipo)}</span>

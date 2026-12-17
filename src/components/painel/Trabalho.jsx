@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import { useFormatter, useTranslations } from 'next-intl';
 import { tipoMedia } from '@/lib/media';
 import { IconeCubo, IconePlay, IconeImagem } from '@/components/Icones';
+import CapaModelo from '@/components/CapaModelo';
 
 const VisualizadorModelo = dynamic(() => import('@/components/VisualizadorModelo'), {
   ssr: false,
@@ -58,8 +59,10 @@ export function Miniatura({ item }) {
     <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-mosaico text-cinza">
       {tipo === 'imagem' && item.url
         ? <img src={item.url} alt="" className="size-full object-cover" loading="lazy" />
-        : tipo === 'modelo' && item.capa_url ? <img src={item.capa_url} alt="" className="size-full object-cover" loading="lazy" />
-        : tipo === 'video' ? <IconePlay tamanho={22} /> : tipo === 'modelo' ? <IconeCubo tamanho={24} /> : <IconeImagem tamanho={22} />}
+        : tipo === 'modelo' ? <CapaModelo item={item} className="size-full object-cover">
+          <span className="grid size-full place-items-center"><IconeCubo tamanho={24} /></span>
+        </CapaModelo>
+        : tipo === 'video' ? <IconePlay tamanho={22} /> : <IconeImagem tamanho={22} />}
     </div>
   );
 }
@@ -75,13 +78,20 @@ export function Capa({ item }) {
   if (tipo === 'video' && item.url) {
     return <video src={`${item.url}#t=0.001`} preload="metadata" muted playsInline className="size-full object-cover" />;
   }
-  if (tipo === 'modelo' && item.capa_url) {
-    return <img src={item.capa_url} alt="" className="size-full object-cover" loading="lazy" />;
+  if (tipo === 'modelo') {
+    return (
+      <CapaModelo item={item} className="size-full object-cover">
+        <span className="flex size-full flex-col items-center justify-center gap-2 text-cinza">
+          <IconeCubo tamanho={34} />
+          <span className="text-xs">{comum('tipos.modelo')}</span>
+        </span>
+      </CapaModelo>
+    );
   }
   return (
     <span className="flex size-full flex-col items-center justify-center gap-2 text-cinza">
-      {tipo === 'modelo' ? <IconeCubo tamanho={34} /> : <IconeImagem tamanho={30} />}
-      <span className="text-xs">{tipo === 'modelo' ? comum('tipos.modelo') : texto('semPrevisualizacao')}</span>
+      <IconeImagem tamanho={30} />
+      <span className="text-xs">{texto('semPrevisualizacao')}</span>
     </span>
   );
 }

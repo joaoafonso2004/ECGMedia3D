@@ -22,11 +22,21 @@ let fila = Promise.resolve();
  * `post` são os textos do Sai do post (os outros estúdios ignoram-nos).
  * Devolve { blob (JPEG), url (endereço local para mostrar já) }.
  */
-export function gerarCapa(opcoes) {
-  const vez = fila.then(() => Promise.race([
-    tirarCapa(opcoes),
-    new Promise((_, falhar) => setTimeout(() => falhar(new Error('A capa demorou demasiado.')), LIMITE_MS)),
-  ]));
+export function gerarCapa(opcoes, { sinal } = {}) {
+  const vez = fila.then(async () => {
+    sinal?.throwIfAborted();
+    let limite;
+    try {
+      const blob = await Promise.race([
+        tirarCapa(opcoes),
+        new Promise((_, falhar) => { limite = setTimeout(() => falhar(new Error('A capa demorou demasiado.')), LIMITE_MS); }),
+      ]);
+      sinal?.throwIfAborted();
+      return { blob, url: URL.createObjectURL(blob) };
+    } finally {
+      clearTimeout(limite);
+    }
+  });
   fila = vez.catch(() => {});
   return vez;
 }
@@ -42,7 +52,7 @@ async function tirarCapa({ url, estudio, post = null, largura = LARGURA_CAPA, al
     if (post) palco.mudar({ post }); // os textos do Sai do post (textosDoPost, em lista.js)
     palco.desenhar(quadro);
     return await new Promise((resolve, reject) => canvas.toBlob(
-      b => (b ? resolve({ blob: b, url: URL.createObjectURL(b) }) : reject(new Error('Não foi possível tirar a capa.'))),
+      b => (b ? resolve(b) : reject(new Error('Não foi possível tirar a capa.'))),
       'image/jpeg', qualidade));
   } finally {
     palco?.dispose();

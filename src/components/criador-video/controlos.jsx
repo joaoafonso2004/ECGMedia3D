@@ -15,9 +15,9 @@ export function Seccao({ titulo, children }) {
 }
 
 /** Uma parte que abre e fecha, para o que nem sempre é preciso */
-export function Abrir({ titulo, nota, aberto = false, children }) {
+export function Abrir({ titulo, nota, aberto = false, onToggle, children }) {
   return (
-    <details open={aberto} className="group rounded-lg border border-linha bg-papel">
+    <details open={aberto} onToggle={onToggle} className="group rounded-lg border border-linha bg-papel">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13px] font-medium text-tinta-2 hover:text-tinta">
         {titulo}
         <span className="flex items-center gap-2 text-xs font-normal text-cinza">

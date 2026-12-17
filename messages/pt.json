@@ -414,7 +414,7 @@
         "estudio": "Estúdio da capa",
         "estudioAjuda": "A capa do modelo é tirada neste estúdio, como nos vídeos.",
         "aTirarCapa": "A tirar a capa…",
-        "capaFalhou": "Não foi possível tirar a capa neste browser. O trabalho fica sem capa.",
+        "capaFalhou": "A capa não pôde ser gerada agora. O cartão volta a tentar quando entrar no ecrã.",
         "verCapa": "Capa",
         "verModelo": "Rodar o modelo"
       },

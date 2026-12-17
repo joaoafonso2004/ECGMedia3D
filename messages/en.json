@@ -414,7 +414,7 @@
         "estudio": "Cover studio",
         "estudioAjuda": "The model’s cover is taken in this studio, as in the videos.",
         "aTirarCapa": "Taking the cover…",
-        "capaFalhou": "The cover could not be taken in this browser. The work will have no cover.",
+        "capaFalhou": "The cover could not be generated now. The card will try again when it comes into view.",
         "verCapa": "Cover",
         "verModelo": "Rotate the model"
       },
