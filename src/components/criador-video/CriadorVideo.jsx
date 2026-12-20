@@ -243,7 +243,7 @@ export default function CriadorVideo() {
   /* ─── Tempo e música ─────────────────────────────────────────── */
   const relogio = useRef(null);
   relogio.current ??= novoRelogio(CENA_INICIAL.duracao);
-  const [aTocar, setATocar] = useState(true);
+  const [aTocar, setATocar] = useState(false); // abre parado: toca quando se carrega no play, se escolhe uma cena pronta ou o assistente muda a cena
   const [instanteParado, setInstante] = useState(0);
   const instante = Math.min(instanteParado, cena.duracao);
 

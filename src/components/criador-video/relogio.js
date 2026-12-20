@@ -9,7 +9,7 @@
  *   fixo     — o instante a desenhar ao gravar; null na pré-visualização
  *   ouvintes — funções (t, voltouAoInicio) avisadas em cada imagem
  */
-export const novoRelogio = duracao => ({ t: 0, aTocar: true, duracao, fixo: null, ouvintes: new Set() });
+export const novoRelogio = duracao => ({ t: 0, aTocar: false, duracao, fixo: null, ouvintes: new Set() });
 
 /** Faz andar o tempo da pré-visualização e avisa quem o mostra */
 export function avancar(r, segundos) {
