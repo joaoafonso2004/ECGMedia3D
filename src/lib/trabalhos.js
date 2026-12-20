@@ -3,7 +3,8 @@
  *
  * Um trabalho passa por quatro estados:
  *   pessoal   → só o autor o vê e pode editá-lo;
- *   pendente  → à espera da decisão de quem aprova no módulo (não se edita);
+ *   pendente  → à espera da decisão de quem aprova no módulo (o autor não o
+ *               edita; quem aprova pode corrigir o título e a descrição);
  *               quem aprova nesse módulo não passa por aqui (estadoAoEnviar);
  *   aprovado  → público na página do módulo (o autor pode retirá-lo);
  *   rejeitado → tem o motivo; o autor corrige e envia de novo.
@@ -12,6 +13,24 @@
  */
 
 export const ESTADOS = ['pessoal', 'pendente', 'aprovado', 'rejeitado'];
+
+/** Os limites do que o autor escreve (e do que quem aprova pode corrigir) */
+export const MAX_TITULO = 120;
+export const MAX_DESCRICAO = 1000;
+
+/**
+ * O texto corrigido por quem aprova: devolve só o que mudou, já aparado ({}
+ * se nada mudou), ou { erro: 'tituloEmFalta' } se o título ficou vazio.
+ */
+export function textoCorrigido(item, { titulo = '', descricao = '' } = {}) {
+  const novoTitulo = titulo.trim().slice(0, MAX_TITULO);
+  if (!novoTitulo) return { erro: 'tituloEmFalta' };
+  const novaDescricao = descricao.trim().slice(0, MAX_DESCRICAO) || null;
+  const mudanca = {};
+  if (novoTitulo !== (item.titulo ?? '').trim()) mudanca.titulo = novoTitulo;
+  if (novaDescricao !== ((item.descricao ?? '').trim() || null)) mudanca.descricao = novaDescricao;
+  return mudanca;
+}
 
 /**
  * Os trabalhos a mostrar no painel de uma entidade: os enviados para os

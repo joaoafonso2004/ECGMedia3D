@@ -10,7 +10,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { minuscula } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
-import { acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB } from '@/lib/trabalhos';
+import {
+  acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB, MAX_TITULO, MAX_DESCRICAO,
+} from '@/lib/trabalhos';
 import { enviarFicheiro, apagarFicheiro, EnvioCancelado } from '@/lib/envio';
 import { Campo, inputCls } from '@/components/tipos/ui';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
@@ -41,7 +43,6 @@ function EscolhaModulo({ id, valor, onChange, modulos, termos: t, agrup, opciona
 }
 
 /** Tamanho máximo da descrição (o mesmo da base de dados) */
-const MAX_DESCRICAO = 1000;
 
 /** Zona onde se larga o ficheiro ou se clica para o escolher (maquete B03) */
 function ZonaFicheiro({ id, tipo, desligada, onEscolher }) {
@@ -297,7 +298,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
             id={`${ids}-titulo`}
             value={titulo}
             onChange={e => setTitulo(e.target.value)}
-            maxLength={120}
+            maxLength={MAX_TITULO}
             required
             autoFocus
             placeholder={texto('tituloExemplo')}

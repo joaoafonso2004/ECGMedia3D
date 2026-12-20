@@ -6,10 +6,11 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { minuscula } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
+import { MAX_TITULO, MAX_DESCRICAO, textoCorrigido } from '@/lib/trabalhos';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
 
 /** O detalhe de um trabalho, com as decisões */
-export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMigracao, onAprovar, onRejeitar, onRetirar }) {
+export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMigracao, onAprovar, onRejeitar, onRetirar, onGuardarTexto }) {
   const texto = useTranslations('painel.aprovacoes');
   const doTrabalho = useTranslations('painel.trabalho');
   const geral = useTranslations('painel.geral');
@@ -18,6 +19,12 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
   const [rejeitar, setRejeitar] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
+  // Corrigir o texto: quem aprova pode mudar o título e a descrição antes de decidir (e depois de aprovar)
+  const podeCorrigir = item.status === 'pendente' || item.status === 'aprovado';
+  const [corrigir, setCorrigir] = useState(false);
+  const [titulo, setTitulo] = useState(item.titulo ?? '');
+  const [descricao, setDescricao] = useState(item.descricao ?? '');
+  const [erroTexto, setErroTexto] = useState('');
 
   const meta = [
     item.autor?.nome ?? geral('autorDesconhecido'),
@@ -26,6 +33,20 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
     modulo && anoSemestre(modulo.ano, modulo.semestre, agrup),
     data(item.created_at),
   ].filter(Boolean).join(' · ');
+
+  function abrirCorrecao() {
+    setTitulo(item.titulo ?? '');
+    setDescricao(item.descricao ?? '');
+    setErroTexto('');
+    setCorrigir(true);
+  }
+
+  async function guardarTexto() {
+    const mudanca = textoCorrigido(item, { titulo, descricao });
+    if (mudanca.erro) { setErroTexto(texto(mudanca.erro)); return; }
+    if (!Object.keys(mudanca).length) { setCorrigir(false); return; }
+    if (await onGuardarTexto(item, mudanca)) setCorrigir(false);
+  }
 
   function confirmarRejeicao() {
     if (!semMigracao && !motivo.trim()) { setErro(texto('motivoEmFalta')); return; }
@@ -36,14 +57,59 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
     <div className="space-y-4">
       <Previsualizacao item={item} />
 
-      <div>
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-xl font-semibold text-tinta">{item.titulo || comum('semTitulo')}</h2>
-          <Estado estado={item.status} t={t.trabalho} />
+      {corrigir ? (
+        <div className="space-y-3 rounded-xl border border-dashed border-linha-2 p-4">
+          <p className="text-sm text-cinza">{texto('corrigirAjuda')}</p>
+          <div>
+            <label htmlFor={`titulo-${item.id_media_items}`} className="block text-sm font-medium text-tinta">{texto('campoTitulo')}</label>
+            <input
+              id={`titulo-${item.id_media_items}`}
+              autoFocus
+              value={titulo}
+              maxLength={MAX_TITULO}
+              onChange={e => { setTitulo(e.target.value); setErroTexto(''); }}
+              className="mt-1 w-full rounded-lg border border-linha bg-papel px-3 py-2 text-sm text-tinta placeholder:text-cinza/70 focus:border-acao/60 focus:outline-none focus:ring-1 focus:ring-acao/20"
+            />
+          </div>
+          <div>
+            <label htmlFor={`descricao-${item.id_media_items}`} className="block text-sm font-medium text-tinta">{texto('campoDescricao')}</label>
+            <textarea
+              id={`descricao-${item.id_media_items}`}
+              rows={5}
+              value={descricao}
+              maxLength={MAX_DESCRICAO}
+              onChange={e => setDescricao(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-linha bg-papel px-3 py-2 text-sm text-tinta placeholder:text-cinza/70 focus:border-acao/60 focus:outline-none focus:ring-1 focus:ring-acao/20"
+            />
+            {descricao.length > MAX_DESCRICAO - 100 && (
+              <p className="mt-1 text-right text-xs text-cinza">{descricao.length} / {MAX_DESCRICAO}</p>
+            )}
+          </div>
+          {erroTexto && <p className="text-xs text-ecgm-r">{erroTexto}</p>}
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={guardarTexto} disabled={aTratar || !titulo.trim()} className="botao-acao disabled:opacity-50">
+              {texto('guardarTexto')}
+            </button>
+            <button type="button" onClick={() => setCorrigir(false)} className="text-sm text-cinza hover:text-tinta">
+              {geral('cancelar')}
+            </button>
+          </div>
         </div>
-        <p className="mt-1 text-sm text-cinza">{meta}</p>
-        {item.descricao && <p className="mt-3 whitespace-pre-line text-sm text-tinta-2">{item.descricao}</p>}
-      </div>
+      ) : (
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-xl font-semibold text-tinta">{item.titulo || comum('semTitulo')}</h2>
+            <Estado estado={item.status} t={t.trabalho} />
+          </div>
+          <p className="mt-1 text-sm text-cinza">{meta}</p>
+          {item.descricao && <p className="mt-3 whitespace-pre-line text-sm text-tinta-2">{item.descricao}</p>}
+          {podeCorrigir && !rejeitar && (
+            <button type="button" onClick={abrirCorrecao} disabled={aTratar} className="mt-2 text-sm text-acao hover:underline disabled:opacity-50">
+              ✎ {texto('corrigirTexto')}
+            </button>
+          )}
+        </div>
+      )}
 
       {item.status === 'rejeitado' && item.motivo_rejeicao && (
         <div className="rounded-lg border border-ecgm-r/25 bg-ecgm-r/5 px-4 py-3 text-sm text-tinta-2">
@@ -52,7 +118,7 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
         </div>
       )}
 
-      {item.status === 'pendente' && !rejeitar && (
+      {item.status === 'pendente' && !rejeitar && !corrigir && (
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={() => onAprovar(item)} disabled={aTratar} className="botao-acao h-12 disabled:opacity-50">
             ✓ {texto('aprovar')}
@@ -98,7 +164,7 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
         </div>
       )}
 
-      {item.status === 'aprovado' && (
+      {item.status === 'aprovado' && !corrigir && (
         <button type="button" onClick={() => onRetirar(item)} disabled={aTratar} className="botao hover:!border-ecgm-r hover:text-ecgm-r disabled:opacity-50">
           {doTrabalho('retirarTitulo', { biblioteca: minuscula(t.biblioteca.singular), genero: t.biblioteca.genero })}
         </button>

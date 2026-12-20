@@ -381,7 +381,14 @@
       "motivoExemplo": "Ex.: A textura está em falta. Corrige e submete de novo.",
       "motivoEmFalta": "Escreve o motivo: é enviado a quem submeteu.",
       "semMigracao": "Para o motivo seguir na notificação, corre a migração {ficheiro}.",
-      "confirmarRejeicao": "Confirmar rejeição"
+      "confirmarRejeicao": "Confirmar rejeição",
+      "corrigirTexto": "Corrigir o texto",
+      "corrigirAjuda": "Podes corrigir o título e a descrição. Fica público o texto corrigido, e quem submeteu também o vê.",
+      "campoTitulo": "Título",
+      "campoDescricao": "Descrição",
+      "guardarTexto": "Guardar o texto",
+      "textoGuardado": "O texto de «{titulo}» foi guardado.",
+      "tituloEmFalta": "Escreve um título."
     },
     "trabalhos": {
       "descricao": "Só {genero, select, f {as aprovadas} other {os aprovados}} aparecem no site. {genero, select, f {As pessoais} other {Os pessoais}} só tu vês.",

@@ -11,7 +11,7 @@ import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
 import { tradutor } from './mensagens.mjs';
 import {
   trabalhosDaEntidade, contarPorEstado, ordenar, acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, ACEITES,
-  aceites, erroDoFicheiro as erroTraduzido, LIMITE_MB,
+  aceites, erroDoFicheiro as erroTraduzido, LIMITE_MB, textoCorrigido, MAX_TITULO, MAX_DESCRICAO,
 } from '../src/lib/trabalhos.js';
 
 const erroDoFicheiro = (ficheiro, idioma) => erroTraduzido(ficheiro, tradutor('painel.ficheiro', idioma));
@@ -87,6 +87,15 @@ describe('Os meus trabalhos: o que o autor pode mudar', () => {
     await como(PROF, `update media_items set status = 'aprovado' where id_media_items = $1`, [id]);
     await mudarTitulo(PROF, id, 'Sem gralha');
     assert.equal((await estado(id)).titulo, 'Sem gralha');
+  });
+
+  it('pendente: quem aprova corrige o título antes de decidir, e o pedido continua pendente', async () => {
+    const id = await novo('Robo com gralha', 'pendente');
+    await mudarTitulo(PROF, id, 'Robô');
+    assert.deepEqual(await um(`select titulo, status, decidido_em, decidido_por from media_items where id_media_items = $1`, [id]),
+      { titulo: 'Robô', status: 'pendente', decidido_em: null, decidido_por: null });
+    assert.equal(await tenta(COLEGA, `update media_items set titulo = 'Outro' where id_media_items = $1`, [id]), false,
+      'quem não aprova no módulo não corrige');
   });
 
   it('rejeitado: o autor corrige e envia de novo', async () => {
@@ -198,5 +207,33 @@ describe('Os meus trabalhos: a página', () => {
     assert.match(erroDoFicheiro({ name: 'notas.pdf', size: MB }), /não é aceite/, 'o formato vem antes do tamanho');
     assert.equal(erroDoFicheiro({ name: 'vazio.glb', size: 0 }), 'O ficheiro está vazio.');
     assert.equal(erroDoFicheiro({ name: 'capa.png', size: 60 * MB }, 'en'), 'The file is over the 50 MB limit. Make the image smaller and try again.');
+  });
+});
+
+describe('Aprovações: corrigir o texto (textoCorrigido)', () => {
+  const item = { titulo: 'Robo', descricao: 'Um robô.' };
+
+  it('devolve só o que mudou, já aparado', () => {
+    assert.deepEqual(textoCorrigido(item, { titulo: '  Robô ', descricao: 'Um robô.' }), { titulo: 'Robô' });
+    assert.deepEqual(textoCorrigido(item, { titulo: 'Robo', descricao: ' Um robô animado. ' }), { descricao: 'Um robô animado.' });
+  });
+
+  it('sem mudanças, não há nada para guardar', () => {
+    assert.deepEqual(textoCorrigido(item, { titulo: 'Robo ', descricao: 'Um robô.' }), {});
+    assert.deepEqual(textoCorrigido({ titulo: 'A', descricao: null }, { titulo: 'A', descricao: '  ' }), {});
+  });
+
+  it('apagar a descrição guarda-a vazia (null)', () => {
+    assert.deepEqual(textoCorrigido(item, { titulo: 'Robo', descricao: '' }), { descricao: null });
+  });
+
+  it('o título não pode ficar vazio', () => {
+    assert.deepEqual(textoCorrigido(item, { titulo: '   ', descricao: 'x' }), { erro: 'tituloEmFalta' });
+  });
+
+  it('respeita os limites do formulário de submissão', () => {
+    const r = textoCorrigido(item, { titulo: 'a'.repeat(MAX_TITULO + 10), descricao: 'b'.repeat(MAX_DESCRICAO + 10) });
+    assert.equal(r.titulo.length, MAX_TITULO);
+    assert.equal(r.descricao.length, MAX_DESCRICAO);
   });
 });

@@ -381,7 +381,14 @@
       "motivoExemplo": "E.g. The texture is missing. Fix it and submit again.",
       "motivoEmFalta": "Write the reason: it is sent to whoever submitted it.",
       "semMigracao": "For the reason to be included in the notification, run the migration {ficheiro}.",
-      "confirmarRejeicao": "Confirm rejection"
+      "confirmarRejeicao": "Confirm rejection",
+      "corrigirTexto": "Edit the text",
+      "corrigirAjuda": "You can correct the title and the description. The corrected text is what becomes public, and the person who submitted it sees it too.",
+      "campoTitulo": "Title",
+      "campoDescricao": "Description",
+      "guardarTexto": "Save the text",
+      "textoGuardado": "The text of “{titulo}” was saved.",
+      "tituloEmFalta": "Write a title."
     },
     "trabalhos": {
       "descricao": "Only the approved ones appear on the site. Only you can see the personal ones.",

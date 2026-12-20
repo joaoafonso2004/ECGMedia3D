@@ -152,7 +152,8 @@ export default function PainelAprovacoes() {
   const selecionado = lista.find(i => i.id_media_items === aberto) ?? (largo ? lista[0] : null);
   const moduloDe = id => dados?.modulos.find(m => m.id_modulo === id);
 
-  async function decidir(item, alteracao, mensagem) {
+  // fechar: aprovar, rejeitar e retirar fecham o detalhe; corrigir o texto deixa-o aberto
+  async function decidir(item, alteracao, mensagem, fechar = true) {
     setATratar(true);
     setAviso(null);
     const { data: linhas, error } = await createSupabaseBrowser()
@@ -163,7 +164,7 @@ export default function PainelAprovacoes() {
       return false;
     }
     setAviso({ texto: mensagem });
-    setAberto(null);
+    if (fechar) setAberto(null);
     setDados(await pedido());
     return true;
   }
@@ -184,6 +185,9 @@ export default function PainelAprovacoes() {
   const onRejeitar = (item, motivo) => decidir(item,
     dados?.semMigracao ? { status: 'rejeitado' } : { status: 'rejeitado', motivo_rejeicao: motivo },
     texto('rejeitado', { titulo: tituloDe(item), autor: autorDe(item), genero }));
+  // Corrigir o título e a descrição não decide nada: o estado fica como estava
+  const onGuardarTexto = (item, mudanca) => decidir(item, mudanca,
+    texto('textoGuardado', { titulo: mudanca.titulo ?? tituloDe(item) }), false);
   // Retirar pede confirmação na janela do site (Confirmar), como nas outras páginas do painel
   const onRetirar = item => setRetirar(item);
   async function confirmarRetirar(item) {
@@ -204,6 +208,7 @@ export default function PainelAprovacoes() {
       onAprovar={onAprovar}
       onRejeitar={onRejeitar}
       onRetirar={onRetirar}
+      onGuardarTexto={onGuardarTexto}
     />
   );
 
