@@ -7,23 +7,34 @@
  * esse instante; os losangos e as pontas da barra arrastam-se.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import {
-  LIMITES, MOVIMENTOS, MOVIMENTOS_CAMARA, ajustarFaixaDoItem, intervaloDoMovimento, itemDaCena, marcarPontoNaCena, moverPonto,
+  LIMITES, ajustarFaixaDoItem, intervaloDoMovimento, itemDaCena, marcarPontoNaCena, moverPonto,
   mudarItem, mudarPontosDoEstudio, pontoEm, pontosDoEstudio, redimensionarFaixaDoEstudio, redimensionarMovimento, tirarPonto,
 } from '@/lib/cenaVideo';
 import { intervaloDosPontos } from '@/lib/intervaloAnimacao';
 import { campoIntervaloDoEstudio, indiceNoInstante, moverInstante } from '@/lib/estudios/movimento';
 import { BotaoSinal } from './controlos';
+import { useOpcoes } from './textos';
 
 const PASSO = 0.05; // segundos: ao arrastar, os instantes ficam certos
 const acertar = t => Math.round(t / PASSO) * PASSO;
-const formatoDoTempo = new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
-const segundos = t => `${formatoDoTempo.format(t)} s`;
 const GRELHA = 'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2';
 const esticar = e => e.ctrlKey || e.metaKey;
 
+/** Um instante escrito no idioma do site: 1,5 s ou 1.5 s */
+function useSegundos() {
+  const locale = useLocale(); // pt-PT ou en-GB
+  return useMemo(() => {
+    const formato = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+    return t => `${formato.format(t)} s`;
+  }, [locale]);
+}
+
 function Faixa({ nome, inicio, fim, duracao, arrastar, onMudar, desativado, segueMusica = false }) {
+  const texto = useTranslations('criador.linha');
+  const segundos = useSegundos();
   const inicioPercentagem = 100 * inicio / duracao;
   const fimPercentagem = 100 * fim / duracao;
   return (
@@ -34,13 +45,13 @@ function Faixa({ nome, inicio, fim, duracao, arrastar, onMudar, desativado, segu
           style={{ left: `${inicioPercentagem}%`, right: `${100 - fimPercentagem}%` }} />
         {['inicio', 'fim'].map(lado => {
           const t = lado === 'inicio' ? inicio : fim;
-          const rotulo = `${lado === 'inicio' ? 'Início' : 'Fim'} de ${nome}`;
+          const rotulo = texto(lado === 'inicio' ? 'inicioDe' : 'fimDe', { nome });
           const esquerda = lado === 'inicio'
             ? `clamp(0px, calc(${inicioPercentagem}% - 0.625rem), calc(100% - 2.5rem))`
             : `clamp(1.25rem, max(calc(${fimPercentagem}% - 0.625rem), calc(${inicioPercentagem}% + 0.625rem)), calc(100% - 1.25rem))`;
           return (
             <button key={lado} type="button" aria-label={`${rotulo}, ${segundos(t)}`}
-              title={`${rotulo} · ${segundos(t)}${segueMusica ? '' : ' · Ctrl para manter as poses'}`}
+              title={`${rotulo} · ${segundos(t)}${segueMusica ? '' : ` · ${texto('ctrlPoses')}`}`}
               disabled={desativado}
               className="absolute inset-y-0 z-10 grid w-5 cursor-ew-resize touch-none place-items-center rounded focus-visible:outline-2 focus-visible:outline-acao disabled:cursor-default"
               style={{ left: esquerda }}
@@ -73,6 +84,8 @@ function Linha({ id, nome, item: o, trilho, intervalo, escolhido, noPonto, durac
   const entra = o.entra ?? 0;
   const sai = Math.min(o.sai ?? duracao, duracao);
   const daCamara = id === 'camara';
+  const texto = useTranslations('criador.linha');
+  const segundos = useSegundos();
   return (
     <div className={GRELHA}>
       <button type="button" onClick={() => onSelecionar(id)} title={nome}
@@ -84,7 +97,7 @@ function Linha({ id, nome, item: o, trilho, intervalo, escolhido, noPonto, durac
         <div className={`absolute inset-y-1 rounded ${escolhido ? 'bg-acao/35' : 'bg-mosaico-2'}`}
           style={{ left: `${(Math.min(entra, duracao) / duracao) * 100}%`, right: `${100 - (sai / duracao) * 100}%` }}>
           {!trilho && !daCamara && escolhido && ['entra', 'sai'].map(lado => (
-            <span key={lado} title={lado === 'entra' ? 'Arrasta para mudar quando aparece' : 'Arrasta para mudar quando desaparece'}
+            <span key={lado} title={texto(lado === 'entra' ? 'quandoAparece' : 'quandoDesaparece')}
               className={`absolute inset-y-0 w-2 cursor-ew-resize touch-none rounded bg-acao/70 ${lado === 'entra' ? 'left-0' : 'right-0'}`}
               onPointerDown={e => arrastar(e, t => {
                 const v = acertar(t);
@@ -95,7 +108,7 @@ function Linha({ id, nome, item: o, trilho, intervalo, escolhido, noPonto, durac
           ))}
         </div>
         {(trilho ? trilho.map(p => ({ t: p.t * duracao })) : o.pontos).map((p, i) => p.t <= duracao && (
-          <button key={i} type="button" aria-label={`Ponto de ${nome} aos ${segundos(p.t)}`} title={`${segundos(p.t)} · arrasta para mudar o instante`}
+          <button key={i} type="button" aria-label={texto('ponto', { nome, instante: segundos(p.t) })} title={texto('pontoTitulo', { instante: segundos(p.t) })}
             className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-ew-resize touch-none border border-superficie
               ${i === noPonto ? 'bg-ecgm-r' : 'bg-acao'} ${intervalo && (p.t < intervalo.inicio || p.t > intervalo.fim) ? 'opacity-40' : ''}`}
             style={{ left: `${(p.t / duracao) * 100}%` }}
@@ -124,6 +137,9 @@ function Linha({ id, nome, item: o, trilho, intervalo, escolhido, noPonto, durac
 export default function LinhaDoTempo({
   cena, objetos, nomes, selecao, onSelecionar, relogio, aTocar, onTocar, instante, onIr, onMudar, onDuracao, desativado,
 }) {
+  const texto = useTranslations('criador.linha');
+  const opcoes = useOpcoes();
+  const segundos = useSegundos();
   const { duracao } = cena;
   const cursor = useRef(null);
   const mostrador = useRef(null);
@@ -138,7 +154,7 @@ export default function LinhaDoTempo({
     mostrar(r.t);
     r.ouvintes.add(mostrar);
     return () => { r.ouvintes.delete(mostrar); };
-  }, [relogio]);
+  }, [relogio, segundos]);
 
   /** Segue o rato até o largar; `aoMexer` recebe o instante debaixo dele, e se o rato já andou desde que carregou */
   function arrastar(e, aoMexer, valorInicial) {
@@ -179,25 +195,25 @@ export default function LinhaDoTempo({
   };
   const pontosEmSegundos = trilho?.map(p => ({ t: p.t * duracao }));
   const indice = trilho ? indiceNoInstante(trilho, instante / duracao) : item ? pontoEm(item, instante) : -1;
-  const linhas = [{ id: 'camara', nome: 'Câmara', item: cena.camara }, ...objetos.map(o => ({ id: o.id, nome: nomes[o.id], item: o }))];
+  const linhas = [{ id: 'camara', nome: texto('camara'), item: cena.camara }, ...objetos.map(o => ({ id: o.id, nome: nomes[o.id], item: o }))];
   const efeitos = cena.estudio ? [] : item?.movimentos ?? [];
   const pontosLivres = cena.estudio ? [] : item?.pontos ?? [];
   const podeEsticarPontos = pontosLivres.length >= 2 && pontosLivres[0].t < duracao;
-  const regras = selecao === 'camara' ? MOVIMENTOS_CAMARA : MOVIMENTOS;
+  const grupo = selecao === 'camara' ? 'movimentosCamara' : 'movimentos';
 
   return (
     <div className="select-none rounded-xl border border-linha bg-superficie p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <BotaoSinal rotulo={aTocar ? 'Parar (barra de espaço)' : 'Ver (barra de espaço)'} onClick={() => onTocar(!aTocar)} desativado={desativado}
+        <BotaoSinal rotulo={aTocar ? texto('parar') : texto('ver')} onClick={() => onTocar(!aTocar)} desativado={desativado}
           className="bg-acao text-white hover:bg-acao-escuro hover:text-white">
           <svg viewBox="0 0 16 16" className="size-3.5" fill="currentColor" aria-hidden>
             {aTocar ? <path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" /> : <path d="M3.5 1.8v12.4L14 8z" />}
           </svg>
         </BotaoSinal>
-        <span ref={mostrador} className="inline-block min-w-11 text-xs font-medium tabular-nums text-tinta">0,0 s</span>
+        <span ref={mostrador} className="inline-block min-w-11 text-xs font-medium tabular-nums text-tinta">{segundos(0)}</span>
         <label className="flex items-center gap-1 text-xs text-tinta-2">
-          <span>Vídeo</span>
-          <input key={duracao} aria-label="Duração do vídeo em segundos" type="number" defaultValue={duracao}
+          <span>{texto('video')}</span>
+          <input key={duracao} aria-label={texto('duracao')} type="number" defaultValue={duracao}
             min={LIMITES.duracao.min} max={LIMITES.duracao.max} step={0.1} disabled={desativado}
             className="h-8 w-16 rounded-lg border border-linha-2 bg-papel px-1.5 text-right tabular-nums"
             onBlur={e => {
@@ -214,17 +230,17 @@ export default function LinhaDoTempo({
               onClick={() => onMudar(c => c.estudio
                 ? mudarPontosDoEstudio(c, selecao, pontos => pontos.filter((_, i) => i !== indice))
                 : mudarItem(c, selecao, o => tirarPonto(o, indice)))}>
-              Tirar ponto
+              {texto('tirarPonto')}
             </button>
           )}
           <button type="button" className="botao h-8 px-3 text-xs disabled:opacity-50" disabled={desativado || !item || (indice >= 0 && !aTocar)}
-            title="Guarda o sítio onde o objeto escolhido está neste instante. Depois muda o instante, mexe nele, e ele passa de um ponto ao outro."
+            title={texto('marcarAjuda')}
             onClick={() => {
               const t = relogio.current.t;
               onIr(t);
               onMudar(c => marcarPontoNaCena(c, selecao, t));
             }}>
-            <span aria-hidden className="size-2 rotate-45 bg-acao" /> Marcar ponto
+            <span aria-hidden className="size-2 rotate-45 bg-acao" /> {texto('marcar')}
           </button>
         </div>
       </div>
@@ -232,7 +248,7 @@ export default function LinhaDoTempo({
       <div className="mt-2 max-h-45 overflow-y-auto overscroll-contain px-1">
         <div className={GRELHA}>
           <span />
-          <div data-regua role="slider" tabIndex={0} aria-label="Instante do vídeo" aria-valuemin={0} aria-valuemax={duracao} aria-valuenow={Math.min(instante, duracao)}
+          <div data-regua role="slider" tabIndex={0} aria-label={texto('instante')} aria-valuemin={0} aria-valuemax={duracao} aria-valuenow={Math.min(instante, duracao)}
             aria-valuetext={segundos(instante)}
             className="relative h-5 cursor-ew-resize touch-none text-[10px] text-cinza focus-visible:outline-2 focus-visible:outline-acao"
             onPointerDown={e => arrastar(e, t => onIr(acertar(t)))}
@@ -254,21 +270,21 @@ export default function LinhaDoTempo({
                 arrastar={arrastar} onSelecionar={onSelecionar} onIr={onIr} onMudar={onMudar} />
             ))}
             {trilho?.length >= 2 && (
-              <Faixa nome={selecao === 'camara' ? 'Movimento da câmara' : 'Movimento do objeto'}
+              <Faixa nome={texto(selecao === 'camara' ? 'movimentoCamara' : 'movimentoObjeto')}
                 {...intervaloDosPontos(pontosEmSegundos, intervaloEstudio(selecao), duracao)} duracao={duracao}
                 arrastar={arrastar} desativado={desativado}
                 onMudar={(lado, t, comCtrl) => onMudar(c => redimensionarFaixaDoEstudio(c, cena, selecao, lado, t, PASSO, comCtrl),
                   `intervalo-${selecao}-${lado}`)} />
             )}
             {podeEsticarPontos && (
-              <Faixa nome={selecao === 'camara' ? 'Pontos da câmara' : 'Pontos do objeto'}
+              <Faixa nome={texto(selecao === 'camara' ? 'pontosCamara' : 'pontosObjeto')}
                 {...intervaloDosPontos(pontosLivres, item.intervaloPontos, duracao)} duracao={duracao}
                 arrastar={arrastar} desativado={desativado}
                 onMudar={(lado, t, comCtrl) => onMudar(c => mudarItem(c, selecao, o =>
                   ajustarFaixaDoItem(o, item, lado, t, PASSO, duracao, comCtrl)), `intervalo-${selecao}-${lado}`)} />
             )}
             {efeitos.map((m, i) => (
-              <Faixa key={i} nome={regras.find(r => r.tipo === m.tipo)?.rotulo ?? m.tipo}
+              <Faixa key={i} nome={opcoes.nome(grupo, m.tipo)}
                 {...intervaloDoMovimento(m, duracao)} duracao={duracao} arrastar={arrastar} desativado={desativado} segueMusica={m.tipo === 'musica'}
                 onMudar={(lado, t, comCtrl) => onMudar(c => mudarItem(c, selecao, o => ({
                   ...o, movimentos: o.movimentos.map((mov, j) => j === i
@@ -282,7 +298,7 @@ export default function LinhaDoTempo({
           </div>
       </div>
       {(trilho?.length >= 2 || podeEsticarPontos || efeitos.length > 0) && (
-        <p className="mt-1 px-1 text-[11px] text-cinza">Arrasta uma ponta para mudar a duração. Mantém Ctrl ou ⌘ para conservar as poses e ajustar a velocidade.</p>
+        <p className="mt-1 px-1 text-[11px] text-cinza">{texto('pontasAjuda')}</p>
       )}
     </div>
   );

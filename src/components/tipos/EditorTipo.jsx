@@ -9,6 +9,8 @@
  */
 
 import { useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { idiomaDoLocale } from '@/lib/idiomas';
 import { termosDosDados } from '@/lib/tipos';
 import { Separadores, EscolhaIdioma } from './ui';
 import SeparadorVocabulario from './SeparadorVocabulario';
@@ -17,10 +19,13 @@ import SeparadorPainel from './SeparadorPainel';
 import SeparadorPreVisualizacao from './SeparadorPreVisualizacao';
 
 export default function EditorTipo({ dados, onChange, nomeTipo, pessoas = null, erros = [], separador, onSeparador }) {
-  const [idioma, setIdioma] = useState('pt');
+  const texto = useTranslations('plataforma.editor');
+  const idiomaSite = idiomaDoLocale(useLocale());
+  const [idioma, setIdioma] = useState('pt'); // o dos termos que se estão a editar
 
   const termos = useMemo(() => termosDosDados(dados, idioma), [dados, idioma]);
-  const termosPt = useMemo(() => termosDosDados(dados, 'pt'), [dados]);
+  // As frases à volta (permissões, partes do painel) usam os termos no idioma do site
+  const termosSite = useMemo(() => termosDosDados(dados, idiomaSite), [dados, idiomaSite]);
   const errosDe = onde => erros.filter(e => e.onde === onde);
 
   function mudarTermo(lingua, chave, campo, valor) {
@@ -41,10 +46,10 @@ export default function EditorTipo({ dados, onChange, nomeTipo, pessoas = null, 
           ativo={separador}
           onChange={onSeparador}
           itens={[
-            { id: 'vocabulario', titulo: 'Vocabulário', erros: errosDe('vocabulario').length },
-            { id: 'funcoes', titulo: 'Funções', erros: errosDe('funcoes').length },
-            { id: 'painel', titulo: 'Painel', erros: errosDe('painel').length },
-            { id: 'previsualizacao', titulo: 'Pré-visualização' },
+            { id: 'vocabulario', titulo: texto('vocabulario'), erros: errosDe('vocabulario').length },
+            { id: 'funcoes', titulo: texto('funcoes'), erros: errosDe('funcoes').length },
+            { id: 'painel', titulo: texto('painel'), erros: errosDe('painel').length },
+            { id: 'previsualizacao', titulo: texto('previsualizacao') },
           ]}
         />
         {comIdioma && <div className="pb-2"><EscolhaIdioma idioma={idioma} onChange={setIdioma} /></div>}
@@ -58,7 +63,7 @@ export default function EditorTipo({ dados, onChange, nomeTipo, pessoas = null, 
           <SeparadorFuncoes
             dados={dados}
             idioma={idioma}
-            termosPt={termosPt}
+            termosSite={termosSite}
             pessoas={pessoas}
             erros={errosDe('funcoes')}
             onFuncoes={funcoes => onChange({ ...dados, funcoes })}
@@ -67,13 +72,13 @@ export default function EditorTipo({ dados, onChange, nomeTipo, pessoas = null, 
         {separador === 'painel' && (
           <SeparadorPainel
             dados={dados}
-            termos={termosPt}
+            termos={termosSite}
             erros={errosDe('painel')}
             onConfig={config => onChange({ ...dados, config })}
           />
         )}
         {separador === 'previsualizacao' && (
-          <SeparadorPreVisualizacao dados={dados} nomeTipo={nomeTipo} termos={termos} termosPt={termosPt} />
+          <SeparadorPreVisualizacao dados={dados} nomeTipo={nomeTipo} termos={termos} termosSite={termosSite} />
         )}
       </div>
     </div>

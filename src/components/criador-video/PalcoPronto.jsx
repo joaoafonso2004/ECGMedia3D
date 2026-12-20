@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import * as THREE from 'three';
 import { QUADROS, abrirPalco } from '@/lib/estudios/palco';
 import { avancar, instanteDo } from './relogio';
@@ -23,6 +24,7 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
   const palco = useRef(null);
   const tempo = useRef(duracao);
   const batida = useRef(som);
+  const t = useTranslations('criador.palco');
   const [pronto, setPronto] = useState(false);
   const { url } = modelo;
   const rotacao = modelo.rotacao.join(',');
@@ -119,7 +121,7 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
       <div ref={caixa} className="h-full w-full" />
       {!pronto && (
         <p className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit rounded-lg bg-black/60 px-3 py-2 text-sm text-white">
-          A preparar o estúdio…
+          {t('aPreparar')}
         </p>
       )}
     </>

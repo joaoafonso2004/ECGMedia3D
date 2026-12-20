@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { dadosDoTipo, dadosParaGuardar, validarDados, mesmosDados, slugTipo, slugTipoValido } from '@/lib/tipos';
 import EditorTipo from '@/components/tipos/EditorTipo';
@@ -19,6 +20,9 @@ import { Confirmar } from '@/components/painel/Pagina';
 const COLUNAS_TERMOS = 'tipo_entidade, id_entidade, idioma, chave, singular, plural, genero';
 
 export default function EditarTipoPage() {
+  const t = useTranslations('plataforma.tipo');
+  const plataforma = useTranslations('plataforma');
+  const geral = useTranslations('painel.geral');
   const { slug } = useParams();
   const router = useRouter();
   const superadmin = useSuperadmin();
@@ -102,10 +106,10 @@ export default function EditarTipoPage() {
 
   const erros = useMemo(() => {
     if (!dados) return [];
-    const lista = validarDados(dados);
-    if (!nome.trim()) lista.unshift({ onde: 'nome', mensagem: 'Indica o nome do tipo.' });
+    const lista = validarDados(dados, plataforma);
+    if (!nome.trim()) lista.unshift({ onde: 'nome', mensagem: t('semNome') });
     return lista;
-  }, [dados, nome]);
+  }, [dados, nome, plataforma, t]);
 
   const sujo = !!tipo && !!dados && (
     !mesmosDados(dados, original) || nome.trim() !== tipo.nome || descricao.trim() !== (tipo.descricao ?? '')
@@ -115,7 +119,7 @@ export default function EditarTipoPage() {
   async function guardar() {
     if (erros.length) {
       setMostrarErros(true);
-      setErroGuardar(`Falta corrigir ${erros.length === 1 ? '1 coisa' : `${erros.length} coisas`} antes de guardar.`);
+      setErroGuardar(plataforma('faltaCorrigir', { n: erros.length }));
       const primeiro = erros[0].onde;
       if (primeiro !== 'nome') setSeparador(primeiro);
       return;
@@ -131,7 +135,7 @@ export default function EditarTipoPage() {
     setAGuardar(false);
     if (error) { setErroGuardar(error.message); return; }
     setMostrarErros(false);
-    avisar('Tipo guardado. As entidades deste tipo já usam as alterações.');
+    avisar(t('guardado'));
     await carregar();
   }
 
@@ -147,25 +151,25 @@ export default function EditarTipoPage() {
   async function apagarTipo() {
     const { data, error } = await createSupabaseBrowser()
       .from('tipos_entidade').delete().eq('id_tipo', tipo.id_tipo).select('id_tipo');
-    if (error || !data?.length) throw new Error(error?.message ?? 'Não foi possível apagar o tipo.');
+    if (error || !data?.length) throw new Error(error?.message ?? t('naoApagou'));
     router.push('/painel/plataforma/tipos');
   }
 
   /* ─── Estados da página ─────────────────────────────────────── */
 
   if (superadmin === null || (superadmin && estado === 'a-carregar')) {
-    return <div className="p-8 text-sm text-cinza">A carregar…</div>;
+    return <div className="p-8 text-sm text-cinza">{geral('aCarregar')}</div>;
   }
   if (!superadmin) {
-    return <div className="mx-auto max-w-3xl p-4 sm:p-8"><Aviso>Só o administrador da plataforma edita os tipos de entidade.</Aviso></div>;
+    return <div className="mx-auto max-w-3xl p-4 sm:p-8"><Aviso>{t('soAdmin')}</Aviso></div>;
   }
   if (estado === 'nao-existe' || estado === 'erro') {
     return (
       <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-8">
         <Aviso tipo={estado === 'erro' ? 'erro' : 'info'}>
-          {estado === 'erro' ? `Não foi possível carregar o tipo: ${erroCarga}` : `Não existe nenhum tipo de entidade «${slug}».`}
+          {estado === 'erro' ? t('erroCarregar', { erro: erroCarga }) : t('naoExiste', { slug })}
         </Aviso>
-        <Link href="/painel/plataforma/tipos" className="botao">← Tipos de entidade</Link>
+        <Link href="/painel/plataforma/tipos" className="botao">← {plataforma('tipos.titulo')}</Link>
       </div>
     );
   }
@@ -174,35 +178,33 @@ export default function EditarTipoPage() {
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       {aviso}
 
-      <Link href="/painel/plataforma/tipos" className="text-sm text-cinza transition hover:text-tinta">← Tipos de entidade</Link>
+      <Link href="/painel/plataforma/tipos" className="text-sm text-cinza transition hover:text-tinta">← {plataforma('tipos.titulo')}</Link>
 
       {/* Cabeçalho */}
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-tinta">{nome.trim() || tipo.nome}</h1>
           <p className="mt-1 text-sm text-cinza">
-            {entidades.length === 0
-              ? 'Ainda nenhuma entidade usa este tipo.'
-              : <>Usado por {entidades.length === 1 ? '1 entidade' : `${entidades.length} entidades`}: {entidades.map(e => e.nome).join(', ')}.</>}
+            {entidades.length === 0 ? t('semEntidades') : t('usadoPor', { n: entidades.length, lista: entidades.map(e => e.nome).join(', ') })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="botao" onClick={() => setModalPreset(true)}>Guardar como preset</button>
+          <button type="button" className="botao" onClick={() => setModalPreset(true)}>{t('guardarPreset')}</button>
           <button
             type="button"
             className="botao hover:!border-ecgm-r hover:text-ecgm-r disabled:cursor-not-allowed disabled:opacity-40"
             onClick={() => setAApagar(true)}
             disabled={entidades.length > 0}
-            title={entidades.length > 0 ? 'Há entidades com este tipo: muda-lhes o tipo antes de o apagar.' : undefined}
+            title={entidades.length > 0 ? t('apagarComEntidades') : undefined}
           >
-            Apagar tipo
+            {t('apagar')}
           </button>
         </div>
       </div>
 
       {/* Nome e descrição */}
       <div className="mt-6 grid gap-4 rounded-xl border border-linha bg-superficie p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
-        <Campo rotulo="Nome do tipo" htmlFor="tipo-nome">
+        <Campo rotulo={t('nome')} htmlFor="tipo-nome">
           <input
             id="tipo-nome"
             className={inputCls + (mostrarErros && !nome.trim() ? ' !border-ecgm-r/50' : '')}
@@ -211,17 +213,17 @@ export default function EditarTipoPage() {
             onChange={e => setNome(e.target.value)}
           />
         </Campo>
-        <Campo rotulo="Descrição (opcional)" htmlFor="tipo-descricao">
+        <Campo rotulo={plataforma('tipos.descricaoOpcional')} htmlFor="tipo-descricao">
           <input
             id="tipo-descricao"
             className={inputCls}
             value={descricao}
             maxLength={200}
-            placeholder="ex.: Escolas, institutos e universidades."
+            placeholder={t('exemploDescricao')}
             onChange={e => setDescricao(e.target.value)}
           />
         </Campo>
-        <Campo rotulo="Identificador">
+        <Campo rotulo={plataforma('identificador')}>
           <p className="py-2 font-mono text-sm text-tinta-2">{tipo.slug}</p>
         </Campo>
       </div>
@@ -248,13 +250,13 @@ export default function EditarTipoPage() {
           dados={dados}
           sujo={sujo}
           onClose={() => setModalPreset(false)}
-          onGuardado={nomePreset => { setModalPreset(false); avisar(`Preset «${nomePreset}» guardado.`); carregar(); }}
+          onGuardado={nomePreset => { setModalPreset(false); avisar(t('presetGuardado', { nome: nomePreset })); carregar(); }}
         />
       )}
       {aApagar && (
-        <Confirmar titulo="Apagar tipo" onConfirmar={apagarTipo} onClose={() => setAApagar(false)}>
-          <p>Apagar o tipo <b>{tipo.nome}</b>?</p>
-          <p>Os termos e as funções deste tipo também são apagados. Não se pode desfazer.</p>
+        <Confirmar titulo={t('apagar')} onConfirmar={apagarTipo} onClose={() => setAApagar(false)}>
+          <p>{t.rich('apagarPergunta', { nome: tipo.nome, b: partes => <b>{partes}</b> })}</p>
+          <p>{t('apagarAviso')}</p>
         </Confirmar>
       )}
     </div>
@@ -264,6 +266,9 @@ export default function EditarTipoPage() {
 /* ─── Guardar como preset ─────────────────────────────────────── */
 
 function ModalGuardarPreset({ nomeInicial, descricaoInicial, presets, dados, sujo, onClose, onGuardado }) {
+  const t = useTranslations('plataforma.guardarPreset');
+  const plataforma = useTranslations('plataforma');
+  const geral = useTranslations('painel.geral');
   const [nome, setNome] = useState(nomeInicial);
   const [slug, setSlug] = useState(slugTipo(nomeInicial));
   const [slugMexido, setSlugMexido] = useState(false);
@@ -272,12 +277,12 @@ function ModalGuardarPreset({ nomeInicial, descricaoInicial, presets, dados, suj
   const [aGuardar, setAGuardar] = useState(false);
 
   const existente = presets.find(p => p.slug === slug);
-  const errosDados = validarDados(dados);
+  const errosDados = validarDados(dados, plataforma);
 
   async function guardar() {
-    if (!nome.trim()) { setErro('Indica o nome do preset.'); return; }
-    if (!slugTipoValido(slug)) { setErro('O identificador só pode ter minúsculas, números e hífenes.'); return; }
-    if (errosDados.length) { setErro(`Os dados do tipo têm erros: ${errosDados[0].mensagem}`); return; }
+    if (!nome.trim()) { setErro(t('semNome')); return; }
+    if (!slugTipoValido(slug)) { setErro(t('identificadorInvalido')); return; }
+    if (errosDados.length) { setErro(t('dadosComErros', { erro: errosDados[0].mensagem })); return; }
     // Se o preset já existe, o aviso por baixo do identificador e o botão «Substituir preset» já o dizem
     setAGuardar(true);
     const { error } = await createSupabaseBrowser().rpc('guardar_preset', {
@@ -289,13 +294,10 @@ function ModalGuardarPreset({ nomeInicial, descricaoInicial, presets, dados, suj
   }
 
   return (
-    <Modal titulo="Guardar como preset" onClose={onClose}>
+    <Modal titulo={t('titulo')} onClose={onClose}>
       <div className="space-y-4">
-        <p className="text-sm text-cinza">
-          Um preset é um modelo para criar tipos novos. Fica com o vocabulário, as funções e o painel
-          tal como estão agora no editor{sujo ? ', incluindo as alterações ainda por guardar neste tipo' : ''}.
-        </p>
-        <Campo rotulo="Nome do preset" htmlFor="preset-nome">
+        <p className="text-sm text-cinza">{t(sujo ? 'explicacaoSujo' : 'explicacao')}</p>
+        <Campo rotulo={t('nome')} htmlFor="preset-nome">
           <input
             id="preset-nome"
             className={inputCls}
@@ -305,9 +307,9 @@ function ModalGuardarPreset({ nomeInicial, descricaoInicial, presets, dados, suj
           />
         </Campo>
         <Campo
-          rotulo="Identificador"
+          rotulo={plataforma('identificador')}
           htmlFor="preset-slug"
-          ajuda={existente ? `Já existe um preset com este identificador («${existente.nome}»): vai ser substituído. Os tipos já criados a partir dele não mudam.` : 'Só minúsculas, números e hífenes.'}
+          ajuda={existente ? t('existente', { nome: existente.nome }) : t('identificadorAjuda')}
         >
           <input
             id="preset-slug"
@@ -317,14 +319,14 @@ function ModalGuardarPreset({ nomeInicial, descricaoInicial, presets, dados, suj
             onChange={e => { setSlug(e.target.value); setSlugMexido(true); setErro(''); }}
           />
         </Campo>
-        <Campo rotulo="Descrição (opcional)" htmlFor="preset-descricao">
+        <Campo rotulo={plataforma('tipos.descricaoOpcional')} htmlFor="preset-descricao">
           <input id="preset-descricao" className={inputCls} value={descricao} maxLength={200} onChange={e => setDescricao(e.target.value)} />
         </Campo>
         {erro && <p className="text-sm text-ecgm-r">{erro}</p>}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className="botao" onClick={onClose}>Cancelar</button>
+          <button type="button" className="botao" onClick={onClose}>{geral('cancelar')}</button>
           <button type="button" className="botao-acao disabled:opacity-50" onClick={guardar} disabled={aGuardar}>
-            {aGuardar ? 'A guardar…' : existente ? 'Substituir preset' : 'Guardar preset'}
+            {aGuardar ? geral('aGuardar') : t(existente ? 'substituir' : 'guardar')}
           </button>
         </div>
       </div>

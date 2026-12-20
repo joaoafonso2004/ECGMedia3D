@@ -3,20 +3,24 @@
 /* Funções (cargos) do tipo: nome, onde se atribuem, nível, permissões e função base */
 
 import { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { minuscula } from '@/lib/terminologia';
 import { PERMISSOES, GRUPOS_PERMISSOES, descreverPermissao } from '@/lib/permissoes';
 import { AMBITOS, MAX_TERMO, slugFuncao, novaFuncao } from '@/lib/tipos';
 import { inputCls, EscolhaGenero, Aviso } from './ui';
 
-/** "Toda a escola", "Um curso", "Uma disciplina" */
-function rotuloAmbito(ambito, t) {
-  const termo = { entidade: t.entidade, programa: t.programa, modulo: t.modulo }[ambito];
-  const f = termo.genero === 'f';
-  if (ambito === 'entidade') return `${f ? 'Toda a' : 'Todo o'} ${minuscula(termo.singular)}`;
-  return `${f ? 'Uma' : 'Um'} ${minuscula(termo.singular)}`;
-}
-
-export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, erros, onFuncoes }) {
+/**
+ * idioma: o dos nomes que se estão a editar; termosSite: os termos do tipo no idioma do site,
+ * para as frases à volta ("Toda a escola", "Um curso", as permissões).
+ */
+export default function SeparadorFuncoes({ dados, idioma, termosSite, pessoas, erros, onFuncoes }) {
+  const texto = useTranslations('plataforma.funcoes');
+  const textoPermissao = useTranslations('plataforma.permissoes');
+  /** "Toda a escola", "Um curso", "Uma disciplina" */
+  const rotuloAmbito = ambito => {
+    const termo = termosSite[ambito];
+    return texto(ambito === 'entidade' ? 'ambitoTodo' : 'ambitoUm', { termo: minuscula(termo.singular), genero: termo.genero });
+  };
   const funcoes = dados.funcoes;
   const focarNova = useRef(false);
 
@@ -57,7 +61,7 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
 
   function adicionar() {
     focarNova.current = true;
-    onFuncoes([...funcoes, novaFuncao(dados)]);
+    onFuncoes([...funcoes, novaFuncao(dados, texto('nova'))]);
   }
 
   // Depois de a função nova aparecer, o foco vai para o nome dela (já selecionado, para escrever por cima)
@@ -71,10 +75,7 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
 
   return (
     <div className="space-y-4">
-      <Aviso>
-        As funções vão da mais alta para a mais baixa (o <b>nível</b>). Quem pode gerir membros só dá funções de nível
-        inferior ao seu, e só dentro do sítio onde tem a sua. A <b>função base</b> é a que recebe quem entra.
-      </Aviso>
+      <Aviso>{texto.rich('explicacao', { b: partes => <b>{partes}</b> })}</Aviso>
 
       {erros.length > 0 && (
         <Aviso tipo="erro">
@@ -93,49 +94,48 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
         const faltaP = idioma === 'pt' && !nome.plural.trim();
 
         return (
-          <article key={f.id_funcao ?? `nova-${i}`} className="rounded-xl border border-linha bg-superficie" aria-label={`Função ${f.termos.pt.singular || 'sem nome'}`}>
+          <article key={f.id_funcao ?? `nova-${i}`} className="rounded-xl border border-linha bg-superficie" aria-label={texto('funcao', { nome: f.termos.pt.singular || texto('semNome') })}>
             {/* Nome */}
             <div className="flex flex-wrap items-end gap-3 border-b border-linha px-5 py-4">
               <div className="min-w-[10rem] flex-1">
-                <label htmlFor={`funcao-${i}-nome`} className="mb-1 block text-xs text-cinza">Nome ({idioma.toUpperCase()})</label>
+                <label htmlFor={`funcao-${i}-nome`} className="mb-1 block text-xs text-cinza">{texto('nome', { lingua: idioma.toUpperCase() })}</label>
                 <input
                   id={`funcao-${i}-nome`}
                   className={inputCls + (faltaS ? ' !border-ecgm-r/50' : '')}
                   value={nome.singular}
                   maxLength={MAX_TERMO}
-                  placeholder={idioma === 'en' ? f.termos.pt.singular : 'ex.: Professor'}
+                  placeholder={idioma === 'en' ? f.termos.pt.singular : texto('exemploSingular')}
                   onChange={e => mudarNome(i, 'singular', e.target.value)}
                 />
               </div>
               <div className="min-w-[10rem] flex-1">
-                <label htmlFor={`funcao-${i}-plural`} className="mb-1 block text-xs text-cinza">Plural</label>
+                <label htmlFor={`funcao-${i}-plural`} className="mb-1 block text-xs text-cinza">{texto('plural')}</label>
                 <input
                   id={`funcao-${i}-plural`}
                   className={inputCls + (faltaP ? ' !border-ecgm-r/50' : '')}
                   value={nome.plural}
                   maxLength={MAX_TERMO}
-                  placeholder={idioma === 'en' ? f.termos.pt.plural : 'ex.: Professores'}
+                  placeholder={idioma === 'en' ? f.termos.pt.plural : texto('exemploPlural')}
                   onChange={e => mudarNome(i, 'plural', e.target.value)}
                 />
               </div>
-              <EscolhaGenero valor={nome.genero} onChange={v => mudarNome(i, 'genero', v)} rotulo="Género do nome" />
+              <EscolhaGenero valor={nome.genero} onChange={v => mudarNome(i, 'genero', v)} rotulo={texto('genero')} />
 
               <div className="ml-auto flex items-center gap-2">
-                {f.e_base && <span className="rounded-full bg-acao/10 px-2.5 py-1 text-xs font-medium text-acao">Base</span>}
+                {f.e_base && <span className="rounded-full bg-acao/10 px-2.5 py-1 text-xs font-medium text-acao">{texto('base')}</span>}
                 {pessoas && (
                   <span className="rounded-full bg-mosaico px-2.5 py-1 text-xs text-tinta-2">
-                    {quantas === 1 ? '1 pessoa' : `${quantas} pessoas`}
+                    {texto('pessoas', { n: quantas })}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => apagar(i)}
                   disabled={temPessoas || funcoes.length === 1}
-                  title={temPessoas ? 'Há pessoas com esta função: tira-lha antes de a apagar.'
-                    : funcoes.length === 1 ? 'O tipo precisa de pelo menos uma função.' : 'Apagar esta função'}
+                  title={texto(temPessoas ? 'apagarComPessoas' : funcoes.length === 1 ? 'apagarUltima' : 'apagarAjuda')}
                   className="rounded-lg border border-linha px-3 py-1.5 text-xs font-medium text-cinza transition hover:border-ecgm-r/40 hover:text-ecgm-r disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-linha disabled:hover:text-cinza"
                 >
-                  Apagar
+                  {texto('apagar')}
                 </button>
               </div>
             </div>
@@ -143,20 +143,20 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
             {/* Onde, nível e base */}
             <div className="grid gap-4 border-b border-linha px-5 py-4 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)] sm:items-end">
               <div>
-                <label htmlFor={`funcao-${i}-ambito`} className="mb-1 block text-xs text-cinza">Atribui-se a</label>
+                <label htmlFor={`funcao-${i}-ambito`} className="mb-1 block text-xs text-cinza">{texto('atribuiSe')}</label>
                 <select
                   id={`funcao-${i}-ambito`}
                   className={inputCls + ' appearance-none'}
                   value={f.ambito}
                   disabled={temPessoas && !!f.id_funcao}
-                  title={temPessoas ? 'Já há pessoas com esta função: o sítio onde se atribui não pode mudar.' : undefined}
+                  title={temPessoas ? texto('ambitoFixo') : undefined}
                   onChange={e => mudar(i, { ambito: e.target.value })}
                 >
-                  {AMBITOS.map(a => <option key={a} value={a}>{rotuloAmbito(a, termosPt)}</option>)}
+                  {AMBITOS.map(a => <option key={a} value={a}>{rotuloAmbito(a)}</option>)}
                 </select>
               </div>
               <div>
-                <label htmlFor={`funcao-${i}-nivel`} className="mb-1 block text-xs text-cinza">Nível (1 a 100)</label>
+                <label htmlFor={`funcao-${i}-nivel`} className="mb-1 block text-xs text-cinza">{texto('nivel')}</label>
                 <input
                   id={`funcao-${i}-nivel`}
                   type="number"
@@ -176,19 +176,19 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
                   onChange={() => escolherBase(i)}
                   className="size-4 accent-[var(--color-acao)]"
                 />
-                Função base (de quem entra)
+                {texto('funcaoBase')}
               </label>
             </div>
 
             {/* Permissões */}
             <fieldset className="px-5 py-4">
-              <legend className="mb-2 text-xs font-medium text-cinza">O que pode fazer</legend>
+              <legend className="mb-2 text-xs font-medium text-cinza">{texto('podeFazer')}</legend>
               <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
                 {GRUPOS_PERMISSOES.map(g => (
-                  <div key={g.chave}>
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-cinza/90">{g.titulo}</p>
+                  <div key={g}>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-cinza/90">{textoPermissao(`grupos.${g}`)}</p>
                     <ul className="space-y-1.5">
-                      {PERMISSOES.filter(p => p.grupo === g.chave).map(p => (
+                      {PERMISSOES.filter(p => p.grupo === g).map(p => (
                         <li key={p.chave}>
                           <label className="flex cursor-pointer items-start gap-2.5 text-sm text-tinta-2">
                             <input
@@ -197,7 +197,7 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
                               onChange={() => alternarPermissao(i, p.chave)}
                               className="mt-0.5 size-4 shrink-0 accent-[var(--color-acao)]"
                             />
-                            {descreverPermissao(p.chave, termosPt)}
+                            {descreverPermissao(p.chave, termosSite, textoPermissao)}
                           </label>
                         </li>
                       ))}
@@ -207,9 +207,7 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
               </div>
               {f.permissoes.includes('gerir_membros') && (
                 <p className="mt-3 text-xs text-cinza">
-                  {inferiores.length
-                    ? <>Pode dar as funções: {inferiores.join(', ')}.</>
-                    : <>Não há funções de nível inferior a esta: não pode dar nenhuma.</>}
+                  {inferiores.length ? texto('podeDar', { lista: inferiores.join(', ') }) : texto('naoPodeDar')}
                 </p>
               )}
             </fieldset>
@@ -218,7 +216,7 @@ export default function SeparadorFuncoes({ dados, idioma, termosPt, pessoas, err
       })}
 
       <button type="button" onClick={adicionar} className="botao w-full border-dashed">
-        + Nova função
+        {texto('adicionar')}
       </button>
     </div>
   );

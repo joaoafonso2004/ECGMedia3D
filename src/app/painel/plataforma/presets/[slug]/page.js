@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { dadosDoPreset, dadosParaGuardar, validarDados, mesmosDados } from '@/lib/tipos';
 import EditorTipo from '@/components/tipos/EditorTipo';
@@ -15,6 +16,9 @@ import { Campo, inputCls, Aviso, BarraGuardar, useSuperadmin, useAviso, useAviso
 import { Confirmar } from '@/components/painel/Pagina';
 
 export default function EditarPresetPage() {
+  const t = useTranslations('plataforma.preset');
+  const plataforma = useTranslations('plataforma');
+  const geral = useTranslations('painel.geral');
   const { slug } = useParams();
   const router = useRouter();
   const superadmin = useSuperadmin();
@@ -63,10 +67,10 @@ export default function EditarPresetPage() {
 
   const erros = useMemo(() => {
     if (!dados) return [];
-    const lista = validarDados(dados);
-    if (!nome.trim()) lista.unshift({ onde: 'nome', mensagem: 'Indica o nome do preset.' });
+    const lista = validarDados(dados, plataforma);
+    if (!nome.trim()) lista.unshift({ onde: 'nome', mensagem: plataforma('guardarPreset.semNome') });
     return lista;
-  }, [dados, nome]);
+  }, [dados, nome, plataforma]);
 
   const sujo = !!preset && !!dados && (
     !mesmosDados(dados, original) || nome.trim() !== preset.nome || descricao.trim() !== (preset.descricao ?? '')
@@ -76,7 +80,7 @@ export default function EditarPresetPage() {
   async function guardar() {
     if (erros.length) {
       setMostrarErros(true);
-      setErroGuardar(`Falta corrigir ${erros.length === 1 ? '1 coisa' : `${erros.length} coisas`} antes de guardar.`);
+      setErroGuardar(plataforma('faltaCorrigir', { n: erros.length }));
       if (erros[0].onde !== 'nome') setSeparador(erros[0].onde);
       return;
     }
@@ -91,7 +95,7 @@ export default function EditarPresetPage() {
     setAGuardar(false);
     if (error) { setErroGuardar(error.message); return; }
     setMostrarErros(false);
-    avisar('Preset guardado. Os tipos novos criados a partir dele já ficam assim.');
+    avisar(t('guardado'));
     aplicar(await buscar());
   }
 
@@ -106,23 +110,23 @@ export default function EditarPresetPage() {
   /** Depois da confirmação (Confirmar): um erro fica na janela */
   async function apagar() {
     const { data, error } = await createSupabaseBrowser().from('presets').delete().eq('slug', preset.slug).select('slug');
-    if (error || !data?.length) throw new Error(error?.message ?? 'Não foi possível apagar o preset.');
+    if (error || !data?.length) throw new Error(error?.message ?? t('naoApagou'));
     router.push('/painel/plataforma/tipos');
   }
 
   if (superadmin === null || (superadmin && estado === 'a-carregar')) {
-    return <div className="p-8 text-sm text-cinza">A carregar…</div>;
+    return <div className="p-8 text-sm text-cinza">{geral('aCarregar')}</div>;
   }
   if (!superadmin) {
-    return <div className="mx-auto max-w-3xl p-4 sm:p-8"><Aviso>Só o administrador da plataforma edita os presets.</Aviso></div>;
+    return <div className="mx-auto max-w-3xl p-4 sm:p-8"><Aviso>{t('soAdmin')}</Aviso></div>;
   }
   if (estado === 'nao-existe' || estado === 'erro') {
     return (
       <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-8">
         <Aviso tipo={estado === 'erro' ? 'erro' : 'info'}>
-          {estado === 'erro' ? `Não foi possível carregar o preset: ${erroCarga}` : `Não existe nenhum preset «${slug}».`}
+          {estado === 'erro' ? t('erroCarregar', { erro: erroCarga }) : t('naoExiste', { slug })}
         </Aviso>
-        <Link href="/painel/plataforma/tipos" className="botao">← Tipos de entidade</Link>
+        <Link href="/painel/plataforma/tipos" className="botao">← {plataforma('tipos.titulo')}</Link>
       </div>
     );
   }
@@ -131,27 +135,24 @@ export default function EditarPresetPage() {
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       {aviso}
 
-      <Link href="/painel/plataforma/tipos" className="text-sm text-cinza transition hover:text-tinta">← Tipos de entidade</Link>
+      <Link href="/painel/plataforma/tipos" className="text-sm text-cinza transition hover:text-tinta">← {plataforma('tipos.titulo')}</Link>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-cinza">Preset</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-cinza">{t('rotulo')}</p>
           <h1 className="text-2xl font-bold text-tinta">{nome.trim() || preset.nome}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-cinza">
-            Um modelo para criar tipos de entidade. Mudar o preset não muda os tipos já criados a partir dele:
-            cada tipo é uma cópia independente.
-          </p>
+          <p className="mt-1 max-w-2xl text-sm text-cinza">{t('descricao')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/painel/plataforma/tipos?novo=${preset.slug}`} className="botao">Criar um tipo com este preset</Link>
+          <Link href={`/painel/plataforma/tipos?novo=${preset.slug}`} className="botao">{t('criarTipo')}</Link>
           {preset.slug !== 'vazio' && (
-            <button type="button" className="botao hover:!border-ecgm-r hover:text-ecgm-r" onClick={() => setAApagar(true)}>Apagar preset</button>
+            <button type="button" className="botao hover:!border-ecgm-r hover:text-ecgm-r" onClick={() => setAApagar(true)}>{t('apagar')}</button>
           )}
         </div>
       </div>
 
       <div className="mt-6 grid gap-4 rounded-xl border border-linha bg-superficie p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
-        <Campo rotulo="Nome do preset" htmlFor="preset-nome">
+        <Campo rotulo={plataforma('guardarPreset.nome')} htmlFor="preset-nome">
           <input
             id="preset-nome"
             className={inputCls + (mostrarErros && !nome.trim() ? ' !border-ecgm-r/50' : '')}
@@ -160,10 +161,10 @@ export default function EditarPresetPage() {
             onChange={e => setNome(e.target.value)}
           />
         </Campo>
-        <Campo rotulo="Descrição (opcional)" htmlFor="preset-descricao">
+        <Campo rotulo={plataforma('tipos.descricaoOpcional')} htmlFor="preset-descricao">
           <input id="preset-descricao" className={inputCls} value={descricao} maxLength={200} onChange={e => setDescricao(e.target.value)} />
         </Campo>
-        <Campo rotulo="Identificador">
+        <Campo rotulo={plataforma('identificador')}>
           <p className="py-2 font-mono text-sm text-tinta-2">{preset.slug}</p>
         </Campo>
       </div>
@@ -182,9 +183,9 @@ export default function EditarPresetPage() {
       <BarraGuardar sujo={sujo} aGuardar={aGuardar} onGuardar={guardar} onDescartar={descartar} erro={erroGuardar} />
 
       {aApagar && (
-        <Confirmar titulo="Apagar preset" onConfirmar={apagar} onClose={() => setAApagar(false)}>
-          <p>Apagar o preset <b>{preset.nome}</b>?</p>
-          <p>Os tipos já criados a partir dele ficam como estão. Não se pode desfazer.</p>
+        <Confirmar titulo={t('apagar')} onConfirmar={apagar} onClose={() => setAApagar(false)}>
+          <p>{t.rich('apagarPergunta', { nome: preset.nome, b: partes => <b>{partes}</b> })}</p>
+          <p>{t('apagarAviso')}</p>
         </Confirmar>
       )}
     </div>

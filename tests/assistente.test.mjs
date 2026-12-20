@@ -14,6 +14,9 @@ import {
 import { CENA_INICIAL, LIMITES, MATERIAIS, MOVIMENTOS, normalizarCena, normalizarObjeto, novoObjeto } from '../src/lib/cenaVideo.js';
 import { CENAS_PRONTAS, MOVIMENTOS_PRONTOS, comMovimentoPronto } from '../src/lib/cenasProntas.js';
 import { FORMATOS } from '../src/lib/criadorVideo.js';
+import { tradutor } from './mensagens.mjs';
+
+const CRIADOR = tradutor('criador');
 
 const LIGACAO = { url: 'https://servico.exemplo/v1', chave: 'chave-de-teste', modelo: 'modelo-de-teste' };
 const MODELOS = ['Cadeira com tecido', 'Abacate'];
@@ -68,6 +71,14 @@ describe('Assistente: o pedido', () => {
     assert.deepEqual(corpo.response_format, { type: 'json_object' });
     assert.equal(corpo.messages[1].content, 'formato TikTok');
     assert.ok(corpo.messages[0].content.includes('"Abacate"'));
+  });
+
+  it('pede o aviso do que falta na língua do site', async () => {
+    const { fetchFn, pedidos } = servicoFalso('{}');
+    await pedirMudancas({ pedido: 'olá', ligacao: LIGACAO, fetchFn, idioma: 'en' });
+    await pedirMudancas({ pedido: 'olá', ligacao: LIGACAO, fetchFn });
+    assert.match(pedidos[0].corpo.messages[0].content, /"falta".*em inglês/);
+    assert.match(pedidos[1].corpo.messages[0].content, /"falta".*em português de Portugal/);
   });
 
   it('diz ao serviço como a cena está, só com o que é diferente do normal', async () => {
@@ -137,11 +148,12 @@ describe('Assistente: o pedido', () => {
     await assert.rejects(pedirMudancas({ pedido: 'olá', ligacao: null }), e => e.estado === 503);
   });
 
-  it('os erros do serviço chegam em português, sem detalhes do serviço', async () => {
+  it('os erros do serviço chegam na língua do site, sem detalhes do serviço', async () => {
+    const erro = (e, idioma) => tradutor('criador.assistente.erros', idioma)(e.chave, e.valores);
     await assert.rejects(pedirMudancas({ pedido: 'olá', ligacao: LIGACAO, fetchFn: servicoFalso('', { estado: 401 }).fetchFn }),
-      e => e.estado === 502 && /não respondeu/.test(e.message) && !/chave/.test(e.message));
+      e => e.estado === 502 && /não respondeu \(erro 401\)/.test(erro(e, 'pt')) && /didn’t answer/.test(erro(e, 'en')) && !/chave/.test(erro(e, 'pt')));
     await assert.rejects(pedirMudancas({ pedido: 'olá', ligacao: LIGACAO, fetchFn: servicoFalso('', { estado: 429 }).fetchFn }),
-      e => e.estado === 503 && /muitos pedidos/.test(e.message));
+      e => e.estado === 503 && /muitos pedidos/.test(erro(e, 'pt')));
     await assert.rejects(pedirMudancas({ pedido: 'olá', ligacao: LIGACAO, fetchFn: async () => { throw new Error('rede'); } }),
       e => e.estado === 504);
   });
@@ -180,7 +192,7 @@ describe('Assistente: montar a cena', () => {
     assert.equal(cena.objetos[0].movimentos[0].velocidade, 0.5);
     assert.equal(cena.objetos[0].fonte.id, 7);
     assert.equal(cena.ambiente.cor, '#1d4ed8');
-    assert.deepEqual(resumoDasMudancas(CENA, cena), ['Cadeira com tecido: rodar', 'Fundo #1d4ed8']);
+    assert.deepEqual(resumoDasMudancas(CENA, cena, CRIADOR), ['Cadeira com tecido: rodar', 'Fundo #1d4ed8']);
   });
 
   it('um vídeo de raiz começa com a cena vazia e junta vários movimentos', () => {
@@ -192,7 +204,7 @@ describe('Assistente: montar a cena', () => {
     assert.deepEqual(cena.objetos[0].movimentos.map(m => m.tipo), ['flutuar', 'rodar', 'pulsar']);
     assert.ok(cena.objetos[1].y > 1, 'o texto fica por cima do modelo');
     assert.equal(cena.formato, '9:16');
-    assert.deepEqual(resumoDasMudancas(CENA, cena).slice(-2), ['Formato 9:16', 'Duração 8 s']);
+    assert.deepEqual(resumoDasMudancas(CENA, cena, CRIADOR).slice(-2), ['Formato 9:16', 'Duração 8 s']);
   });
 
   it('o vídeo cresce para caber o que aparece no fim', () => {
@@ -204,14 +216,14 @@ describe('Assistente: montar a cena', () => {
 
   it('num vídeo de raiz, o resumo diz o que entrou e o que saiu', () => {
     const { cena } = aplicar({ novo: true, objetos: [{ modelo: 'Cadeira', copias: 2 }] });
-    assert.deepEqual(resumoDasMudancas(CENA, cena), ['Juntou 2 × Cadeira com tecido', 'Tirou Cadeira com tecido']);
+    assert.deepEqual(resumoDasMudancas(CENA, cena, CRIADOR), ['Juntou 2 × Cadeira com tecido', 'Tirou Cadeira com tecido']);
   });
 
   it('várias cópias ficam lado a lado, cada uma com o seu número na fórmula', () => {
     const { cena } = aplicar({ novo: true, objetos: [{ modelo: 'Peixe', copias: 3, espaco: 2, formulas: { y: 'sin(t-i*0.5)' } }] });
     assert.deepEqual(cena.objetos.map(o => o.x), [-2, 0, 2]);
     assert.deepEqual(cena.objetos.map(o => o.formulas.y), ['sin(t-0*0.5)', 'sin(t-1*0.5)', 'sin(t-2*0.5)']);
-    assert.deepEqual(resumoDasMudancas({ ...CENA, objetos: [] }, cena), ['Juntou 3 × Peixe']);
+    assert.deepEqual(resumoDasMudancas({ ...CENA, objetos: [] }, cena, CRIADOR), ['Juntou 3 × Peixe']);
     assert.equal(aplicar({ objetos: [{ modelo: 'Peixe', copias: 500 }] }).cena.objetos.length, LIMITES.objetos);
   });
 
@@ -226,7 +238,7 @@ describe('Assistente: montar a cena', () => {
     assert.equal(cena.estudio.id, 'foco');
     assert.deepEqual(cena.objetos.map(o => o.nome), ['Abacate'], 'num estúdio só conta o modelo');
     assert.equal(cena.duracao, 12);
-    assert.ok(resumoDasMudancas(CENA, cena).includes('Cena pronta: Foco'));
+    assert.ok(resumoDasMudancas(CENA, cena, CRIADOR).includes('Cena pronta: Foco'));
     assert.equal(aplicar({ video: { duracao: 6 } }, cena).cena.estudio.id, 'foco', 'mudar o vídeo não tira o estúdio');
     const livre = aplicar({ objetos: [{ id: 'o1', movimentos: ['rodar'] }] }, cena).cena;
     assert.equal(livre.estudio, null, 'mexer nos objetos volta à cena livre');
@@ -242,7 +254,15 @@ describe('Assistente: montar a cena', () => {
     const { cena } = aplicar({ camara: { pronto: 'volta', distancia: 1.5 } });
     assert.equal(cena.camara.distancia, 1.5);
     assert.equal(cena.camara.movimentos[0].tipo, 'rodar');
-    assert.deepEqual(resumoDasMudancas(CENA, cena), ['Câmara: dar a volta']);
+    assert.deepEqual(resumoDasMudancas(CENA, cena, CRIADOR), ['Câmara: dar a volta']);
+  });
+
+  it('o resumo vem no idioma do site, com os mesmos nomes do ecrã', () => {
+    const { cena } = aplicar({ camara: { pronto: 'volta' }, video: { duracao: 7.5 }, ambiente: { chao: 'espelho' } });
+    // Com chão, a cadeira pousa nele: também muda de posição
+    assert.deepEqual(resumoDasMudancas(CENA, cena, tradutor('criador', 'en')).sort(),
+      ['Cadeira com tecido: new position', 'Camera: go around', 'Floor: mirror', 'Length 7.5 s'].sort());
+    assert.ok(resumoDasMudancas(CENA, cena, CRIADOR).includes('Duração 7,5 s'));
   });
 
   it('um modelo que não existe é dito à pessoa, e o resto faz-se', () => {
@@ -270,7 +290,7 @@ describe('Assistente: montar a cena', () => {
       assert.deepEqual(normalizarCena(JSON.parse(JSON.stringify(cena))), cena, JSON.stringify(lixo));
       assert.ok(cena.objetos.some(o => o.id === 'o1'));
     }
-    assert.deepEqual(resumoDasMudancas(CENA, aplicar({}).cena), []);
+    assert.deepEqual(resumoDasMudancas(CENA, aplicar({}).cena, CRIADOR), []);
   });
 });
 

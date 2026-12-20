@@ -9,7 +9,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
+import { idiomaDoLocale } from '@/lib/idiomas';
 import { resolverTermos } from '@/lib/terminologia';
 import { dadosDoPreset, slugTipo, slugTipoValido } from '@/lib/tipos';
 import { Campo, inputCls, Modal, Aviso, useSuperadmin } from '@/components/tipos/ui';
@@ -22,8 +24,9 @@ function hierarquia(t) {
 }
 
 function Funcoes({ nomes }) {
+  const t = useTranslations('plataforma.tipos');
   return (
-    <ul className="flex flex-wrap gap-1.5" aria-label="Funções">
+    <ul className="flex flex-wrap gap-1.5" aria-label={t('funcoes')}>
       {nomes.map(({ nome, base }) => (
         <li key={nome} className={`rounded-full px-2.5 py-0.5 text-xs ${base ? 'bg-acao/10 text-acao' : 'bg-mosaico text-tinta-2'}`}>
           {nome}
@@ -34,6 +37,9 @@ function Funcoes({ nomes }) {
 }
 
 export default function TiposPage() {
+  const t = useTranslations('plataforma.tipos');
+  const geral = useTranslations('painel.geral');
+  const idioma = idiomaDoLocale(useLocale());
   const router = useRouter();
   const superadmin = useSuperadmin();
   const [estado, setEstado] = useState('a-carregar');
@@ -82,66 +88,63 @@ export default function TiposPage() {
     setNovo({ preset: presets.some(p => p.slug === pedido) ? pedido : 'vazio' });
   }, [estado, presets]);
 
-  const resumoTipos = useMemo(() => tipos.map(t => {
-    const termos = resolverTermos(linhas, { tipo: t.slug }, 'pt');
-    const doTipo = funcoes.filter(f => f.id_tipo === t.id_tipo).sort((a, b) => b.nivel - a.nivel);
+  const resumoTipos = useMemo(() => tipos.map(tipo => {
+    const termos = resolverTermos(linhas, { tipo: tipo.slug }, idioma);
+    const doTipo = funcoes.filter(f => f.id_tipo === tipo.id_tipo).sort((a, b) => b.nivel - a.nivel);
     return {
-      ...t,
+      ...tipo,
       hierarquia: hierarquia(termos),
       funcoes: doTipo.map(f => ({ nome: termos[`funcao.${f.slug}`]?.singular ?? f.slug, base: f.e_base })),
-      entidades: entidades.filter(e => e.tipo === t.slug).length,
+      entidades: entidades.filter(e => e.tipo === tipo.slug).length,
     };
-  }), [tipos, funcoes, linhas, entidades]);
+  }), [tipos, funcoes, linhas, entidades, idioma]);
 
   const resumoPresets = useMemo(() => presets.map(p => {
     const d = dadosDoPreset(p.dados, linhas.filter(l => l.tipo_entidade == null));
+    const termos = { ...d.termos.pt, ...d.termos[idioma] };
     return {
       ...p,
-      hierarquia: hierarquia(d.termos.pt),
-      funcoes: d.funcoes.map(f => ({ nome: f.termos.pt.singular || f.slug, base: f.e_base })),
+      hierarquia: hierarquia(termos),
+      funcoes: d.funcoes.map(f => ({ nome: f.termos[idioma]?.singular || f.termos.pt.singular || f.slug, base: f.e_base })),
     };
-  }), [presets, linhas]);
+  }), [presets, linhas, idioma]);
 
   if (superadmin === null || (superadmin && estado === 'a-carregar')) {
-    return <div className="p-8 text-sm text-cinza">A carregar…</div>;
+    return <div className="p-8 text-sm text-cinza">{geral('aCarregar')}</div>;
   }
   if (!superadmin) {
-    return <div className="mx-auto max-w-3xl p-4 sm:p-8"><Aviso>Só o administrador da plataforma gere os tipos de entidade.</Aviso></div>;
+    return <div className="mx-auto max-w-3xl p-4 sm:p-8"><Aviso>{t('soAdmin')}</Aviso></div>;
   }
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-tinta">Tipos de entidade</h1>
-          <p className="mt-1 max-w-2xl text-sm text-cinza">
-            Cada tipo tem o seu vocabulário, as suas funções (com as permissões) e as partes do painel que usa.
-            Todas as entidades do mesmo tipo seguem-no.
-          </p>
+          <h1 className="text-2xl font-bold text-tinta">{t('titulo')}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-cinza">{t('descricao')}</p>
         </div>
-        <button type="button" className="botao-acao" onClick={() => setNovo({ preset: 'vazio' })}>+ Novo tipo</button>
+        <button type="button" className="botao-acao" onClick={() => setNovo({ preset: 'vazio' })}>{t('novo')}</button>
       </div>
 
-      {estado === 'erro' && <div className="mt-6"><Aviso tipo="erro">Não foi possível carregar os tipos: {erro}</Aviso></div>}
+      {estado === 'erro' && <div className="mt-6"><Aviso tipo="erro">{t('erroCarregar', { erro })}</Aviso></div>}
 
       <section className="mt-8" aria-labelledby="titulo-tipos">
-        <h2 id="titulo-tipos" className="sr-only">Tipos</h2>
+        <h2 id="titulo-tipos" className="sr-only">{t('tipos')}</h2>
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {resumoTipos.map(t => (
-            <li key={t.slug}>
+          {resumoTipos.map(tipo => (
+            <li key={tipo.slug}>
               <Link
-                href={`/painel/plataforma/tipos/${t.slug}`}
+                href={`/painel/plataforma/tipos/${tipo.slug}`}
                 className="flex h-full flex-col gap-3 rounded-xl border border-linha bg-superficie p-5 transition hover:border-linha-2 hover:shadow-sm"
               >
                 <div>
-                  <p className="text-base font-semibold text-tinta">{t.nome}</p>
-                  <p className="mt-0.5 text-xs text-cinza">{t.hierarquia}</p>
+                  <p className="text-base font-semibold text-tinta">{tipo.nome}</p>
+                  <p className="mt-0.5 text-xs text-cinza">{tipo.hierarquia}</p>
                 </div>
-                {t.descricao && <p className="text-sm text-tinta-2">{t.descricao}</p>}
-                <Funcoes nomes={t.funcoes} />
+                {tipo.descricao && <p className="text-sm text-tinta-2">{tipo.descricao}</p>}
+                <Funcoes nomes={tipo.funcoes} />
                 <p className="mt-auto pt-1 text-xs text-cinza">
-                  {t.entidades === 0 ? 'Nenhuma entidade' : t.entidades === 1 ? '1 entidade' : `${t.entidades} entidades`}
-                  {' · '}{t.funcoes.length === 1 ? '1 função' : `${t.funcoes.length} funções`}
+                  {t('nEntidades', { n: tipo.entidades })}{' · '}{t('nFuncoes', { n: tipo.funcoes.length })}
                 </p>
               </Link>
             </li>
@@ -150,11 +153,8 @@ export default function TiposPage() {
       </section>
 
       <section className="mt-12" aria-labelledby="titulo-presets">
-        <h2 id="titulo-presets" className="text-lg font-semibold text-tinta">Presets</h2>
-        <p className="mt-1 max-w-2xl text-sm text-cinza">
-          Modelos prontos para os tipos mais comuns. Ao criar um tipo, o preset é copiado: depois muda-se à vontade,
-          sem mexer no preset. No editor de um tipo, «Guardar como preset» cria um preset novo.
-        </p>
+        <h2 id="titulo-presets" className="text-lg font-semibold text-tinta">{t('presets')}</h2>
+        <p className="mt-1 max-w-2xl text-sm text-cinza">{t('presetsAjuda')}</p>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {resumoPresets.map(p => (
             <li key={p.slug} className="flex flex-col gap-3 rounded-xl border border-dashed border-linha-2 bg-superficie/60 p-5">
@@ -165,8 +165,8 @@ export default function TiposPage() {
               {p.descricao && <p className="text-sm text-tinta-2">{p.descricao}</p>}
               <Funcoes nomes={p.funcoes} />
               <div className="mt-auto flex gap-2 pt-1">
-                <button type="button" className="botao h-9 text-[13.5px]" onClick={() => setNovo({ preset: p.slug })}>Usar</button>
-                <Link href={`/painel/plataforma/presets/${p.slug}`} className="botao h-9 text-[13.5px]">Editar</Link>
+                <button type="button" className="botao h-9 text-[13.5px]" onClick={() => setNovo({ preset: p.slug })}>{t('usar')}</button>
+                <Link href={`/painel/plataforma/presets/${p.slug}`} className="botao h-9 text-[13.5px]">{geral('editar')}</Link>
               </div>
             </li>
           ))}
@@ -189,6 +189,8 @@ export default function TiposPage() {
 /* ─── Novo tipo ─────────────────────────────────────────────────── */
 
 function ModalNovoTipo({ presets, tipos, presetInicial, onClose, onCriado }) {
+  const t = useTranslations('plataforma.tipos');
+  const geral = useTranslations('painel.geral');
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
   const [preset, setPreset] = useState(presetInicial);
@@ -200,9 +202,9 @@ function ModalNovoTipo({ presets, tipos, presetInicial, onClose, onCriado }) {
 
   async function criar(e) {
     e.preventDefault();
-    if (!nome.trim()) { setErro('Indica o nome do tipo.'); return; }
-    if (!slugTipoValido(slug)) { setErro('O nome tem de ter pelo menos uma letra ou um número.'); return; }
-    if (repetido) { setErro('Já existe um tipo com este nome.'); return; }
+    if (!nome.trim()) { setErro(t('erros.semNome')); return; }
+    if (!slugTipoValido(slug)) { setErro(t('erros.nomeInvalido')); return; }
+    if (repetido) { setErro(t('erros.repetido')); return; }
     setACriar(true);
     const { error } = await createSupabaseBrowser().rpc('aplicar_preset', {
       p_preset: preset, p_slug: slug, p_nome: nome.trim(), p_descricao: descricao.trim() || null,
@@ -212,10 +214,10 @@ function ModalNovoTipo({ presets, tipos, presetInicial, onClose, onCriado }) {
   }
 
   return (
-    <Modal titulo="Novo tipo de entidade" onClose={onClose} largura="max-w-2xl">
+    <Modal titulo={t('novoTitulo')} onClose={onClose} largura="max-w-2xl">
       <form onSubmit={criar} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo="Nome" htmlFor="novo-nome" ajuda={nome.trim() ? `Identificador: ${slug || '—'}` : 'ex.: Associação, Biblioteca municipal'}>
+          <Campo rotulo={geral('nome')} htmlFor="novo-nome" ajuda={nome.trim() ? t('identificador', { slug: slug || '—' }) : t('exemploNome')}>
             <input
               id="novo-nome"
               autoFocus
@@ -225,13 +227,13 @@ function ModalNovoTipo({ presets, tipos, presetInicial, onClose, onCriado }) {
               onChange={e => { setNome(e.target.value); setErro(''); }}
             />
           </Campo>
-          <Campo rotulo="Descrição (opcional)" htmlFor="novo-descricao">
+          <Campo rotulo={t('descricaoOpcional')} htmlFor="novo-descricao">
             <input id="novo-descricao" className={inputCls} value={descricao} maxLength={200} onChange={e => setDescricao(e.target.value)} />
           </Campo>
         </div>
 
         <fieldset>
-          <legend className="mb-2 text-xs font-medium text-cinza">Começar a partir de</legend>
+          <legend className="mb-2 text-xs font-medium text-cinza">{t('partirDe')}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {presets.map(p => (
               <label
@@ -255,15 +257,15 @@ function ModalNovoTipo({ presets, tipos, presetInicial, onClose, onCriado }) {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-xs text-cinza">É feita uma cópia: depois mudas tudo no editor, sem mexer no preset.</p>
+          <p className="mt-2 text-xs text-cinza">{t('copia')}</p>
         </fieldset>
 
         {erro && <p className="text-sm text-ecgm-r">{erro}</p>}
 
         <div className="flex justify-end gap-2">
-          <button type="button" className="botao" onClick={onClose}>Cancelar</button>
+          <button type="button" className="botao" onClick={onClose}>{geral('cancelar')}</button>
           <button type="submit" className="botao-acao disabled:opacity-50" disabled={aCriar}>
-            {aCriar ? 'A criar…' : 'Criar tipo'}
+            {aCriar ? t('aCriar') : t('criar')}
           </button>
         </div>
       </form>

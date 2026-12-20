@@ -17,7 +17,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePainel } from '@/app/painel/PainelContexto';
 import { Cabecalho, Pagina } from '@/components/painel/Pagina';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem, modelosSemRepetidos, procurarModelos } from '@/lib/modelos3d';
@@ -42,10 +42,11 @@ import PainelItem from './PainelItem';
 import { PainelCenario, PainelVideo } from './PainelCena';
 import { inputCls } from '@/components/tipos/ui';
 import { BotaoSinal, Deslizador, Fichas, Opcoes, Seccao } from './controlos';
-import { GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
+import { ErroDoCriador, GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
 import { novoRelogio } from './relogio';
 import { Leitor, abrirSom, comVolume, useMusica } from './som';
 import { useHistorico } from './useHistorico';
+import { useOpcoes } from './textos';
 
 const LUZ_DE_ORIGEM = {
   claro: { azimute: -49, elevacao: 27 },
@@ -56,29 +57,26 @@ const LUZ_DE_ORIGEM = {
   post: { azimute: -36, elevacao: 29 },
 };
 
-const ANGULOS_DA_LUZ = [
-  { campo: 'azimute', rotulo: 'Direção' },
-  { campo: 'elevacao', rotulo: 'Altura' },
-];
+const ANGULOS_DA_LUZ = ['azimute', 'elevacao']; // os nomes estão em criador.geral.angulos
 
 const ALTURA_MAXIMA = 560; // da pré-visualização, em píxeis
 
-const SEPARADORES = [
-  { valor: 'objetos', rotulo: 'Objetos' },
-  { valor: 'camara', rotulo: 'Câmara' },
-  { valor: 'cenario', rotulo: 'Cenário' },
-  { valor: 'video', rotulo: 'Vídeo' },
-];
+const SEPARADORES = ['objetos', 'camara', 'cenario', 'video']; // os nomes estão em criador.geral.separadores
 
 const semExtensao = nome => nome.replace(/\.glb$/i, '');
 
-/** O nome de um objeto, para as listas */
-function nomeDe(o) {
-  if (o.tipo === 'texto') return `«${o.texto}»`;
-  return o.nome || (o.tipo === 'forma' ? FORMAS.find(f => f.valor === o.forma)?.rotulo : 'Modelo 3D');
-}
-
 export default function CriadorVideo() {
+  const texto = useTranslations('criador.geral');
+  const textoErro = useTranslations('criador.erros');
+  const opcoes = useOpcoes();
+  const formato = useFormatter();
+  /** O nome de um objeto, para as listas */
+  const nomeDe = o => {
+    if (o.tipo === 'texto') return texto('entreAspas', { texto: o.texto });
+    return o.nome || (o.tipo === 'forma' && FORMAS.some(f => f.valor === o.forma) ? opcoes.nome('formas', o.forma) : texto('modelo3d'));
+  };
+  /** O erro de uma gravação, no idioma do site; `outro` é o texto quando o erro não é do criador */
+  const erroDe = (e, outro) => (e instanceof ErroDoCriador ? textoErro(e.chave, e.valores) : textoErro(outro));
   const textoFicheiro = useTranslations('painel.ficheiro');
   const p = usePainel();
   const textoPost = useTranslations('painel.ficheiro.post');
@@ -167,7 +165,7 @@ export default function CriadorVideo() {
   function juntarDoComputador(ficheiro) {
     if (!ficheiro) return;
     if (!/\.glb$/i.test(ficheiro.name)) {
-      setAviso('Escolhe um ficheiro .glb.');
+      setAviso(texto('avisos.glb'));
       return;
     }
     const url = URL.createObjectURL(ficheiro);
@@ -330,7 +328,7 @@ export default function CriadorVideo() {
       if (som) mudar(c => ({ ...c, musicaInicio: 0, musicaFim: null }));
       setSom({ buffer, nome: ficheiro.name });
     } catch {
-      if (id === idSom.current) setErroSom('Não foi possível abrir este ficheiro de som.');
+      if (id === idSom.current) setErroSom(textoErro('abrirSom'));
     } finally {
       if (id === idSom.current) setAAbrirSom(false);
     }
@@ -420,7 +418,9 @@ export default function CriadorVideo() {
   const mudarPost = (campos, chave) => mudar(c => ({ ...c, estudio: { ...c.estudio, ...campos } }), chave);
   const mudarEstilo = (estilo, chave) => mudarEstudio({ estilo }, chave);
   const luz = cena.estudio?.luz ?? LUZ_DE_ORIGEM[cena.estudio?.id];
-  const sugestaoTitulo = principal?.nome ? `Vídeo de ${principal.nome}` : 'Vídeo';
+  // O nome que se sugere para o vídeo, a imagem ou a cena: "Vídeo de Cadeira"
+  const sugestao = tipo => (principal?.nome ? texto(`sugestoes.${tipo}De`, { nome: principal.nome }) : texto(`sugestoes.${tipo}`));
+  const sugestaoTitulo = sugestao('video');
 
   async function onGravar() {
     if (!canvas.current || aGravar || aguardaSom) return;
@@ -440,7 +440,7 @@ export default function CriadorVideo() {
     } catch (e) {
       setGravacao(e instanceof GravacaoCancelada
         ? { estado: 'parado' }
-        : { estado: 'erro', mensagem: e?.message || 'Não foi possível gravar o vídeo.' });
+        : { estado: 'erro', mensagem: erroDe(e, 'gravar') });
     } finally {
       controlo.current = null;
       acertarSom();
@@ -451,9 +451,9 @@ export default function CriadorVideo() {
     if (!canvas.current || aGravar) return;
     try {
       const blob = await fotografar({ get: canvas.current, relogio, video: videoFundo, config: cena, t: relogio.current.t });
-      descarregar(blob, nomeDoFicheiro(cena.titulo.trim() || sugestaoTitulo.replace('Vídeo', 'Imagem'), 'png'));
+      descarregar(blob, nomeDoFicheiro(cena.titulo.trim() || sugestao('imagem'), 'png'));
     } catch (e) {
-      setGravacao({ estado: 'erro', mensagem: e?.message || 'Não foi possível guardar a imagem.' });
+      setGravacao({ estado: 'erro', mensagem: erroDe(e, 'imagem') });
     }
   }
 
@@ -475,24 +475,24 @@ export default function CriadorVideo() {
       setGravacao(x => ({ ...x, aGuardar: null, guardado: true }));
     } catch (e) {
       if (enviado) apagarFicheiro(enviado.url).catch(() => {});
-      setGravacao(x => ({ ...x, aGuardar: null, erroGuardar: e?.message || 'Não foi possível guardar.' }));
+      setGravacao(x => ({ ...x, aGuardar: null, erroGuardar: e?.message || textoErro('guardar') }));
     }
   }
 
   /* ─── Guardar e abrir a cena (um ficheiro .json no computador) ── */
   function guardarCena() {
     const blob = new Blob([JSON.stringify(cena, null, 1)], { type: 'application/json' });
-    descarregar(blob, nomeDoFicheiro(cena.titulo.trim() || sugestaoTitulo.replace('Vídeo', 'Cena'), 'json'));
+    descarregar(blob, nomeDoFicheiro(cena.titulo.trim() || sugestao('cena'), 'json'));
   }
   async function abrirCena(ficheiro) {
     if (!ficheiro) return;
     const lida = normalizarCena(await ficheiro.text().then(JSON.parse).catch(() => null));
     if (!lida) {
-      setAviso('Este ficheiro não é uma cena do criador de vídeo.');
+      setAviso(texto('avisos.naoECena'));
       return;
     }
     const faltam = lida.objetos.filter(o => o.fonte?.origem === 'local' && !locais[o.fonte.chave]).map(o => o.fonte.chave);
-    setAviso(faltam.length ? `Esta cena usa ficheiros do teu computador. Escolhe outra vez: ${[...new Set(faltam)].join(', ')}.` : null);
+    setAviso(faltam.length ? texto('avisos.faltamLocais', { lista: [...new Set(faltam)].join(', ') }) : null);
     mudar(lida);
     setSelecao(lida.objetos[0]?.id ?? 'camara');
   }
@@ -568,7 +568,7 @@ export default function CriadorVideo() {
     <PainelItem
       key={selecao}
       item={item}
-      nome={selecao === 'camara' ? 'Câmara' : nomeDe(item)}
+      nome={selecao === 'camara' ? texto('camara') : nomeDe(item)}
       modelos={opcoesModelos}
       clipes={clipesDe(item)}
       duracao={cena.duracao}
@@ -586,14 +586,14 @@ export default function CriadorVideo() {
   return (
     <Pagina largura="max-w-[96rem]">
       <div ref={editor} onPointerMoveCapture={e => { ponteiro.current = { x: e.clientX, y: e.clientY }; }}>
-      <Cabecalho titulo="Criador de vídeo" descricao="Junta modelos 3D, textos e formas, dá-lhes movimento, mexe a câmara e grava o vídeo.">
-        <button type="button" className="botao size-9 px-0 font-semibold" aria-label="Atalhos do criador" title="Atalhos do criador (?)"
+      <Cabecalho titulo={texto('titulo')} descricao={texto('descricao')}>
+        <button type="button" className="botao size-9 px-0 font-semibold" aria-label={texto('atalhos')} title={`${texto('atalhos')} (?)`}
           onClick={() => ajudaAtalhos.current?.showModal()}>?</button>
-        <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={anular} disabled={!podeAnular || aGravar} title="Ctrl + Z">Anular</button>
-        <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={refazer} disabled={!podeRefazer || aGravar} title="Ctrl + Y">Refazer</button>
-        <button type="button" className="botao h-9 px-3 text-[13px]" onClick={guardarCena} disabled={aGravar} title="Guarda a cena num ficheiro, para continuares depois">Guardar cena</button>
+        <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={anular} disabled={!podeAnular || aGravar} title="Ctrl + Z">{texto('anular')}</button>
+        <button type="button" className="botao h-9 px-3 text-[13px] disabled:opacity-40" onClick={refazer} disabled={!podeRefazer || aGravar} title="Ctrl + Y">{texto('refazer')}</button>
+        <button type="button" className="botao h-9 px-3 text-[13px]" onClick={guardarCena} disabled={aGravar} title={texto('guardarCenaAjuda')}>{texto('guardarCena')}</button>
         <label className="botao h-9 cursor-pointer px-3 text-[13px] focus-within:outline-2 focus-within:outline-acao">
-          Abrir cena
+          {texto('abrirCena')}
           <input type="file" accept=".json,application/json" className="sr-only" disabled={aGravar}
             onChange={e => { abrirCena(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
@@ -608,7 +608,7 @@ export default function CriadorVideo() {
               style={{ width: previa.largura, height: previa.altura, touchAction: 'none' }}
               tabIndex={0}
               role="region"
-              aria-label="Pré-visualização 3D"
+              aria-label={texto('previa')}
               aria-keyshortcuts="G R S I"
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -626,28 +626,26 @@ export default function CriadorVideo() {
               ))}
               {(aCarregar || comErro.length > 0 || !objetosVisiveis.length) && !aGravar && (
                 <p className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit max-w-[90%] rounded-lg bg-black/60 px-3 py-2 text-center text-sm text-white">
-                  {aCarregar ? 'A carregar os modelos 3D…'
-                    : comErro.length ? `Não foi possível abrir: ${comErro.map(nomeDe).join(', ')}.`
-                      : comAssistente
-                        ? 'A cena está vazia. Junta um modelo, um texto ou uma forma, ou escreve ao assistente o vídeo que imaginas.'
-                        : 'A cena está vazia. Junta um modelo, um texto ou uma forma.'}
+                  {aCarregar ? texto('aCarregar')
+                    : comErro.length ? texto('semAbrir', { lista: comErro.map(nomeDe).join(', ') })
+                      : texto(comAssistente ? 'vaziaAssistente' : 'vazia')}
                 </p>
               )}
               {aGravar && (
                 <div className="absolute inset-0 grid place-items-center bg-black/30">
                   <p className="rounded-lg bg-black/70 px-3 py-2 text-sm font-medium text-white" aria-live="polite">
-                    A gravar… {Math.round(gravacao.progresso * 100)}%
+                    {texto('aGravar', { p: Math.round(gravacao.progresso * 100) })}
                   </p>
                 </div>
               )}
             </div>
 
             {cena.estudio ? (
-              <p className="text-xs text-cinza">Os losangos ajustam o instante de cada ponto. As pontas da barra ajustam a duração do movimento.</p>
+              <p className="text-xs text-cinza">{texto('losangos')}</p>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="w-64 max-w-full"><Opcoes rotulo="O que fazer ao arrastar um objeto" valor={ferramenta} opcoes={FERRAMENTAS} onChange={setFerramenta} desativado={aGravar} /></div>
-                <p className="text-xs text-cinza">Arrasta um objeto para o mudar; arrasta o fundo para dar a volta com a câmara.</p>
+                <div className="w-64 max-w-full"><Opcoes rotulo={texto('arrastar')} valor={ferramenta} opcoes={opcoes.lista('ferramentas', FERRAMENTAS)} onChange={setFerramenta} desativado={aGravar} /></div>
+                <p className="text-xs text-cinza">{texto('arrastarAjuda')}</p>
               </div>
             )}
 
@@ -671,21 +669,21 @@ export default function CriadorVideo() {
             <div className="rounded-xl border border-linha bg-superficie p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <p className="min-w-0 flex-1 text-sm text-tinta-2">
-                  {cena.ficheiro.toUpperCase()} · {saida.largura} × {saida.altura} · {cena.duracao.toLocaleString('pt-PT')} s
-                  {cena.ficheiro !== 'gif' && ` · ${cena.fps} imagens/s`}{musica && cena.ficheiro !== 'gif' && ' · com música'}
+                  {cena.ficheiro.toUpperCase()} · {saida.largura} × {saida.altura} · {formato.number(cena.duracao)} s
+                  {cena.ficheiro !== 'gif' && ` · ${texto('fps', { fps: cena.fps })}`}{musica && cena.ficheiro !== 'gif' && ` · ${texto('comMusica')}`}
                 </p>
                 {aGravar ? (
-                  <button type="button" className="botao h-9 text-[13.5px]" onClick={() => controlo.current?.abort()}>Cancelar</button>
+                  <button type="button" className="botao h-9 text-[13.5px]" onClick={() => controlo.current?.abort()}>{texto('cancelar')}</button>
                 ) : (
                   <>
-                    <button type="button" className="botao disabled:opacity-50" onClick={onFotografar} disabled={aCarregar} title="Guarda a imagem deste instante (PNG)">Só uma imagem</button>
-                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || aguardaSom || !objetosVisiveis.length}>Gravar e descarregar</button>
+                    <button type="button" className="botao disabled:opacity-50" onClick={onFotografar} disabled={aCarregar} title={texto('soImagemAjuda')}>{texto('soImagem')}</button>
+                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || aguardaSom || !objetosVisiveis.length}>{texto('gravar')}</button>
                   </>
                 )}
               </div>
               {aGravar && (
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-mosaico" role="progressbar"
-                  aria-label="Progresso da gravação" aria-valuenow={Math.round(gravacao.progresso * 100)} aria-valuemin={0} aria-valuemax={100}>
+                  aria-label={texto('progresso')} aria-valuenow={Math.round(gravacao.progresso * 100)} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full bg-acao transition-[width]" style={{ width: `${Math.round(gravacao.progresso * 100)}%` }} />
                 </div>
               )}
@@ -694,14 +692,16 @@ export default function CriadorVideo() {
                 {gravacao.estado === 'erro' && <p className="mt-3 text-sm text-ecgm-r">{gravacao.mensagem}</p>}
                 {gravacao.estado === 'feito' && (
                   <div className="mt-3 border-t border-linha pt-3 text-sm">
-                    <p className="text-tinta-2">Descarregado: <span className="font-medium text-tinta">{gravacao.nome}</span></p>
+                    <p className="text-tinta-2">{texto.rich('descarregado', { nome: gravacao.nome, b: partes => <span className="font-medium text-tinta">{partes}</span> })}</p>
                     {gravacao.guardado ? (
                       <p className="mt-2 text-tinta-2">
-                        Guardado como pessoal{temTrabalhos && <> em <Link href="/painel/trabalhos" className="font-medium text-acao underline">{osMeus(p.termos.trabalho)}</Link></>}.
+                        {temTrabalhos
+                          ? texto.rich('guardadoEm', { sitio: osMeus(p.termos.trabalho), link: partes => <Link href="/painel/trabalhos" className="font-medium text-acao underline">{partes}</Link> })
+                          : texto('guardado')}
                       </p>
                     ) : (
                       <button type="button" className="botao mt-2 h-9 text-[13.5px] disabled:opacity-50" onClick={onGuardar} disabled={gravacao.aGuardar != null}>
-                        {gravacao.aGuardar != null ? `A guardar… ${Math.round(gravacao.aGuardar * 100)}%` : `Guardar também em ${osMeus(p.termos.trabalho)}`}
+                        {gravacao.aGuardar != null ? texto('aGuardar', { p: Math.round(gravacao.aGuardar * 100) }) : texto('guardarEm', { sitio: osMeus(p.termos.trabalho) })}
                       </button>
                     )}
                     {gravacao.erroGuardar && <p className="mt-2 text-ecgm-r">{gravacao.erroGuardar}</p>}
@@ -713,12 +713,12 @@ export default function CriadorVideo() {
         </div>
 
         {/* Campos */}
-        <aside aria-label="Definições do criador" tabIndex={0}
+        <aside aria-label={texto('definicoes')} tabIndex={0}
           className="max-h-[70dvh] min-w-0 space-y-4 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]">
           {aviso && (
             <p role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-ecgm-r/40 bg-superficie p-3 text-sm text-tinta-2">
               {aviso}
-              <button type="button" aria-label="Fechar aviso" onClick={() => setAviso(null)} className="text-cinza hover:text-tinta">×</button>
+              <button type="button" aria-label={texto('fecharAviso')} onClick={() => setAviso(null)} className="text-cinza hover:text-tinta">×</button>
             </p>
           )}
 
@@ -733,7 +733,7 @@ export default function CriadorVideo() {
             desativado={aGravar}
           />
 
-          <Opcoes rotulo="Partes do criador" valor={separador} opcoes={SEPARADORES} onChange={escolherSeparador} />
+          <Opcoes rotulo={texto('partes')} valor={separador} opcoes={SEPARADORES.map(valor => ({ valor, rotulo: texto(`separadores.${valor}`) }))} onChange={escolherSeparador} />
 
           {cena.estudio?.id === 'post' && (separador === 'objetos' || separador === 'cenario') && (
             <CamposPost valores={cena.estudio} originais={textosPost} onMudar={mudarPost} desativado={aGravar} />
@@ -748,13 +748,13 @@ export default function CriadorVideo() {
 
           {separador === 'objetos' && (
             <>
-              <Seccao titulo="Cenas prontas">
-                <Fichas rotulo="Cenas prontas" opcoes={CENAS_PRONTAS} valor={cena.estudio?.id ?? null} desativado={aGravar || aCarregar}
+              <Seccao titulo={texto('cenasProntas')}>
+                <Fichas rotulo={texto('cenasProntas')} opcoes={opcoes.lista('cenas', CENAS_PRONTAS)} valor={cena.estudio?.id ?? null} desativado={aGravar || aCarregar}
                   onChange={v => {
                     if (v === cena.estudio?.id) return;
                     const nova = comCenaPronta(cena, v, { selecao, biblioteca: biblioteca ?? [], som: musica?.forca });
                     if (nova === cena) {
-                      setAviso('Junta primeiro um modelo 3D: as cenas prontas são feitas à volta dele.');
+                      setAviso(texto('avisos.semModelo'));
                       return;
                     }
                     mudar(nova);
@@ -762,55 +762,55 @@ export default function CriadorVideo() {
                     relogio.current.t = 0;
                     tocar(true);
                   }} />
-                <p className="text-xs text-cinza">O estúdio usa o modelo escolhido e adapta os teus movimentos. Os outros objetos ficam disponíveis em «Voltar à cena livre».</p>
+                <p className="text-xs text-cinza">{texto('estudioUsa')}</p>
                 {luz && (
                   <fieldset className="space-y-2" disabled={aGravar}>
-                    <legend className="text-sm font-medium">Luz</legend>
-                    {ANGULOS_DA_LUZ.map(({ campo, rotulo }) => {
+                    <legend className="text-sm font-medium">{texto('luz')}</legend>
+                    {ANGULOS_DA_LUZ.map(campo => {
                       const { min, max } = LIMITES_LUZ_ESTUDIO[campo];
-                      return <Deslizador key={campo} rotulo={rotulo} valor={luz[campo]} uso={[min, max]} passo={1} unidade="°"
+                      return <Deslizador key={campo} rotulo={texto(`angulos.${campo}`)} valor={luz[campo]} uso={[min, max]} passo={1} unidade="°"
                         desativado={aGravar} onChange={valor => mudarEstudio({ luz: { ...luz, [campo]: valor } }, `estudio-luz-${campo}`)} />;
                     })}
                     <button type="button" className="botao h-8 px-3 text-xs" disabled={aGravar || !cena.estudio.luz}
-                      onClick={() => mudarEstudio({ luz: undefined })}>Repor</button>
+                      onClick={() => mudarEstudio({ luz: undefined })}>{texto('repor')}</button>
                   </fieldset>
                 )}
                 {cena.estudio && (
                   <button type="button" className="botao h-8 px-3 text-xs" onClick={() => mudar(semCenaPronta(cena))} disabled={aGravar}>
-                    Voltar à cena livre
+                    {texto('voltarLivre')}
                   </button>
                 )}
               </Seccao>
 
               {cena.estudio && (
-                <Seccao titulo="Estilo do vídeo">
+                <Seccao titulo={texto('estiloVideo')}>
                   <EstiloVideo estilo={cena.estudio.estilo} onMudar={mudarEstilo} desativado={aGravar} />
                 </Seccao>
               )}
 
               {cena.estudio && principal && (
-                <Seccao titulo="Neste estúdio">
+                <Seccao titulo={texto('nesteEstudio')}>
                   <label className="block space-y-1 text-[13px] text-tinta-2">
-                    <span>Modelo</span>
+                    <span>{texto('modelo')}</span>
                     <select className={`${inputCls} h-9 py-1`} disabled={aGravar}
                       value={(biblioteca ?? []).find(m => principal.fonte?.origem === 'biblioteca' && m.ids.includes(principal.fonte.id))?.id ?? ''}
                       onChange={e => {
                         const m = (biblioteca ?? []).find(x => x.id === Number(e.target.value));
                         if (m) mudar(c => mudarItem(c, principal.id, o => ({ ...o, fonte: { origem: 'biblioteca', id: m.id }, nome: m.nome })));
                       }}>
-                      {principal.fonte?.origem !== 'biblioteca' && <option value="">{principal.nome || 'Do computador'}</option>}
+                      {principal.fonte?.origem !== 'biblioteca' && <option value="">{principal.nome || texto('doComputador')}</option>}
                       {(biblioteca ?? []).map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
                     </select>
                   </label>
-                  <label className="botao h-8 w-fit cursor-pointer px-3 text-xs focus-within:outline-2 focus-within:outline-acao" title="Um modelo 3D .glb do teu computador">
-                    Usar um ficheiro .glb
+                  <label className="botao h-8 w-fit cursor-pointer px-3 text-xs focus-within:outline-2 focus-within:outline-acao" title={texto('glbAjuda')}>
+                    {texto('usarGlb')}
                     <input type="file" accept=".glb,model/gltf-binary" className="sr-only" disabled={aGravar}
                       onChange={e => { juntarDoComputador(e.target.files?.[0]); e.target.value = ''; }} />
                   </label>
                   {cena.estudio.id === 'cor' && (
-                    <div role="group" aria-label="Cor do papel" className="flex flex-wrap gap-2">
+                    <div role="group" aria-label={texto('corPapel')} className="flex flex-wrap gap-2">
                       {Object.entries(CORES_DO_PAPEL).map(([nome, hex]) => (
-                        <button key={nome} type="button" title={nome} aria-label={nome} aria-pressed={cena.estudio.cor === nome} disabled={aGravar}
+                        <button key={nome} type="button" title={texto(`coresPapel.${nome}`)} aria-label={texto(`coresPapel.${nome}`)} aria-pressed={cena.estudio.cor === nome} disabled={aGravar}
                           onClick={() => mudarEstudio({ cor: nome })}
                           className={`h-8 w-8 rounded-full border-2 transition ${cena.estudio.cor === nome ? 'border-acao' : 'border-linha'}`}
                           style={{ background: hex }} />
@@ -821,7 +821,7 @@ export default function CriadorVideo() {
               )}
 
               {!cena.estudio && (
-              <Seccao titulo={`Na cena (${cena.objetos.length} de ${LIMITES.objetos})`}>
+              <Seccao titulo={texto('naCena', { n: cena.objetos.length, max: LIMITES.objetos })}>
                 {cena.objetos.length > 0 && (
                   <ul className="max-h-44 space-y-0.5 overflow-y-auto">
                     {cena.objetos.map(o => (
@@ -837,13 +837,13 @@ export default function CriadorVideo() {
                   </ul>
                 )}
                 <div className="flex flex-wrap gap-1.5">
-                  {[['+ Modelo', () => setEscolha(e => (e === null ? '' : null)), !biblioteca?.length], ['+ Texto', () => juntar({ tipo: 'texto', y: cena.objetos.length ? 3.4 : 0 })],
-                    ['+ Forma', () => juntar({ tipo: 'forma', escala: 0.4, x: cena.objetos.length ? -3 : 0 })]].map(([rotulo, f, nao]) => (
+                  {[[texto('maisModelo'), () => setEscolha(e => (e === null ? '' : null)), !biblioteca?.length], [texto('maisTexto'), () => juntar({ tipo: 'texto', texto: texto('textoNovo'), y: cena.objetos.length ? 3.4 : 0 })],
+                    [texto('maisForma'), () => juntar({ tipo: 'forma', escala: 0.4, x: cena.objetos.length ? -3 : 0 })]].map(([rotulo, f, nao]) => (
                       <button key={rotulo} type="button" className="botao h-8 px-3 text-xs disabled:opacity-40" onClick={f}
                         disabled={aGravar || nao || cena.objetos.length >= LIMITES.objetos}>{rotulo}</button>
                   ))}
-                  <label className="botao h-8 cursor-pointer px-3 text-xs focus-within:outline-2 focus-within:outline-acao" title="Um modelo 3D .glb do teu computador">
-                    + Ficheiro .glb
+                  <label className="botao h-8 cursor-pointer px-3 text-xs focus-within:outline-2 focus-within:outline-acao" title={texto('glbAjuda')}>
+                    {texto('maisGlb')}
                     <input type="file" accept=".glb,model/gltf-binary" className="sr-only" disabled={aGravar || cena.objetos.length >= LIMITES.objetos}
                       onChange={e => { juntarDoComputador(e.target.files?.[0]); e.target.value = ''; }} />
                   </label>
@@ -851,13 +851,13 @@ export default function CriadorVideo() {
                 {escolha !== null && biblioteca?.length > 0 && (
                   <div className="space-y-2 rounded-lg border border-linha p-2">
                     <div className="flex items-center gap-2">
-                      <input type="search" autoFocus value={escolha} placeholder="Procurar um modelo" aria-label="Procurar um modelo"
+                      <input type="search" autoFocus value={escolha} placeholder={texto('procurar')} aria-label={texto('procurar')}
                         className={`${inputCls} h-8 py-1`}
                         onChange={e => setEscolha(e.target.value)}
                         onKeyDown={e => { if (e.key === 'Escape') setEscolha(null); }} />
-                      <button type="button" onClick={() => setEscolha(null)} className="shrink-0 text-xs text-cinza hover:text-tinta">Fechar</button>
+                      <button type="button" onClick={() => setEscolha(null)} className="shrink-0 text-xs text-cinza hover:text-tinta">{texto('fechar')}</button>
                     </div>
-                    <ul className="max-h-52 space-y-0.5 overflow-y-auto" aria-label="Modelos da biblioteca">
+                    <ul className="max-h-52 space-y-0.5 overflow-y-auto" aria-label={texto('modelosBiblioteca')}>
                       {procurarModelos(biblioteca, escolha).map(m => (
                         <li key={m.id}>
                           <button type="button" onClick={() => juntarModelo(m)} disabled={aGravar || cena.objetos.length >= LIMITES.objetos}
@@ -868,7 +868,7 @@ export default function CriadorVideo() {
                         </li>
                       ))}
                       {procurarModelos(biblioteca, escolha).length === 0 && (
-                        <li className="px-2.5 py-1.5 text-xs text-cinza">Nenhum modelo com esse nome.</li>
+                        <li className="px-2.5 py-1.5 text-xs text-cinza">{texto('nenhumModelo')}</li>
                       )}
                     </ul>
                   </div>
@@ -879,9 +879,9 @@ export default function CriadorVideo() {
             </>
           )}
           {(separador === 'camara' || separador === 'cenario') && cena.estudio && (
-            <Seccao titulo={separador === 'camara' ? 'Câmara do estúdio' : 'Cenário do estúdio'}>
+            <Seccao titulo={texto(separador === 'camara' ? 'camaraEstudio' : 'cenarioEstudio')}>
               <EstiloVideo estilo={cena.estudio.estilo} onMudar={mudarEstilo} desativado={aGravar} parte={separador} />
-              <button type="button" className="botao h-8 px-3 text-xs" onClick={() => mudar(semCenaPronta(cena))} disabled={aGravar}>Voltar à cena livre</button>
+              <button type="button" className="botao h-8 px-3 text-xs" onClick={() => mudar(semCenaPronta(cena))} disabled={aGravar}>{texto('voltarLivre')}</button>
             </Seccao>
           )}
           {separador === 'camara' && !cena.estudio && painelItem}
@@ -903,7 +903,7 @@ export default function CriadorVideo() {
             if (e.button === 0 || e.button === 2) acabarGesto(e.button === 0);
           }} onContextMenu={e => e.preventDefault()}>
           <p role="status" className="pointer-events-none absolute inset-x-0 bottom-5 mx-auto w-fit max-w-[90%] rounded-lg bg-tinta px-4 py-2 text-sm text-papel shadow">
-            {FERRAMENTAS.find(f => f.valor === gesto.modo)?.rotulo}{gesto.eixo ? ` em ${gesto.eixo.toUpperCase()}` : ''} · Enter confirma · Esc cancela
+            {gesto.eixo ? texto('gestoEixo', { modo: opcoes.nome('ferramentas', gesto.modo), eixo: gesto.eixo.toUpperCase() }) : opcoes.nome('ferramentas', gesto.modo)} · {texto('gestoTeclas')}
           </p>
         </div>
       )}

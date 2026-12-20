@@ -17,9 +17,22 @@ import {
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { FICHEIROS, FPS_GIF, tamanhoDeSaida } from '@/lib/criadorVideo';
 
-export class GravacaoCancelada extends Error {
+/**
+ * Um erro com texto para a pessoa: `chave` é o texto em criador.erros, no
+ * idioma do site, e `valores` o que ele leva (o ecrã é que o escreve).
+ */
+export class ErroDoCriador extends Error {
+  constructor(chave, valores = {}) {
+    super(chave);
+    this.name = 'ErroDoCriador';
+    this.chave = chave;
+    this.valores = valores;
+  }
+}
+
+export class GravacaoCancelada extends ErroDoCriador {
   constructor() {
-    super('Gravação cancelada.');
+    super('cancelada');
     this.name = 'GravacaoCancelada';
   }
 }
@@ -68,7 +81,7 @@ async function faixaDeSom(som, ficheiro) {
   const codec = await getFirstEncodableAudioCodec(CODECS_SOM[ficheiro], {
     numberOfChannels: som.numberOfChannels, sampleRate: som.sampleRate,
   });
-  if (!codec) throw new Error(`Este navegador não consegue gravar som em ${ficheiro.toUpperCase()}. Experimenta ${ficheiro === 'mp4' ? 'WebM' : 'MP4'}.`);
+  if (!codec) throw new ErroDoCriador('semSom', { formato: ficheiro.toUpperCase(), outro: ficheiro === 'mp4' ? 'WebM' : 'MP4' });
   return new AudioBufferSource({ codec, quality: QUALITY_HIGH });
 }
 
@@ -77,11 +90,7 @@ async function gravarVideo(args) {
   const { fps, duracao, ficheiro } = config;
   const codec = await getFirstEncodableVideoCodec(CODECS[ficheiro], { width: largura, height: altura });
   if (!codec) {
-    throw new Error(altura > 1080 && largura > 1080
-      ? 'Este computador não consegue gravar com tanta qualidade. Escolhe 1080p.'
-      : ficheiro === 'mp4'
-        ? 'Este browser não consegue gravar MP4. Escolhe WebM ou GIF, ou abre o criador no Chrome ou no Edge.'
-        : 'Este browser não consegue gravar WebM. Escolhe MP4 ou GIF.');
+    throw new ErroDoCriador(altura > 1080 && largura > 1080 ? 'qualidade' : ficheiro === 'mp4' ? 'semMp4' : 'semWebm');
   }
   const output = new Output({
     format: ficheiro === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(),
@@ -180,7 +189,7 @@ export function fotografar({ get, relogio, video = null, config, t }) {
   return noTamanhoFinal(args, async () => {
     await desenhar(args, t);
     return new Promise((resolve, reject) => {
-      get().gl.domElement.toBlob(b => (b ? resolve(b) : reject(new Error('Não foi possível guardar a imagem.'))), 'image/png');
+      get().gl.domElement.toBlob(b => (b ? resolve(b) : reject(new ErroDoCriador('imagem'))), 'image/png');
     });
   });
 }

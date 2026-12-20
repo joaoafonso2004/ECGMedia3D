@@ -177,6 +177,15 @@ const TRADUZIDOS = [
     'NotificacoesPagina', 'NotificacoesSino',
   ].map(c => `components/${c}.jsx`),
   'app/api/membros/route.js',
+  // O criador de vídeo (os nomes das opções das listas estão em criador.opcoes: ver tests/criador_textos.test.mjs)
+  'app/painel/criador/layout.js', 'app/painel/criador/page.js', 'app/api/assistente-video/route.js',
+  ...['AjudaAtalhos', 'Assistente', 'CamposPost', 'Cena', 'CriadorVideo', 'EstiloVideo', 'LinhaDoTempo', 'MovimentoEstudio',
+    'PainelCena', 'PainelItem', 'PalcoPronto', 'PresetsGuardados', 'cenario', 'controlos', 'objetos',
+  ].map(c => `components/criador-video/${c}.jsx`),
+  ...['som', 'exportar', 'textos'].map(c => `components/criador-video/${c}.js`),
+  // A Plataforma: entidades, tipos de entidade e presets
+  ...['layout.js', 'entidades/page.js', 'tipos/page.js', 'tipos/[slug]/page.js', 'presets/[slug]/page.js'].map(f => `app/painel/plataforma/${f}`),
+  ...['EditorTipo', 'SeparadorVocabulario', 'SeparadorFuncoes', 'SeparadorPainel', 'SeparadorPreVisualizacao'].map(c => `components/tipos/${c}.jsx`),
 ];
 
 /** As funções que recebem os textos de quem as chama, e o grupo de onde eles vêm */
@@ -184,10 +193,11 @@ const COM_TEXTO = {
   'ficheiros.js': ['painel.ficheiro'], 'envio.js': ['painel.ficheiro'], 'trabalhos.js': ['painel.ficheiro'],
   'perfil.js': ['painel.perfil.validar'], 'menuPainel.js': ['painel.menu'], 'notificacoes.js': ['painel.notificacoes'],
   'estrutura.js': ['painel.validar', 'painel.membros.api'], 'termosDoPainel.js': ['painel.validar'],
+  'assistente.js': ['criador'], 'tipos.js': ['plataforma'], 'permissoes.js': ['plataforma.permissoes'],
 };
 
 /** Nomes próprios e símbolos que são iguais em todos os idiomas */
-const IGUAIS = ['ECGMedia3D', 'unipvc', '3D', 'A → Z', 'Z → A', 'https://…'];
+const IGUAIS = ['ECGMedia3D', 'unipvc', '3D', 'A → Z', 'Z → A', 'https://…', 'Ctrl + Z', 'Ctrl + Y', 's'];
 
 /** Os textos fixos de um ficheiro: com acentos, soltos entre etiquetas, ou em aria-label, placeholder… */
 function textosFixos(codigo) {
@@ -282,6 +292,9 @@ describe('Idiomas: os textos usados no código', () => {
     const ler = (...partes) => readFileSync(join(RAIZ, 'src', 'app', ...partes), 'utf8');
     assert.match(ler('layout.js'), /\['comum', 'site'\]/);
     assert.match(ler('painel', 'layout.js'), /\['comum', 'site', 'painel'\]/);
+    // Os textos do criador de vídeo são muitos: só vão para a página dele
+    assert.match(ler('painel', 'criador', 'layout.js'), /\['comum', 'site', 'painel', 'criador'\]/);
+    assert.match(ler('painel', 'plataforma', 'layout.js'), /\['comum', 'site', 'painel', 'plataforma'\]/);
   });
 
   it('o painel lê os termos nos dois idiomas e mostra os do idioma escolhido', () => {

@@ -2,30 +2,24 @@
 
 /* Vocabulário do tipo: todas as palavras do site e do painel, em PT e EN */
 
+import { useTranslations } from 'next-intl';
 import { contar, novo, nenhum, ver, publicados, osMeus, rotuloGrupo } from '@/lib/terminologia';
-import { NOMES_CHAVES, MAX_TERMO } from '@/lib/tipos';
+import { MAX_TERMO } from '@/lib/tipos';
 import { inputCls, EscolhaGenero } from './ui';
 
-const EXEMPLOS = {
-  entidade:      'O topo: escola, hospital, empresa…',
-  programa:      'Dentro da entidade: curso, departamento…',
-  modulo:        'Dentro do programa: disciplina, serviço…',
-  projeto:       'O que se mostra no site: projeto, peça…',
-  trabalho:      'O que se submete para aprovação',
-  biblioteca:    'O arquivo dos trabalhos aprovados',
-  grupo1:        'Agrupa os módulos: ano, piso…',
-  grupo2:        'Dentro do 1.º: semestre, sala…',
-  identificador: 'Número de aluno, mecanográfico…',
-};
-
+// Os nomes dos grupos estão em plataforma.vocabulario.grupos; os das palavras em plataforma.chaves
 const GRUPOS = [
-  { titulo: 'Hierarquia', chaves: ['entidade', 'programa', 'modulo', 'projeto'] },
-  { titulo: 'Trabalhos', chaves: ['trabalho', 'biblioteca'] },
-  { titulo: 'Agrupamentos', chaves: ['grupo1', 'grupo2'] },
-  { titulo: 'Pessoas', chaves: ['identificador'] },
+  { id: 'hierarquia', chaves: ['entidade', 'programa', 'modulo', 'projeto'] },
+  { id: 'trabalhos', chaves: ['trabalho', 'biblioteca'] },
+  { id: 'agrupamentos', chaves: ['grupo1', 'grupo2'] },
+  { id: 'pessoas', chaves: ['identificador'] },
 ];
 
+/** idioma: o dos termos que se estão a editar (pode não ser o do site) */
 export default function SeparadorVocabulario({ dados, idioma, termos, onTermo }) {
+  const texto = useTranslations('plataforma.vocabulario');
+  const plataforma = useTranslations('plataforma');
+  const nomeDe = chave => plataforma(`chaves.${chave}`);
   const doIdioma = dados.termos[idioma] ?? {};
   const pt = dados.termos.pt;
   const grupoDesligado = chave =>
@@ -35,13 +29,13 @@ export default function SeparadorVocabulario({ dados, idioma, termos, onTermo })
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 rounded-xl border border-linha bg-superficie">
         <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 border-b border-linha px-5 py-2.5 text-xs font-medium text-cinza md:grid">
-          <span>Palavra</span><span>Singular</span><span>Plural</span><span className="w-[7.5rem]">Género</span>
+          <span>{texto('palavra')}</span><span>{texto('singular')}</span><span>{texto('plural')}</span><span className="w-[7.5rem]">{texto('genero')}</span>
         </div>
 
         {GRUPOS.map(grupo => (
-          <section key={grupo.titulo} aria-label={grupo.titulo}>
+          <section key={grupo.id} aria-label={texto(`grupos.${grupo.id}`)}>
             <h3 className="border-b border-linha bg-papel/60 px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-cinza">
-              {grupo.titulo}
+              {texto(`grupos.${grupo.id}`)}
             </h3>
             {grupo.chaves.map(chave => {
               const t = doIdioma[chave] ?? { singular: '', plural: '', genero: 'm' };
@@ -52,13 +46,13 @@ export default function SeparadorVocabulario({ dados, idioma, termos, onTermo })
               return (
                 <div key={chave} className="grid gap-3 border-b border-linha px-5 py-3.5 last:border-b-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center">
                   <div>
-                    <p className="text-sm font-medium text-tinta">{NOMES_CHAVES[chave]}</p>
+                    <p className="text-sm font-medium text-tinta">{nomeDe(chave)}</p>
                     <p className="mt-0.5 text-xs text-cinza/90">
-                      {desligado ? 'Desligado no separador Painel (não aparece)' : EXEMPLOS[chave]}
+                      {desligado ? texto('desligado') : texto(`exemplos.${chave}`)}
                     </p>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-cinza md:hidden" htmlFor={`${chave}-${idioma}-s`}>Singular</label>
+                    <label className="mb-1 block text-xs text-cinza md:hidden" htmlFor={`${chave}-${idioma}-s`}>{texto('singular')}</label>
                     <input
                       id={`${chave}-${idioma}-s`}
                       className={inputCls + (faltaS ? ' !border-ecgm-r/50' : '')}
@@ -66,12 +60,12 @@ export default function SeparadorVocabulario({ dados, idioma, termos, onTermo })
                       maxLength={MAX_TERMO}
                       placeholder={idioma === 'en' ? pt[chave].singular : ''}
                       onChange={e => onTermo(idioma, chave, 'singular', e.target.value)}
-                      aria-label={`${NOMES_CHAVES[chave]}, singular`}
+                      aria-label={texto('campoSingular', { nome: nomeDe(chave) })}
                       aria-invalid={faltaS || undefined}
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-cinza md:hidden" htmlFor={`${chave}-${idioma}-p`}>Plural</label>
+                    <label className="mb-1 block text-xs text-cinza md:hidden" htmlFor={`${chave}-${idioma}-p`}>{texto('plural')}</label>
                     <input
                       id={`${chave}-${idioma}-p`}
                       className={inputCls + (faltaP ? ' !border-ecgm-r/50' : '')}
@@ -79,7 +73,7 @@ export default function SeparadorVocabulario({ dados, idioma, termos, onTermo })
                       maxLength={MAX_TERMO}
                       placeholder={idioma === 'en' ? pt[chave].plural : ''}
                       onChange={e => onTermo(idioma, chave, 'plural', e.target.value)}
-                      aria-label={`${NOMES_CHAVES[chave]}, plural`}
+                      aria-label={texto('campoPlural', { nome: nomeDe(chave) })}
                       aria-invalid={faltaP || undefined}
                     />
                   </div>
@@ -87,7 +81,7 @@ export default function SeparadorVocabulario({ dados, idioma, termos, onTermo })
                     <EscolhaGenero
                       valor={t.genero}
                       onChange={v => onTermo(idioma, chave, 'genero', v)}
-                      rotulo={`${NOMES_CHAVES[chave]}, género`}
+                      rotulo={texto('campoGenero', { nome: nomeDe(chave) })}
                     />
                   </div>
                 </div>
@@ -97,8 +91,8 @@ export default function SeparadorVocabulario({ dados, idioma, termos, onTermo })
         ))}
 
         <p className="border-t border-linha px-5 py-3 text-xs text-cinza">
-          O género faz a concordância: «Nova disciplina», «Novo serviço», «As minhas submissões».
-          {idioma === 'en' && ' Em EN, o que ficar vazio usa a predefinição do site.'}
+          {texto('generoAjuda')}
+          {idioma === 'en' && ` ${texto('vazioEn')}`}
         </p>
       </div>
 
@@ -108,6 +102,7 @@ export default function SeparadorVocabulario({ dados, idioma, termos, onTermo })
 }
 
 function PreVisualizacaoFrases({ dados, termos: t, idioma }) {
+  const texto = useTranslations('plataforma.vocabulario');
   const g1 = dados.config.grupo1, g2 = dados.config.grupo2;
   const agrupamento = [
     g1.ligado && rotuloGrupo(t.grupo1, 1, g1.formato),
@@ -122,16 +117,16 @@ function PreVisualizacaoFrases({ dados, termos: t, idioma }) {
     publicados(t.projeto),
     osMeus(t.trabalho),
     agrupamento,
-    `João Afonso · ${t.identificador.singular} 29899`,
+    `${texto('exemploPessoa')} · ${t.identificador.singular} 29899`,
   ].filter(Boolean);
 
   return (
-    <aside className="rounded-xl border border-linha bg-superficie p-5 xl:sticky xl:top-24" aria-label="Pré-visualização das frases">
-      <h3 className="text-sm font-semibold text-tinta">Pré-visualização</h3>
-      <p className="mt-0.5 text-xs text-cinza">Muda enquanto escreves, antes de guardar.</p>
+    <aside className="rounded-xl border border-linha bg-superficie p-5 xl:sticky xl:top-24" aria-label={texto('previaFrases')}>
+      <h3 className="text-sm font-semibold text-tinta">{texto('previa')}</h3>
+      <p className="mt-0.5 text-xs text-cinza">{texto('previaAjuda')}</p>
 
       <p className="mt-4 rounded-lg border border-linha bg-papel px-3 py-2 text-xs text-cinza break-words">
-        {idioma === 'en' ? 'Home' : 'Início'} / {t.entidade.singular} / {t.programa.singular} / {t.modulo.singular}
+        {texto('inicio', { idioma })} / {t.entidade.singular} / {t.programa.singular} / {t.modulo.singular}
       </p>
 
       <ul className="mt-3 space-y-2">
@@ -141,8 +136,7 @@ function PreVisualizacaoFrases({ dados, termos: t, idioma }) {
       </ul>
 
       <p className="mt-4 text-xs leading-relaxed text-cinza">
-        Estas palavras aparecem nas páginas públicas e no painel de todas as entidades deste tipo.
-        Uma entidade pode ainda mudar palavras só para si.
+        {texto('ondeAparecem')}
       </p>
     </aside>
   );

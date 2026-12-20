@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { intervaloDaMusica } from '@/lib/excertoMusica';
 import { forcaDoSom } from '@/lib/ritmoMusica';
 
@@ -151,6 +152,7 @@ export async function abrirSom(ficheiro) {
  * forca(t) é a força do som nesse instante, de 0 a 1.
  */
 export function useMusica(cena, ficheiro) {
+  const t = useTranslations('criador.erros');
   const { musica, duracao, musicaInicio: inicio, musicaFim: fim, musicaRepete: repete } = cena;
   const pedido = useMemo(() => ({ musica, ficheiro, duracao, inicio, fim, repete }), [musica, ficheiro, duracao, inicio, fim, repete]);
   const [pronta, setPronta] = useState(null);
@@ -162,7 +164,7 @@ export function useMusica(cena, ficheiro) {
     const espera = setTimeout(() => {
       desenhar(pedido)
         .then(buffer => { if (ativo) setPronta({ pedido, musica: { buffer, forca: forcaDoSom(buffer.getChannelData(0), TAXA) } }); })
-        .catch(() => { if (ativo) setPronta({ pedido, erro: 'Não foi possível preparar a música.' }); });
+        .catch(() => { if (ativo) setPronta({ pedido, erro: true }); });
     }, 150);
     return () => {
       ativo = false;
@@ -170,7 +172,7 @@ export function useMusica(cena, ficheiro) {
     };
   }, [haMusica, pedido]);
   const resultado = haMusica && pronta?.pedido === pedido ? pronta : null;
-  return { musica: resultado?.musica ?? null, aPreparar: haMusica && !resultado, erro: resultado?.erro };
+  return { musica: resultado?.musica ?? null, aPreparar: haMusica && !resultado, erro: resultado?.erro ? t('musica') : undefined };
 }
 
 /** Toca a música na pré-visualização */

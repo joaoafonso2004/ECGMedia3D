@@ -9,18 +9,15 @@ import { useTranslations } from 'next-intl';
 import { itensDoMenu } from '@/lib/menuPainel';
 import IconeMenu from '@/components/painel/IconesMenu';
 
-const ONDE = {
-  entidade: (t) => `em ${t.entidade.genero === 'f' ? 'toda a' : 'todo o'} ${minuscula(t.entidade.singular)}`,
-  programa: (t) => `num${t.programa.genero === 'f' ? 'a' : ''} ${minuscula(t.programa.singular)}`,
-  modulo:   (t) => `num${t.modulo.genero === 'f' ? 'a' : ''} ${minuscula(t.modulo.singular)}`,
-};
-
-export default function SeparadorPreVisualizacao({ dados, nomeTipo, termos, termosPt }) {
+/** termos: os do idioma que se está a editar (o menu); termosSite: os do idioma do site (as frases) */
+export default function SeparadorPreVisualizacao({ dados, nomeTipo, termos, termosSite }) {
   const textoMenu = useTranslations('painel.menu');
+  const texto = useTranslations('plataforma.previa');
+  const textoPermissao = useTranslations('plataforma.permissoes');
   const ordenadas = [...dados.funcoes].sort((a, b) => Number(b.nivel) - Number(a.nivel));
   const [escolhida, setEscolhida] = useState(ordenadas[0]?.slug ?? null);
   const funcao = ordenadas.find(f => f.slug === escolhida) ?? ordenadas[0];
-  if (!funcao) return <p className="text-sm text-cinza">Este tipo ainda não tem funções.</p>;
+  if (!funcao) return <p className="text-sm text-cinza">{texto('semFuncoes')}</p>;
 
   const base = dados.funcoes.find(f => f.e_base);
   const itens = itensDoMenu({ permissoes: funcao.permissoes, config: dados.config, termos, funcaoBase: base?.slug, texto: textoMenu });
@@ -31,8 +28,8 @@ export default function SeparadorPreVisualizacao({ dados, nomeTipo, termos, term
 
   return (
     <div className="space-y-5">
-      <div role="radiogroup" aria-label="Ver o painel de" className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-xs text-cinza">Ver o painel de</span>
+      <div role="radiogroup" aria-label={texto('verPainelDe')} className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-xs text-cinza">{texto('verPainelDe')}</span>
         {ordenadas.map(f => (
           <button
             key={f.slug}
@@ -50,7 +47,7 @@ export default function SeparadorPreVisualizacao({ dados, nomeTipo, termos, term
 
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
         {/* O menu, com o aspeto da barra lateral do painel */}
-        <div className="overflow-hidden rounded-xl border border-linha bg-superficie" aria-label={`Menu do painel de ${nome}`}>
+        <div className="overflow-hidden rounded-xl border border-linha bg-superficie" aria-label={texto('menuDe', { nome })}>
           <div className="border-b border-linha px-4 py-3.5">
             <p className="text-[15px] font-bold tracking-tight text-tinta">ECGMedia3D</p>
             <p className="mt-0.5 text-xs text-cinza">{nomeTipo} · {nome}</p>
@@ -72,34 +69,34 @@ export default function SeparadorPreVisualizacao({ dados, nomeTipo, termos, term
           <div className="rounded-xl border border-linha bg-superficie p-5">
             <h3 className="text-base font-semibold text-tinta">{nome}</h3>
             <p className="mt-1 text-sm text-cinza">
-              Atribui-se {ONDE[funcao.ambito]?.(termosPt) ?? ''}, e o que pode fazer vale só aí.
-              {funcao.e_base && ' É a função de quem entra.'}
+              {texto(`onde.${funcao.ambito}`, { termo: minuscula(termosSite[funcao.ambito].singular), genero: termosSite[funcao.ambito].genero })}
+              {funcao.e_base && ` ${texto('eBase')}`}
             </p>
             {funcao.permissoes.includes('gerir_membros') && (
               <p className="mt-1 text-sm text-cinza">
-                {inferiores.length ? `Pode dar as funções: ${inferiores.join(', ')}.` : 'Não há funções abaixo desta para dar.'}
+                {inferiores.length ? texto('podeDar', { lista: inferiores.join(', ') }) : texto('naoPodeDar')}
               </p>
             )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-linha bg-superficie p-5">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ecgm-g">Pode</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ecgm-g">{texto('pode')}</p>
               {pode.length === 0
-                ? <p className="text-sm text-cinza">Nada além de ver o painel.</p>
+                ? <p className="text-sm text-cinza">{texto('nada')}</p>
                 : <ul className="space-y-1.5">{pode.map(p => (
                     <li key={p.chave} className="flex gap-2 text-sm text-tinta-2">
-                      <span aria-hidden="true" className="text-ecgm-g">✓</span>{descreverPermissao(p.chave, termosPt)}
+                      <span aria-hidden="true" className="text-ecgm-g">✓</span>{descreverPermissao(p.chave, termosSite, textoPermissao)}
                     </li>
                   ))}</ul>}
             </div>
             <div className="rounded-xl border border-linha bg-superficie p-5">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-cinza">Não pode</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-cinza">{texto('naoPode')}</p>
               {naoPode.length === 0
-                ? <p className="text-sm text-cinza">Pode tudo.</p>
+                ? <p className="text-sm text-cinza">{texto('tudo')}</p>
                 : <ul className="space-y-1.5">{naoPode.map(p => (
                     <li key={p.chave} className="flex gap-2 text-sm text-cinza">
-                      <span aria-hidden="true">✕</span>{descreverPermissao(p.chave, termosPt)}
+                      <span aria-hidden="true">✕</span>{descreverPermissao(p.chave, termosSite, textoPermissao)}
                     </li>
                   ))}</ul>}
             </div>

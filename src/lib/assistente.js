@@ -30,12 +30,17 @@ export const MAX_TITULO_MODELO = 120;
 export const MAX_FALTA = 160;        // caracteres do aviso do que não dá para fazer
 export const LIMITE_PEDIDOS = { pedidos: 20, janelaMs: 60 * 60 * 1000 }; // por pessoa, por hora
 
-/** Erro já escrito para a pessoa ler, com o estado HTTP a devolver */
+/**
+ * Erro para a pessoa ler, com o estado HTTP a devolver. `chave` é o texto em
+ * criador.assistente.erros (a rota escreve-o no idioma do site) e `valores` o que entra nele.
+ */
 export class ErroAssistente extends Error {
-  constructor(mensagem, estado = 502) {
-    super(mensagem);
+  constructor(chave, estado = 502, valores = {}) {
+    super(chave);
     this.name = 'ErroAssistente';
+    this.chave = chave;
     this.estado = estado;
+    this.valores = valores;
   }
 }
 
@@ -47,8 +52,11 @@ export function ligacaoDoAmbiente(env = process.env) {
   return url && chave && modelo ? { url: url.replace(/\/+$/, ''), chave, modelo } : null;
 }
 
+/** Em que língua o serviço escreve a "falta", para a pessoa a ler no idioma do site */
+const LINGUA_DA_FALTA = { pt: 'português de Portugal', en: 'inglês' };
+
 /** As instruções do assistente: o que há no criador e como se pede. Curtas, porque contam para o limite do serviço. */
-export function instrucoes(modelos = []) {
+export function instrucoes(modelos = [], idioma = 'pt') {
   const valores = lista => lista.map(i => i.valor ?? i.tipo).join('|');
   const com = (lista, f) => lista.map(i => `${i.valor ?? i.tipo} (${f(i)})`).join(', ');
   return [
@@ -68,7 +76,7 @@ export function instrucoes(modelos = []) {
     '  "copias": quantas cópias lado a lado, "espaco": distância entre elas (nas fórmulas, i é o número da cópia: 0, 1, 2…; para n cópias em círculo, com "espaco": 0, "x": "5*cos(t+i*6.28/n)" e "z": "5*sin(t+i*6.28/n)").',
     '- "tirar": ["o2"], os objetos a tirar.',
     `- "base": ${com(CENAS_PRONTAS, c => c.ajuda.replace(/\.$/, '').toLowerCase())}: um estúdio pronto à volta de um modelo, com a luz, a câmara e o movimento já feitos ("modelo" ao lado escolhe o modelo). Usa-o se o pedido falar de um vídeo bonito, de produto ou de apresentação. Num estúdio só contam o modelo e o "video": não lhe juntes objetos, câmara nem ambiente.`,
-    '- "falta": texto vazio se deu para fazer tudo; senão, em poucas palavras e em português de Portugal, o que o criador não faz (vozes, pessoas a falar, modelos que não estão na biblioteca, perguntas sem ligação ao vídeo). Faz na mesma o resto.',
+    `- "falta": texto vazio se deu para fazer tudo; senão, em poucas palavras e em ${LINGUA_DA_FALTA[idioma] ?? LINGUA_DA_FALTA.pt}, o que o criador não faz (vozes, pessoas a falar, modelos que não estão na biblioteca, perguntas sem ligação ao vídeo). Faz na mesma o resto.`,
     'Com chão, os objetos novos pousam nele sozinhos (o chão está em y -3; em 9:16, -1.7): não lhes dês y. Com um texto por cima de um modelo, dá ao modelo escala 0.75 e, sem chão, y -0.8.',
     `Modelos da biblioteca: ${modelos.length ? modelos.map(m => `"${m}"`).join(', ') : '(nenhum)'}. "a cadeira" chega para escolher um título; se houver vários parecidos, escolhe o primeiro. Se o pedido só disser "o modelo", usa o que está na cena.`,
     'Exemplos (com a cadeira como o1):',
@@ -142,7 +150,7 @@ const simples = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').to
 /** A resposta do serviço: { mudancas, falta }. `falta` é o que o pedido queria e o criador não faz, ou null. */
 export function lerResposta(texto) {
   const bruto = extrairJson(texto);
-  if (!bruto) throw new ErroAssistente('O assistente não percebeu o pedido. Escreve-o de outra maneira ou monta a cena à mão.');
+  if (!bruto) throw new ErroAssistente('naoPercebeu');
   const { falta, ...mudancas } = bruto;
   const aviso = typeof falta === 'string' ? falta.trim().replace(/[.\s]+$/, '').slice(0, MAX_FALTA) : '';
   return { mudancas, falta: aviso || null };
@@ -267,8 +275,8 @@ export function aplicarMudancas(cena, mudancas, biblioteca = []) {
 /** O pedido e os títulos dos modelos, limpos; lança ErroAssistente(400) se o pedido não servir */
 export function validarPedido(pedido, modelos = []) {
   const texto = typeof pedido === 'string' ? pedido.trim() : '';
-  if (!texto) throw new ErroAssistente('Escreve o que queres no vídeo.', 400);
-  if (texto.length > MAX_PEDIDO) throw new ErroAssistente(`O pedido tem no máximo ${MAX_PEDIDO} caracteres.`, 400);
+  if (!texto) throw new ErroAssistente('vazio', 400);
+  if (texto.length > MAX_PEDIDO) throw new ErroAssistente('longo', 400, { max: MAX_PEDIDO });
   const titulos = (Array.isArray(modelos) ? modelos : [])
     .filter(m => typeof m === 'string' && m.trim())
     .map(m => m.trim().slice(0, MAX_TITULO_MODELO))
@@ -279,13 +287,14 @@ export function validarPedido(pedido, modelos = []) {
 /**
  * Faz o pedido ao serviço externo e devolve { mudancas, falta } (lerResposta).
  * `atual` é a cena neste momento (estadoAtual).
+ * `idioma` ('pt' ou 'en') é a língua em que vem a `falta`.
  * `fetchFn` deixa os testes trocarem a rede por uma resposta inventada, e `dormir` a espera.
  */
 export async function pedirMudancas({
-  pedido, modelos = [], atual = null, ligacao, fetchFn = fetch, tempoMs = 40000, dormir = ms => new Promise(r => setTimeout(r, ms)),
+  pedido, modelos = [], atual = null, ligacao, idioma = 'pt', fetchFn = fetch, tempoMs = 40000, dormir = ms => new Promise(r => setTimeout(r, ms)),
 }) {
   const { texto, titulos } = validarPedido(pedido, modelos);
-  if (!ligacao) throw new ErroAssistente('O assistente não está configurado neste servidor.', 503);
+  if (!ligacao) throw new ErroAssistente('semConfiguracao', 503);
 
   const estado = estadoAtual(atual);
   const signal = AbortSignal.timeout(tempoMs); // o mesmo para todas as tentativas
@@ -297,7 +306,7 @@ export async function pedirMudancas({
       temperature: 0.3,
       max_tokens: 1800, // com folga para uma cena cheia; alguns serviços contam isto tudo para o limite por minuto
       messages: [
-        { role: 'system', content: [instrucoes(titulos), estado].filter(Boolean).join('\n') },
+        { role: 'system', content: [instrucoes(titulos, idioma), estado].filter(Boolean).join('\n') },
         { role: 'user', content: texto },
       ],
       ...extra,
@@ -319,14 +328,14 @@ export async function pedirMudancas({
     // extras). Pede-se outra vez sem eles; o extrairJson trata do resto.
     if (resposta.status === 400) resposta = await pedir({});
   } catch {
-    throw new ErroAssistente('O assistente demorou demasiado a responder. Tenta outra vez ou monta a cena à mão.', 504);
+    throw new ErroAssistente('demorou', 504);
   }
 
   if (resposta.status === 429) {
-    throw new ErroAssistente('O assistente está com muitos pedidos. Espera um minuto e tenta outra vez.', 503);
+    throw new ErroAssistente('muitosPedidos', 503);
   }
   if (!resposta.ok) {
-    throw new ErroAssistente(`O assistente não respondeu (erro ${resposta.status}). Tenta outra vez ou monta a cena à mão.`, 502);
+    throw new ErroAssistente('naoRespondeu', 502, { estado: resposta.status });
   }
 
   const dados = await resposta.json().catch(() => null);
@@ -355,65 +364,74 @@ export function criarLimite({ pedidos, janelaMs } = LIMITE_PEDIDOS) {
 
 /* ─── O que mudou, para mostrar à pessoa ───────────────────────── */
 
-const decimal = n => n.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
-const rotulo = (opcoes, valor) => opcoes.find(o => (o.valor ?? o.tipo) === valor)?.rotulo ?? valor;
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const nomeDe = o => (o.tipo === 'texto' ? `«${o.texto}»` : o.nome || rotulo(FORMAS, o.forma) || 'Modelo 3D');
 
-function contar(nomes) {
-  const quantos = new Map();
-  nomes.forEach(n => quantos.set(n, (quantos.get(n) ?? 0) + 1));
-  return [...quantos].map(([n, q]) => (q > 1 ? `${q} × ${n}` : n)).join(', ');
-}
+/**
+ * Frases curtas com as diferenças entre a cena de antes e a de agora ("Formato 9:16", "Juntou 3 × Cadeira"…).
+ * texto: as mensagens de criador, no idioma do site (os nomes das opções estão em criador.opcoes).
+ */
+export function resumoDasMudancas(antes, agora, texto) {
+  // O nome de uma opção (o mesmo do ecrã); um valor que não está na lista fica como está
+  const opcao = (lista, grupo, valor) => (lista.some(o => (o.valor ?? o.tipo) === valor)
+    ? texto(`opcoes.${grupo}.${String(valor).replace(/\W/g, '_')}`) : valor);
+  const nomeDe = o => (o.tipo === 'texto' ? `«${o.texto}»`
+    : o.nome || (o.forma && opcao(FORMAS, 'formas', o.forma)) || texto('resumo.modelo3d'));
+  const contar = nomes => {
+    const quantos = new Map();
+    nomes.forEach(n => quantos.set(n, (quantos.get(n) ?? 0) + 1));
+    return [...quantos].map(([n, q]) => (q > 1 ? `${q} × ${n}` : n)).join(', ');
+  };
+  // O movimento em poucas palavras: "rodar, flutuar", "3 pontos no tempo", "uma fórmula"
+  const movimentoDe = (item, lista, grupo) => [
+    ...item.movimentos.map(m => opcao(lista, grupo, m.tipo).toLowerCase()),
+    item.pontos.length > 1 ? texto('resumo.pontos', { n: item.pontos.length }) : null,
+    Object.keys(item.formulas).length ? texto('resumo.formula') : null,
+  ].filter(Boolean).join(', ') || texto('resumo.parado');
+  const mexeu = (a, b) => !igual([a.movimentos, a.pontos, a.formulas], [b.movimentos, b.pontos, b.formulas]);
 
-/** O movimento em poucas palavras: "Rodar, Flutuar", "3 pontos", "fórmulas" */
-function movimentoDe(item, movimentos) {
-  return [
-    ...item.movimentos.map(m => rotulo(movimentos, m.tipo).toLowerCase()),
-    item.pontos.length > 1 ? `${item.pontos.length} pontos no tempo` : null,
-    Object.keys(item.formulas).length ? 'uma fórmula' : null,
-  ].filter(Boolean).join(', ') || 'parado';
-}
-const mexeu = (a, b) => !igual([a.movimentos, a.pontos, a.formulas], [b.movimentos, b.pontos, b.formulas]);
-
-/** Frases curtas com as diferenças entre a cena de antes e a de agora ("Formato 9:16", "Juntou 3 × Cadeira"…) */
-export function resumoDasMudancas(antes, agora) {
   const r = [];
   const deAntes = new Map(antes.objetos.map(o => [o.id, o]));
   const novos = agora.objetos.filter(o => !deAntes.has(o.id) || deAntes.get(o.id).tipo !== o.tipo);
   const tirados = antes.objetos.filter(o => !agora.objetos.some(x => x.id === o.id));
-  if (novos.length) r.push(`Juntou ${contar(novos.map(nomeDe))}`);
-  if (tirados.length) r.push(`Tirou ${contar(tirados.map(nomeDe))}`);
+  if (novos.length) r.push(texto('resumo.juntou', { lista: contar(novos.map(nomeDe)) }));
+  if (tirados.length) r.push(texto('resumo.tirou', { lista: contar(tirados.map(nomeDe)) }));
   for (const o of agora.objetos) {
     const a = deAntes.get(o.id);
     if (!a || a.tipo !== o.tipo || igual(a, o)) continue;
     const partes = [];
-    if (nomeDe(a) !== nomeDe(o)) partes.push(`era ${nomeDe(a)}`);
-    if (mexeu(a, o)) partes.push(movimentoDe(o, MOVIMENTOS));
-    if (['x', 'y', 'z', 'rx', 'ry', 'rz'].some(c => a[c] !== o[c])) partes.push('outra posição');
-    if (a.escala !== o.escala) partes.push(`tamanho ${decimal(o.escala)}×`);
-    if (!igual(a.aspeto, o.aspeto)) partes.push(`${rotulo(MATERIAIS, o.aspeto.material).toLowerCase()}${o.aspeto.material === 'original' ? '' : ` ${o.aspeto.cor}`}`);
-    if (a.entra !== o.entra || a.sai !== o.sai) partes.push('outro tempo');
-    r.push(`${nomeDe(o)}: ${partes.join(', ') || 'mudou'}`);
+    if (nomeDe(a) !== nomeDe(o)) partes.push(texto('resumo.era', { nome: nomeDe(a) }));
+    if (mexeu(a, o)) partes.push(movimentoDe(o, MOVIMENTOS, 'movimentos'));
+    if (['x', 'y', 'z', 'rx', 'ry', 'rz'].some(c => a[c] !== o[c])) partes.push(texto('resumo.outraPosicao'));
+    if (a.escala !== o.escala) partes.push(texto('resumo.tamanho', { n: o.escala }));
+    if (!igual(a.aspeto, o.aspeto)) {
+      const material = opcao(MATERIAIS, 'materiais', o.aspeto.material).toLowerCase();
+      partes.push(o.aspeto.material === 'original' ? material : `${material} ${o.aspeto.cor}`);
+    }
+    if (a.entra !== o.entra || a.sai !== o.sai) partes.push(texto('resumo.outroTempo'));
+    r.push(texto('resumo.objeto', { nome: nomeDe(o), partes: partes.join(', ') || texto('resumo.mudou') }));
   }
-  if (!igual(antes.camara, agora.camara)) r.push(`Câmara: ${mexeu(antes.camara, agora.camara) ? movimentoDe(agora.camara, MOVIMENTOS_CAMARA) : 'outra posição'}`);
+  if (!igual(antes.camara, agora.camara)) {
+    r.push(texto('resumo.camara', {
+      movimento: mexeu(antes.camara, agora.camara) ? movimentoDe(agora.camara, MOVIMENTOS_CAMARA, 'movimentosCamara') : texto('resumo.outraPosicao'),
+    }));
+  }
 
   const [x, y] = [antes.ambiente, agora.ambiente];
-  if (x.cor !== y.cor || x.cor2 !== y.cor2) r.push(`Fundo ${y.cor}${y.cor2 ? ` e ${y.cor2}` : ''}`);
-  if (x.luz !== y.luz || x.intensidade !== y.intensidade) r.push(`Luz: ${rotulo(LUZES, y.luz).toLowerCase()}`);
-  if (x.chao !== y.chao) r.push(`Chão: ${rotulo(CHAOS, y.chao).toLowerCase()}`);
-  if (x.particulas !== y.particulas) r.push(`No ar: ${rotulo(PARTICULAS, y.particulas).toLowerCase()}`);
+  if (x.cor !== y.cor || x.cor2 !== y.cor2) r.push(y.cor2 ? texto('resumo.fundoDuas', { cor: y.cor, cor2: y.cor2 }) : texto('resumo.fundo', { cor: y.cor }));
+  if (x.luz !== y.luz || x.intensidade !== y.intensidade) r.push(texto('resumo.luz', { nome: opcao(LUZES, 'luzes', y.luz).toLowerCase() }));
+  if (x.chao !== y.chao) r.push(texto('resumo.chao', { nome: opcao(CHAOS, 'chaos', y.chao).toLowerCase() }));
+  if (x.particulas !== y.particulas) r.push(texto('resumo.particulas', { nome: opcao(PARTICULAS, 'particulas', y.particulas).toLowerCase() }));
 
   if (antes.estudio?.id !== agora.estudio?.id) {
-    r.push(agora.estudio ? `Cena pronta: ${rotulo(CENAS_PRONTAS, agora.estudio.id)}` : 'Cena livre');
+    r.push(agora.estudio ? texto('resumo.cenaPronta', { nome: opcao(CENAS_PRONTAS, 'cenas', agora.estudio.id) }) : texto('resumo.cenaLivre'));
   }
-  if (antes.formato !== agora.formato) r.push(`Formato ${agora.formato}`);
-  if (antes.duracao !== agora.duracao) r.push(`Duração ${decimal(agora.duracao)} s`);
-  if (antes.musica !== agora.musica) r.push(`Música: ${rotulo(MUSICAS, agora.musica).toLowerCase()}`);
-  if (antes.ciclo !== agora.ciclo) r.push(agora.ciclo ? 'Ciclo perfeito' : 'Sem ciclo perfeito');
-  if (antes.ficheiro !== agora.ficheiro) r.push(`Ficheiro ${agora.ficheiro.toUpperCase()}`);
-  if (antes.resolucao !== agora.resolucao) r.push(`Qualidade ${agora.resolucao}p`);
-  if (antes.fps !== agora.fps) r.push(`${agora.fps} imagens por segundo`);
-  if (antes.titulo !== agora.titulo) r.push(`Título «${agora.titulo}»`);
+  if (antes.formato !== agora.formato) r.push(texto('resumo.formato', { formato: agora.formato }));
+  if (antes.duracao !== agora.duracao) r.push(texto('resumo.duracao', { n: agora.duracao }));
+  if (antes.musica !== agora.musica) r.push(texto('resumo.musica', { nome: opcao(MUSICAS, 'musicas', agora.musica).toLowerCase() }));
+  if (antes.ciclo !== agora.ciclo) r.push(texto(agora.ciclo ? 'resumo.ciclo' : 'resumo.semCiclo'));
+  if (antes.ficheiro !== agora.ficheiro) r.push(texto('resumo.ficheiro', { ficheiro: agora.ficheiro.toUpperCase() }));
+  if (antes.resolucao !== agora.resolucao) r.push(texto('resumo.qualidade', { resolucao: agora.resolucao }));
+  if (antes.fps !== agora.fps) r.push(texto('resumo.fps', { fps: agora.fps }));
+  if (antes.titulo !== agora.titulo) r.push(texto('resumo.titulo', { titulo: agora.titulo }));
   return r;
 }

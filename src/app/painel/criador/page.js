@@ -7,11 +7,17 @@
  */
 
 import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
 import { Restrito } from '@/components/painel/Pagina';
+
+function AAbrir() {
+  const t = useTranslations('criador.geral');
+  return <p className="p-4 text-sm text-cinza sm:p-8">{t('aAbrir')}</p>;
+}
 
 const CriadorVideo = dynamic(() => import('@/components/criador-video/CriadorVideo'), {
   ssr: false,
-  loading: () => <p className="p-4 text-sm text-cinza sm:p-8">A abrir o criador de vídeo…</p>,
+  loading: () => <AAbrir />,
 });
 
 export default function PaginaCriador() {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useFormatter, useTranslations } from 'next-intl';
 import {
   PREDEFINICOES, TRILHOS, ajustarFaixaDoEstudio, aplicarMovimento, campoIntervaloDoEstudio, copiarTrilho, indiceNoInstante, inverterMovimento,
   marcarPonto, movimentoEscolhido, presetsDoEstudio, valorNoInstante,
@@ -8,19 +9,21 @@ import {
 import { intervaloDosPontos } from '@/lib/intervaloAnimacao';
 import { Abrir, Deslizador, Fichas } from './controlos';
 import PresetsGuardados from './PresetsGuardados';
+import { useOpcoes } from './textos';
 
-const TIPOS = [
-  { valor: 'camara', rotulo: 'Câmara' },
-  { valor: 'objeto', rotulo: 'Objeto 3D' },
-];
-const TEMPO = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2 });
+const TIPOS = ['camara', 'objeto'];
 const BOTAO = 'botao h-8 px-3 text-xs';
 const limitar = t => Math.max(0, Math.min(1, t));
 
 export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado, relogio, duracao, onIr, tipoSelecionado, onTipo }) {
+  const texto = useTranslations('criador.estudio');
+  const opcoes = useOpcoes();
+  const formato = useFormatter();
+  const tempo = n => formato.number(n, { maximumFractionDigits: 2 });
   const [aberto, setAberto] = useState(false);
   const [tipoLocal, setTipo] = useState('camara');
   const tipo = tipoSelecionado ?? tipoLocal;
+  const grupoPresets = tipo === 'camara' ? 'predefCamara' : 'predefObjeto';
   const [instante, setInstante] = useState(0);
   const animacao = estilo?.animacao ?? {};
   const pontos = animacao[tipo] ?? [];
@@ -72,41 +75,40 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
       setAberto(abertoAgora);
     }}>
       <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-tinta">
-        Editar movimento 3D
-        <span className="ml-2 text-xs font-normal text-cinza">{PREDEFINICOES.camara.length + PREDEFINICOES.objeto.length} presets</span>
+        {texto('editar')}
+        <span className="ml-2 text-xs font-normal text-cinza">{texto('presetsN', { n: PREDEFINICOES.camara.length + PREDEFINICOES.objeto.length })}</span>
       </summary>
       {aberto && (
         <div className="space-y-3 border-t border-linha p-3">
-          <Fichas rotulo="Trilho de movimento" valor={tipo} opcoes={TIPOS} onChange={onTipo ?? setTipo} desativado={desativado} />
+          <Fichas rotulo={texto('trilho')} valor={tipo} opcoes={TIPOS.map(valor => ({ valor, rotulo: texto(`tipos.${valor}`) }))} onChange={onTipo ?? setTipo} desativado={desativado} />
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-tinta">{tipo === 'camara' ? 'Presets da câmara' : 'Presets do objeto'}</span>
-              <span className="text-cinza">{escolhido?.nome ?? (pontos.length ? 'Personalizado' : 'Do estúdio')}</span>
+              <span className="font-semibold text-tinta">{texto(tipo === 'camara' ? 'presetsCamara' : 'presetsObjeto')}</span>
+              <span className="text-cinza">{escolhido ? opcoes.nome(grupoPresets, escolhido.id) : texto(pontos.length ? 'personalizado' : 'doEstudio')}</span>
             </div>
-            <div role="group" aria-label={tipo === 'camara' ? 'Presets da câmara' : 'Presets do objeto'}
+            <div role="group" aria-label={texto(tipo === 'camara' ? 'presetsCamara' : 'presetsObjeto')}
               className="grid grid-cols-3 gap-1.5">
               {presetsDoEstudio(tipo, estudio).map(p => (
-                <button key={p.nome} type="button" disabled={desativado} title={p.descricao}
+                <button key={p.nome} type="button" disabled={desativado} title={opcoes.descricao(grupoPresets, p.idDescricao ?? p.id)}
                   aria-pressed={escolhido === p} onClick={() => aplicar(p.pontos)}
                   className="flex flex-col items-center gap-1 rounded-lg border border-linha bg-papel px-1 py-2 text-xs font-medium text-tinta-2 transition hover:border-acao aria-pressed:border-acao aria-pressed:bg-acao/10 aria-pressed:text-acao disabled:opacity-50">
                   <svg viewBox="-1 0 35 23" width="32" height="20" aria-hidden="true" fill="none" stroke="currentColor"
                     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="text-acao">
                     <path d={p.desenho} />
                   </svg>
-                  {p.nome}
+                  {opcoes.nome(grupoPresets, p.id)}
                 </button>
               ))}
             </div>
             <p className="text-xs leading-relaxed text-cinza">
-              {escolhido ? 'Escolhe um ponto abaixo e ajusta os valores para personalizar.' :
-                tipo === 'camara' ? 'Um preset substitui apenas os pontos da câmara.' : 'Um preset substitui apenas os pontos do objeto.'}
+              {texto(escolhido ? 'personalizar' : tipo === 'camara' ? 'substituiCamara' : 'substituiObjeto')}
             </p>
           </div>
           <div className="space-y-1">
             <label className="block text-xs font-medium text-cinza">
               <span className="flex items-center justify-between gap-2">
-                <span>Instante do movimento</span>
-                <span className="tabular-nums">{TEMPO.format(Math.min(instante, duracao))} / {TEMPO.format(duracao)} s</span>
+                <span>{texto('instante')}</span>
+                <span className="tabular-nums">{tempo(Math.min(instante, duracao))} / {tempo(duracao)} s</span>
               </span>
               <span className="relative mx-2 mt-1 block h-2" aria-hidden="true">
                 {pontos.map(p => (
@@ -119,21 +121,21 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
                 onChange={evento => ir(Number(evento.target.value))} />
             </label>
             <div className="flex flex-wrap gap-1">
-              <button type="button" className={BOTAO} disabled={desativado} onClick={() => ir(0)}>Início</button>
-              <button type="button" className={BOTAO} disabled={desativado} onClick={() => ir(duracao)}>Fim</button>
+              <button type="button" className={BOTAO} disabled={desativado} onClick={() => ir(0)}>{texto('inicio')}</button>
+              <button type="button" className={BOTAO} disabled={desativado} onClick={() => ir(duracao)}>{texto('fim')}</button>
               <button type="button" className={BOTAO} disabled={desativado || Boolean(ponto)}
-                onClick={() => guardarPonto()}>Adicionar ponto</button>
+                onClick={() => guardarPonto()}>{texto('adicionarPonto')}</button>
               <button type="button" className={BOTAO} disabled={desativado || !ponto}
                 onClick={() => {
                   ir(relogio.current.t);
                   mudar({ [tipo]: pontos.filter(p => p !== ponto) });
-                }}>Remover ponto</button>
+                }}>{texto('removerPonto')}</button>
             </div>
           </div>
           {pontos.length >= 2 && (
-            <Abrir titulo="Duração do movimento" nota={`${TEMPO.format((intervalo.fim - intervalo.inicio) * duracao)} s`}>
+            <Abrir titulo={texto('duracao')} nota={`${tempo((intervalo.fim - intervalo.inicio) * duracao)} s`}>
               {['inicio', 'fim'].map(lado => (
-                <Deslizador key={lado} rotulo={lado === 'inicio' ? 'Início do movimento' : 'Fim do movimento'}
+                <Deslizador key={lado} rotulo={texto(lado === 'inicio' ? 'inicioMovimento' : 'fimMovimento')}
                   valor={intervalo[lado] * duracao}
                   uso={[0, duracao]} unidade="s" passo={0.05} desativado={desativado}
                   onChange={v => mudar(ajustarFaixaDoEstudio(animacao, animacao, tipo, lado, v / duracao, 0.05 / duracao, false),
@@ -142,11 +144,11 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
             </Abrir>
           )}
           {pontos.length > 0 && (
-            <div role="group" aria-label="Pontos do trilho" className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+            <div role="group" aria-label={texto('pontos')} className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
               {pontos.map(p => (
                 <button key={p.t} type="button" className={`${BOTAO} aria-pressed:border-acao aria-pressed:text-acao`}
                   aria-pressed={p === ponto} disabled={desativado} onClick={() => ir(p.t * duracao)}>
-                  {TEMPO.format(p.t * duracao)} s
+                  {tempo(p.t * duracao)} s
                 </button>
               ))}
             </div>
@@ -161,28 +163,28 @@ export default function MovimentoEstudio({ estudio, estilo, onMudar, desativado,
                     [tipo === 'camara' ? 'instanteCamara' : 'instanteObjeto']: limitar(relogio.current.t / duracao),
                   });
                 }} />
-              {tipo === 'camara' ? 'Fixar câmara' : 'Fixar objeto'}
+              {texto(tipo === 'camara' ? 'fixarCamara' : 'fixarObjeto')}
             </label>
             <button type="button" className={BOTAO} disabled={desativado || pontos.length < 2}
               onClick={() => aplicar(inverterMovimento(pontos), animacao[campoIntervalo]
-                ? { inicio: 1 - intervalo.fim, fim: 1 - intervalo.inicio } : undefined)}>Inverter</button>
+                ? { inicio: 1 - intervalo.fim, fim: 1 - intervalo.inicio } : undefined)}>{texto('inverter')}</button>
             <button type="button" className={BOTAO} disabled={desativado || (!animacao[fixar] && pontos.length === 0)}
-              onClick={() => mudar({ [tipo]: [], [fixar]: false })}>Repor movimento</button>
+              onClick={() => mudar({ [tipo]: [], [fixar]: false })}>{texto('repor')}</button>
           </div>
           {tipo === 'objeto' && (
             <label className="flex items-center gap-2 text-xs font-medium text-tinta-2">
               <input type="checkbox" className="accent-acao" checked={estilo?.dancar === true} disabled={desativado}
                 onChange={e => onMudar({ ...estilo, dancar: e.target.checked })} />
-              Dançar com a música
+              {opcoes.nome('movimentos', 'musica')}
             </label>
           )}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
-            {TRILHOS[tipo].map(({ campo, rotulo, min, max, uso, passo, unidade, base }) => (
-              <Deslizador key={campo} rotulo={rotulo} valor={atual[campo] ?? base} uso={uso} min={min} max={max} passo={passo} unidade={unidade}
+            {TRILHOS[tipo].map(({ campo, min, max, uso, passo, unidade, base }) => (
+              <Deslizador key={campo} rotulo={opcoes.nome(tipo === 'camara' ? 'trilhosCamara' : 'trilhosObjeto', campo)} valor={atual[campo] ?? base} uso={uso} min={min} max={max} passo={passo} unidade={unidade}
                 desativado={desativado} onChange={valor => guardarPonto(campo, valor)} />
             ))}
           </div>
-          <p className="text-xs text-tinta-2">Os pontos somam-se ao movimento do estúdio. Ativa «Fixar» para usar apenas os teus pontos a partir da posição atual.</p>
+          <p className="text-xs text-tinta-2">{texto('somam')}</p>
           <PresetsGuardados key={tipo} tipo={tipo} desativado={desativado}
             podeGuardar={Boolean(pontos.length || animacao[fixar])}
             obter={() => copiarTrilho(animacao, tipo)}

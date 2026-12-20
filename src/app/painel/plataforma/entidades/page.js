@@ -34,6 +34,8 @@ async function buscar() {
 }
 
 export default function EntidadesPage() {
+  const t = useTranslations('plataforma.entidades');
+  const geral = useTranslations('painel.geral');
   const p = usePainel();
   const router = useRouter();
   const [dados, recarregar] = useDados(() => buscar(), []);
@@ -43,10 +45,10 @@ export default function EntidadesPage() {
   const [aviso, avisar] = useAviso();
 
   if (!p.superadmin) {
-    return <Pagina largura="max-w-3xl"><Aviso>Só o administrador da plataforma gere as entidades.</Aviso></Pagina>;
+    return <Pagina largura="max-w-3xl"><Aviso>{t('soAdmin')}</Aviso></Pagina>;
   }
 
-  const nomeTipo = slug => dados?.tipos?.find(t => t.slug === slug)?.nome ?? (slug ? slug : 'Sem tipo');
+  const nomeTipo = slug => dados?.tipos?.find(t => t.slug === slug)?.nome ?? (slug ? slug : t('semTipo'));
   const filtradas = (dados?.entidades ?? []).filter(e => !texto || [e.nome, e.slug].some(v => normalizar(v).includes(normalizar(texto))));
 
   async function abrir(e, pagina = '/painel') {
@@ -57,8 +59,8 @@ export default function EntidadesPage() {
   async function apagarEntidade(e) {
     const { data, error } = await createSupabaseBrowser().from('entidade').delete().eq('id_entidade', e.id_entidade).select('id_entidade');
     if (error) throw new Error(error.message);
-    if (!data?.length) throw new Error('Não foi possível apagar a entidade.');
-    avisar(`${e.nome} apagada.`);
+    if (!data?.length) throw new Error(t('naoApagou'));
+    avisar(t('apagada', { nome: e.nome }));
     recarregar();
     p.recarregar();
   }
@@ -66,20 +68,20 @@ export default function EntidadesPage() {
   return (
     <Pagina>
       {aviso}
-      <Cabecalho titulo="Entidades" descricao="Todas as entidades da plataforma. Abre uma para a gerir no painel.">
-        <button type="button" onClick={() => setNova(true)} className="botao-acao">+ Nova entidade</button>
+      <Cabecalho titulo={t('titulo')} descricao={t('descricao')}>
+        <button type="button" onClick={() => setNova(true)} className="botao-acao">{t('nova')}</button>
       </Cabecalho>
 
       <EstadoDados dados={dados}>
-        <div className="mt-6"><Procura valor={texto} onChange={setTexto} rotulo="Procurar por nome ou endereço" /></div>
+        <div className="mt-6"><Procura valor={texto} onChange={setTexto} rotulo={t('procurar')} /></div>
         <div className="mt-4 overflow-x-auto rounded-xl border border-linha bg-superficie">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-linha text-left text-xs text-cinza">
-                <th className="px-4 py-2.5 font-medium">Entidade</th>
-                <th className="px-4 py-2.5 font-medium">Tipo</th>
-                <th className="px-4 py-2.5 font-medium">Programas</th>
-                <th className="px-4 py-2.5 font-medium">Membros</th>
+                <th className="px-4 py-2.5 font-medium">{t('colunas.entidade')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('colunas.tipo')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('colunas.programas')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('colunas.membros')}</th>
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
@@ -94,14 +96,14 @@ export default function EntidadesPage() {
                   <td className="px-4 py-3 text-tinta-2">{e.nProgramas}</td>
                   <td className="px-4 py-3 text-tinta-2">{e.nMembros}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
-                    <button type="button" onClick={() => abrir(e)} className="botao h-8 text-[13px]">Abrir</button>
-                    <button type="button" onClick={() => abrir(e, '/painel/entidade')} className="botao ml-2 h-8 text-[13px]">Editar</button>
-                    <button type="button" onClick={() => setApagar(e)} className="botao ml-2 h-8 text-[13px] text-ecgm-r">Apagar</button>
+                    <button type="button" onClick={() => abrir(e)} className="botao h-8 text-[13px]">{geral('abrir')}</button>
+                    <button type="button" onClick={() => abrir(e, '/painel/entidade')} className="botao ml-2 h-8 text-[13px]">{geral('editar')}</button>
+                    <button type="button" onClick={() => setApagar(e)} className="botao ml-2 h-8 text-[13px] text-ecgm-r">{geral('apagar')}</button>
                   </td>
                 </tr>
               ))}
               {filtradas.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-6 text-center text-sm text-cinza">Nada encontrado.</td></tr>
+                <tr><td colSpan={5} className="px-4 py-6 text-center text-sm text-cinza">{geral('nadaEncontrado')}</td></tr>
               )}
             </tbody>
           </table>
@@ -112,13 +114,13 @@ export default function EntidadesPage() {
         <FormNova
           tipos={dados?.tipos ?? []}
           onClose={() => setNova(false)}
-          onCriada={async e => { setNova(false); avisar(`${e.nome} criada.`); recarregar(); await p.recarregar(); }}
+          onCriada={async e => { setNova(false); avisar(t('criada', { nome: e.nome })); recarregar(); await p.recarregar(); }}
         />
       )}
       {apagar && (
-        <Confirmar titulo="Apagar entidade" onConfirmar={() => apagarEntidade(apagar)} onClose={() => setApagar(null)}>
-          <p>Apagar <b>{apagar.nome}</b>?</p>
-          <p>Apagam-se também os {apagar.nProgramas} programas (com os módulos, projetos e conteúdos oficiais), as funções e as ligações dos {apagar.nMembros} membros. As contas e os trabalhos das pessoas ficam. Não se pode desfazer.</p>
+        <Confirmar titulo={t('apagarTitulo')} onConfirmar={() => apagarEntidade(apagar)} onClose={() => setApagar(null)}>
+          <p>{geral.rich('apagarPergunta', { nome: apagar.nome, b: partes => <b>{partes}</b> })}</p>
+          <p>{t('apagarAviso', { programas: apagar.nProgramas, membros: apagar.nMembros })}</p>
         </Confirmar>
       )}
     </Pagina>
@@ -126,7 +128,8 @@ export default function EntidadesPage() {
 }
 
 function FormNova({ tipos, onClose, onCriada }) {
-  // Por fazer (bloco 3c): o resto dos textos desta página
+  const t = useTranslations('plataforma.entidades');
+  const geral = useTranslations('painel.geral');
   const validar = useTranslations('painel.validar');
   const [campos, setCampos] = useState({ nome: '', slug: '', tipo: tipos[0]?.slug ?? '' });
   const [slugMexido, setSlugMexido] = useState(false);
@@ -150,7 +153,7 @@ function FormNova({ tipos, onClose, onCriada }) {
     const linha = { nome: campos.nome.trim(), slug: paraSlug(campos.slug), tipo: campos.tipo };
     const { data, error } = await createSupabaseBrowser().from('entidade').insert(linha).select('id_entidade, nome, slug');
     if (error || !data?.length) {
-      setErro(error?.code === '23505' ? 'Já há uma entidade com este endereço.' : error?.message ?? 'Não foi possível criar.');
+      setErro(error?.code === '23505' ? t('jaExiste') : error?.message ?? t('naoCriou'));
       setAGuardar(false);
       return;
     }
@@ -158,20 +161,20 @@ function FormNova({ tipos, onClose, onCriada }) {
   }
 
   return (
-    <Modal titulo="Nova entidade" onClose={aGuardar ? () => {} : onClose}>
+    <Modal titulo={t('novaTitulo')} onClose={aGuardar ? () => {} : onClose}>
       <form onSubmit={guardar} className="space-y-4">
-        <Campo rotulo="Nome" htmlFor="ne-nome">
+        <Campo rotulo={geral('nome')} htmlFor="ne-nome">
           <input id="ne-nome" value={campos.nome} onChange={mudar('nome')} className={inputCls} required maxLength={200} autoFocus />
         </Campo>
-        <Campo rotulo="Endereço" htmlFor="ne-slug" ajuda={`O site fica em /${paraSlug(campos.slug) || '…'}.`}>
+        <Campo rotulo={t('endereco')} htmlFor="ne-slug" ajuda={t('enderecoAjuda', { slug: paraSlug(campos.slug) || '…' })}>
           <input id="ne-slug" value={campos.slug} onChange={mudar('slug')} className={inputCls} required maxLength={60} />
         </Campo>
-        <Campo rotulo="Tipo de entidade" htmlFor="ne-tipo" ajuda="O tipo dá os termos, as funções e as partes do painel.">
+        <Campo rotulo={t('tipoEntidade')} htmlFor="ne-tipo" ajuda={t('tipoAjuda')}>
           <select id="ne-tipo" value={campos.tipo} onChange={mudar('tipo')} className={inputCls}>
             {tipos.map(t => <option key={t.slug} value={t.slug}>{t.nome}</option>)}
           </select>
         </Campo>
-        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo="Criar" />
+        <BotoesForm onCancelar={onClose} aGuardar={aGuardar} erro={erro} rotulo={geral('criar')} />
       </form>
     </Modal>
   );

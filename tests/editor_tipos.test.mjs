@@ -349,10 +349,16 @@ describe('Ajudas do editor', () => {
   it('as permissões descrevem-se com os termos do tipo', async () => {
     const linhas = await todos(`select * from terminologia where tipo_entidade is null and id_entidade is null`);
     const hospital = termosDosDados(dadosDoPreset(await valor(`select dados from presets where slug = 'hospital'`), linhas));
-    assert.equal(descreverPermissao('aprovar_trabalhos', hospital), 'Aprovar e rejeitar submissões');
-    assert.equal(descreverPermissao('gerir_modulos', hospital), 'Criar e editar serviços');
-    assert.equal(descreverPermissao('gerir_entidade', hospital), 'Editar os dados e o logo do hospital');
-    for (const p of CHAVES_PERMISSOES) assert.ok(descreverPermissao(p, hospital));
+    const texto = tradutor('plataforma.permissoes');
+    assert.equal(descreverPermissao('aprovar_trabalhos', hospital, texto), 'Aprovar e rejeitar submissões');
+    assert.equal(descreverPermissao('gerir_modulos', hospital, texto), 'Criar e editar serviços');
+    assert.equal(descreverPermissao('gerir_entidade', hospital, texto), 'Editar os dados e o logo do hospital');
+    // Em inglês, com os termos em inglês
+    const emIngles = termosDosDados(dadosDoPreset(await valor(`select dados from presets where slug = 'hospital'`), linhas), 'en');
+    assert.match(descreverPermissao('gerir_entidade', emIngles, tradutor('plataforma.permissoes', 'en')), /^Edit the .+’s details and logo$/);
+    for (const idioma of ['pt', 'en']) {
+      for (const p of CHAVES_PERMISSOES) assert.notEqual(descreverPermissao(p, hospital, tradutor('plataforma.permissoes', idioma)), p);
+    }
   });
 
   it('o menu de cada função segue as permissões, as partes ligadas e os termos', async () => {

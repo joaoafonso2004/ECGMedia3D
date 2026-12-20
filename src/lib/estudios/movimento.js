@@ -53,9 +53,14 @@ function normalizarPontos(trilhos, entrada) {
   return [...pontos.values()].sort((a, b) => a.t - b.t);
 }
 
+/** A chave de um nome, para os textos do ecrã: 'Volta 360°' → 'volta_360' */
+const chaveDoNome = nome => nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/\W+/g, '_').replace(/^_|_$/g, '');
+
 // Os instantes são frações da duração, para a mesma animação servir em vídeos de tamanhos diferentes.
+// O nome e a descrição ficam em português; no ecrã, vêm das mensagens pelo `id`.
 function predefinicao(tipo, nome, descricao, desenho, pontos) {
-  return { nome, descricao, desenho, pontos: normalizarPontos(TRILHOS[tipo], pontos) };
+  return { id: chaveDoNome(nome), nome, descricao, desenho, pontos: normalizarPontos(TRILHOS[tipo], pontos) };
 }
 
 export const PREDEFINICOES = {
@@ -104,7 +109,7 @@ export const PREDEFINICOES = {
 // O cartão ocupa quase toda a altura da imagem. Reserva espaço para a legenda e a saída do modelo.
 const CAMARA_POST = PREDEFINICOES.camara.map(p => ({
   ...p,
-  descricao: p.nome === 'Órbita' ? 'Contorna o post num arco de 12°.' : p.descricao,
+  ...(p.id === 'orbita' && { descricao: 'Contorna o post num arco de 12°.', idDescricao: 'orbita_post' }),
   pontos: p.pontos.map(v => ({
     ...v, zoom: Math.min(100, 92 + Math.round((v.zoom - 100) * 0.4)),
     azimute: Math.round(v.azimute * 0.375), elevacao: Math.round(v.elevacao / 2),

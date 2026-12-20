@@ -6,55 +6,52 @@
  * as regras de segurança usam-nas através de tem_permissao(...).
  * Um teste confirma que as duas listas são iguais.
  *
- * As descrições usam palavras genéricas; no painel, os termos do tipo
- * de entidade (módulo, trabalho…) substituem-nas.
+ * As descrições estão em messages/<idioma>.json (plataforma.permissoes) e
+ * usam os termos do tipo de entidade (módulo, trabalho…).
  */
 
-import { minuscula, doTermo } from './terminologia.js';
+import { minuscula } from './terminologia.js';
 
 export const PERMISSOES = [
-  { chave: 'submeter_trabalhos',     grupo: 'trabalhos', descricao: 'Submeter trabalhos para aprovação' },
-  { chave: 'aprovar_trabalhos',      grupo: 'trabalhos', descricao: 'Aprovar e rejeitar trabalhos' },
-  { chave: 'gerir_projetos',         grupo: 'conteudo',  descricao: 'Criar e editar projetos e os seus ficheiros' },
-  { chave: 'gerir_conteudo_3d',      grupo: 'conteudo',  descricao: 'Gerir modelos 3D e vídeos de fundo' },
-  { chave: 'usar_criador_video',     grupo: 'conteudo',  descricao: 'Usar o criador de vídeo' },
-  { chave: 'gerir_modulos',          grupo: 'estrutura', descricao: 'Criar e editar módulos' },
-  { chave: 'gerir_programas',        grupo: 'estrutura', descricao: 'Criar e editar programas' },
-  { chave: 'gerir_entidade',         grupo: 'estrutura', descricao: 'Editar os dados e o logo da entidade' },
-  { chave: 'gerir_membros',          grupo: 'pessoas',   descricao: 'Dar e tirar funções de nível inferior' },
-  { chave: 'gerir_funcoes_e_termos', grupo: 'pessoas',   descricao: 'Mudar os termos próprios da entidade' },
-  { chave: 'ver_estatisticas',       grupo: 'pessoas',   descricao: 'Ver as estatísticas do painel' },
+  { chave: 'submeter_trabalhos',     grupo: 'trabalhos' },
+  { chave: 'aprovar_trabalhos',      grupo: 'trabalhos' },
+  { chave: 'gerir_projetos',         grupo: 'conteudo' },
+  { chave: 'gerir_conteudo_3d',      grupo: 'conteudo' },
+  { chave: 'usar_criador_video',     grupo: 'conteudo' },
+  { chave: 'gerir_modulos',          grupo: 'estrutura' },
+  { chave: 'gerir_programas',        grupo: 'estrutura' },
+  { chave: 'gerir_entidade',         grupo: 'estrutura' },
+  { chave: 'gerir_membros',          grupo: 'pessoas' },
+  { chave: 'gerir_funcoes_e_termos', grupo: 'pessoas' },
+  { chave: 'ver_estatisticas',       grupo: 'pessoas' },
 ];
 
 export const CHAVES_PERMISSOES = PERMISSOES.map(p => p.chave);
 
-/** Grupos para mostrar as permissões arrumadas no editor. */
-export const GRUPOS_PERMISSOES = [
-  { chave: 'trabalhos', titulo: 'Trabalhos' },
-  { chave: 'conteudo',  titulo: 'Conteúdo' },
-  { chave: 'estrutura', titulo: 'Estrutura' },
-  { chave: 'pessoas',   titulo: 'Pessoas' },
-];
+/** Grupos para mostrar as permissões arrumadas no editor (os nomes estão em plataforma.permissoes.grupos). */
+export const GRUPOS_PERMISSOES = ['trabalhos', 'conteudo', 'estrutura', 'pessoas'];
 
 /**
  * Descrição de uma permissão com os termos do tipo de entidade:
  * num hospital, "Aprovar e rejeitar submissões" e "Criar e editar serviços".
- * Sem termos, usa a descrição genérica.
+ * texto: as mensagens de plataforma.permissoes, no idioma dos termos.
  */
-export function descreverPermissao(chave, termos) {
-  const p = PERMISSOES.find(x => x.chave === chave);
-  if (!termos) return p?.descricao ?? chave;
-  const m = t => minuscula(t.plural);
-  const de = t => doTermo({ ...t, idioma: 'pt' });
+export function descreverPermissao(chave, termos, texto) {
+  const plural = t => minuscula(t.plural);
+  const entidade = { termo: minuscula(termos.entidade.singular), genero: termos.entidade.genero };
   switch (chave) {
-    case 'submeter_trabalhos':     return `Enviar ${m(termos.trabalho)} para aprovação`;
-    case 'aprovar_trabalhos':      return `Aprovar e rejeitar ${m(termos.trabalho)}`;
-    case 'gerir_projetos':         return `Criar e editar ${m(termos.projeto)} e os seus ficheiros`;
-    case 'gerir_modulos':          return `Criar e editar ${m(termos.modulo)}`;
-    case 'gerir_programas':        return `Criar e editar ${m(termos.programa)}`;
-    case 'gerir_entidade':         return `Editar os dados e o logo ${de(termos.entidade)}`;
-    case 'gerir_funcoes_e_termos': return `Mudar os termos próprios ${de(termos.entidade)}`;
-    default:                       return p?.descricao ?? chave;
+    case 'submeter_trabalhos':     return texto('submeter_trabalhos', { trabalhos: plural(termos.trabalho) });
+    case 'aprovar_trabalhos':      return texto('aprovar_trabalhos', { trabalhos: plural(termos.trabalho) });
+    case 'gerir_projetos':         return texto('gerir_projetos', { projetos: plural(termos.projeto) });
+    case 'gerir_conteudo_3d':      return texto('gerir_conteudo_3d');
+    case 'usar_criador_video':     return texto('usar_criador_video');
+    case 'gerir_modulos':          return texto('gerir_modulos', { modulos: plural(termos.modulo) });
+    case 'gerir_programas':        return texto('gerir_programas', { programas: plural(termos.programa) });
+    case 'gerir_entidade':         return texto('gerir_entidade', entidade);
+    case 'gerir_membros':          return texto('gerir_membros');
+    case 'gerir_funcoes_e_termos': return texto('gerir_funcoes_e_termos', entidade);
+    case 'ver_estatisticas':       return texto('ver_estatisticas');
+    default:                       return chave;
   }
 }
 

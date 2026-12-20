@@ -3,6 +3,8 @@
 /** Os controlos pequenos do criador de vídeo: secções, escolhas e deslizadores. */
 
 import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { idiomaDoLocale } from '@/lib/idiomas';
 import { inputCls } from '@/components/tipos/ui';
 
 export function Seccao({ titulo, children }) {
@@ -92,13 +94,15 @@ const arredondar = n => Math.round(n * 100) / 100;
  * usados (`uso`); no número pode escrever-se qualquer um, até aos limites.
  */
 export function Deslizador({ rotulo, valor, uso, min = uso[0], max = uso[1], passo, unidade = '', onChange, desativado }) {
+  const t = useTranslations('criador.controlos');
+  const virgula = idiomaDoLocale(useLocale()) === 'pt'; // 1,5 em português e 1.5 em inglês; ao escrever, aceita os dois
   const [texto, setTexto] = useState(null); // enquanto se escreve
   const mostrado = arredondar(valor);
 
-  function escrever(t) {
-    setTexto(t);
-    const n = Number(t.replace(',', '.'));
-    if (t.trim() && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+  function escrever(escrito) {
+    setTexto(escrito);
+    const n = Number(escrito.replace(',', '.'));
+    if (escrito.trim() && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
   }
 
   return (
@@ -108,8 +112,8 @@ export function Deslizador({ rotulo, valor, uso, min = uso[0], max = uso[1], pas
         <input
           type="text"
           inputMode="decimal"
-          aria-label={`${rotulo}, em número`}
-          value={texto ?? String(mostrado).replace('.', ',')}
+          aria-label={t('emNumero', { rotulo })}
+          value={texto ?? (virgula ? String(mostrado).replace('.', ',') : String(mostrado))}
           disabled={desativado}
           onFocus={e => e.target.select()}
           onChange={e => escrever(e.target.value)}

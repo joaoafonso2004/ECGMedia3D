@@ -198,77 +198,60 @@ export function dadosParaGuardar(dados) {
 /**
  * Erros que impedem gravar, cada um com o separador onde se corrige:
  * [{ onde: 'vocabulario' | 'funcoes' | 'painel', mensagem }]. Lista vazia = tudo certo.
+ * texto: as mensagens de plataforma, no idioma do site (sem ele, a mensagem é a chave do texto).
  */
-export function validarDados(dados) {
+export function validarDados(dados, texto = chave => chave) {
   const erros = [];
-  const erro = (onde, mensagem) => erros.push({ onde, mensagem });
+  const erro = (onde, chave, valores) => erros.push({ onde, mensagem: texto(`validar.${chave}`, valores) });
 
   const termo = (t, nome, onde) => {
-    if (!t?.singular?.trim() || !t?.plural?.trim()) erro(onde, `Preenche o singular e o plural de «${nome}».`);
+    if (!t?.singular?.trim() || !t?.plural?.trim()) erro(onde, 'termoIncompleto', { nome });
     else if (t.singular.trim().length > MAX_TERMO || t.plural.trim().length > MAX_TERMO) {
-      erro(onde, `«${nome}» tem mais de ${MAX_TERMO} letras.`);
+      erro(onde, 'termoLongo', { nome, max: MAX_TERMO });
     }
   };
 
   // Vocabulário: tudo em PT; em EN, o que estiver começado tem de estar completo
   for (const chave of CHAVES) {
-    termo(dados.termos?.pt?.[chave], `${NOMES_CHAVES[chave]} (PT)`, 'vocabulario');
+    const nome = texto(`chaves.${chave}`);
+    termo(dados.termos?.pt?.[chave], `${nome} (PT)`, 'vocabulario');
     const en = dados.termos?.en?.[chave];
-    if (!termoVazio(en)) termo(en, `${NOMES_CHAVES[chave]} (EN)`, 'vocabulario');
+    if (!termoVazio(en)) termo(en, `${nome} (EN)`, 'vocabulario');
   }
 
   // Painel
   const c = dados.config ?? {};
-  if (c.grupo2?.ligado && !c.grupo1?.ligado) erro('painel', 'O 2.º agrupamento só pode estar ligado com o 1.º também ligado.');
+  if (c.grupo2?.ligado && !c.grupo1?.ligado) erro('painel', 'grupo2SemGrupo1');
 
   // Funções
   const funcoes = dados.funcoes ?? [];
-  if (funcoes.length === 0) erro('funcoes', 'O tipo precisa de pelo menos uma função.');
+  if (funcoes.length === 0) erro('funcoes', 'semFuncoes');
   const slugs = new Set();
   for (const f of funcoes) {
-    const nome = f.termos?.pt?.singular?.trim() || f.slug || 'sem nome';
-    if (!SLUG_FUNCAO.test(f.slug ?? '') || f.slug.length > 40) erro('funcoes', `A função «${nome}» tem um identificador inválido.`);
-    if (slugs.has(f.slug)) erro('funcoes', `Há duas funções com o identificador «${f.slug}».`);
+    const nome = f.termos?.pt?.singular?.trim() || f.slug || texto('validar.semNome');
+    if (!SLUG_FUNCAO.test(f.slug ?? '') || f.slug.length > 40) erro('funcoes', 'identificadorInvalido', { nome });
+    if (slugs.has(f.slug)) erro('funcoes', 'identificadorRepetido', { slug: f.slug });
     slugs.add(f.slug);
-    if (!AMBITOS.includes(f.ambito)) erro('funcoes', `Escolhe onde se atribui a função «${nome}».`);
+    if (!AMBITOS.includes(f.ambito)) erro('funcoes', 'semAmbito', { nome });
     const nivel = Number(f.nivel);
-    if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) {
-      erro('funcoes', `O nível da função «${nome}» tem de ser um número inteiro de 1 a 100.`);
-    }
-    if ((f.permissoes ?? []).some(p => !CHAVES_PERMISSOES.includes(p))) erro('funcoes', `A função «${nome}» tem uma permissão que não existe.`);
+    if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) erro('funcoes', 'nivelInvalido', { nome });
+    if ((f.permissoes ?? []).some(p => !CHAVES_PERMISSOES.includes(p))) erro('funcoes', 'permissaoInexistente', { nome });
     for (const idioma of IDIOMAS) {
       const t = f.termos?.[idioma];
       if (idioma !== 'pt' && termoVazio(t)) continue;
-      const em = idioma === 'pt' ? '' : ` em ${idioma.toUpperCase()}`;
-      if (!t?.singular?.trim()) erro('funcoes', `Falta o nome da função «${nome}»${em}.`);
-      else if (!t?.plural?.trim()) erro('funcoes', `Falta o plural da função «${nome}»${em}.`);
+      const valores = { nome, idioma, lingua: idioma.toUpperCase() }; // "em EN" só fora do português
+      if (!t?.singular?.trim()) erro('funcoes', 'funcaoSemNome', valores);
+      else if (!t?.plural?.trim()) erro('funcoes', 'funcaoSemPlural', valores);
       else if (t.singular.trim().length > MAX_TERMO || t.plural.trim().length > MAX_TERMO) {
-        erro('funcoes', `O nome da função «${nome}»${em} tem mais de ${MAX_TERMO} letras.`);
+        erro('funcoes', 'funcaoLonga', { ...valores, max: MAX_TERMO });
       }
     }
   }
   const bases = funcoes.filter(f => f.e_base).length;
-  if (funcoes.length > 0 && bases !== 1) {
-    erro('funcoes', bases === 0
-      ? 'Escolhe a função base (a de quem entra).'
-      : 'Só pode haver uma função base.');
-  }
+  if (funcoes.length > 0 && bases !== 1) erro('funcoes', bases === 0 ? 'semBase' : 'variasBases');
 
   return erros;
 }
-
-/** Nome de cada chave do vocabulário no editor (o que é, não o termo). */
-export const NOMES_CHAVES = {
-  entidade: 'Entidade',
-  programa: 'Programa',
-  modulo: 'Módulo',
-  projeto: 'Projeto',
-  trabalho: 'Trabalho',
-  biblioteca: 'Biblioteca',
-  grupo1: '1.º agrupamento',
-  grupo2: '2.º agrupamento',
-  identificador: 'Número de identificação',
-};
 
 /** Termos no formato de resolverTermos(...), para as frases e o menu (com os nomes das funções). */
 export function termosDosDados(dados, idioma = 'pt') {

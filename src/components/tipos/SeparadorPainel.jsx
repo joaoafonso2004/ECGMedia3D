@@ -2,15 +2,14 @@
 
 /* Partes do painel ligadas neste tipo e os agrupamentos (ano/semestre, piso/sala…) */
 
-import { minuscula, maiuscula, rotuloGrupo } from '@/lib/terminologia';
+import { useTranslations } from 'next-intl';
+import { minuscula, rotuloGrupo } from '@/lib/terminologia';
 import { Interruptor, Aviso, inputCls } from './ui';
 
-/** Concordância com o género do termo: g(t, 'aprovados', 'aprovadas') */
-const g = (t, masculino, feminino) => (t.genero === 'f' ? feminino : masculino);
-
+/** termos: os do tipo, no idioma do site (as frases concordam com o género de cada termo) */
 export default function SeparadorPainel({ dados, termos: t, erros, onConfig }) {
+  const texto = useTranslations('plataforma.painel');
   const c = dados.config;
-  const trabalhos = `${g(t.trabalho, 'os', 'as')} ${minuscula(t.trabalho.plural)}`;
   const mudar = (chave, valor) => onConfig({ ...c, [chave]: valor });
   const mudarGrupo = (g, alteracao) => {
     const novo = { ...c, [g]: { ...c[g], ...alteracao } };
@@ -18,24 +17,22 @@ export default function SeparadorPainel({ dados, termos: t, erros, onConfig }) {
     if (g === 'grupo1' && alteracao.ligado === false) novo.grupo2 = { ...c.grupo2, ligado: false };
     onConfig(novo);
   };
+  const trabalhos = { trabalhos: minuscula(t.trabalho.plural), genero: t.trabalho.genero };
+  const identificador = { genero: t.identificador.genero };
 
   const partes = [
     {
       chave: 'biblioteca',
       titulo: t.biblioteca.singular,
-      texto: `${maiuscula(trabalhos)} ${g(t.trabalho, 'aprovados', 'aprovadas')} de cada ${minuscula(t.modulo.singular)}, à vista de todos.`,
+      texto: texto('partes.biblioteca', { ...trabalhos, modulo: minuscula(t.modulo.singular) }),
     },
-    {
-      chave: 'aprovacao',
-      titulo: 'Aprovações',
-      texto: `${maiuscula(trabalhos)} ${g(t.trabalho, 'enviados', 'enviadas')} passam por aprovação antes de aparecerem no site.`,
-    },
-    { chave: 'modelos_3d', titulo: 'Modelos 3D', texto: 'Gerir os modelos 3D que aparecem nas páginas.' },
-    { chave: 'criador_video', titulo: 'Criador de vídeo', texto: 'Criar vídeos a partir dos modelos 3D.' },
+    { chave: 'aprovacao', titulo: texto('partes.aprovacaoTitulo'), texto: texto('partes.aprovacao', trabalhos) },
+    { chave: 'modelos_3d', titulo: texto('partes.modelosTitulo'), texto: texto('partes.modelos') },
+    { chave: 'criador_video', titulo: texto('partes.criadorTitulo'), texto: texto('partes.criador') },
     {
       chave: 'identificador_obrigatorio',
-      titulo: `${t.identificador.singular} ${g(t.identificador, 'obrigatório', 'obrigatória')}`,
-      texto: `Pedir ${g(t.identificador, 'o', 'a')} ${minuscula(t.identificador.singular)} a quem entra. Nunca aparece nas páginas públicas.`,
+      titulo: texto('partes.identificadorTitulo', { ...identificador, termo: t.identificador.singular }),
+      texto: texto('partes.identificador', { ...identificador, termo: minuscula(t.identificador.singular) }),
     },
   ];
 
@@ -43,8 +40,8 @@ export default function SeparadorPainel({ dados, termos: t, erros, onConfig }) {
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <section className="rounded-xl border border-linha bg-superficie" aria-labelledby="titulo-partes">
         <div className="border-b border-linha px-5 py-4">
-          <h3 id="titulo-partes" className="text-sm font-semibold text-tinta">Partes do painel</h3>
-          <p className="mt-0.5 text-xs text-cinza">O que estiver desligado não aparece no menu de ninguém, neste tipo.</p>
+          <h3 id="titulo-partes" className="text-sm font-semibold text-tinta">{texto('partesTitulo')}</h3>
+          <p className="mt-0.5 text-xs text-cinza">{texto('partesAjuda')}</p>
         </div>
         <ul>
           {partes.map(p => (
@@ -62,10 +59,9 @@ export default function SeparadorPainel({ dados, termos: t, erros, onConfig }) {
       <section className="space-y-4" aria-labelledby="titulo-grupos">
         <div className="rounded-xl border border-linha bg-superficie">
           <div className="border-b border-linha px-5 py-4">
-            <h3 id="titulo-grupos" className="text-sm font-semibold text-tinta">Agrupamentos</h3>
+            <h3 id="titulo-grupos" className="text-sm font-semibold text-tinta">{texto('agrupamentos')}</h3>
             <p className="mt-0.5 text-xs text-cinza">
-              Arrumam {g(t.modulo, 'os', 'as')} {minuscula(t.modulo.plural)} dentro de cada {minuscula(t.programa.singular)}.
-              Os nomes mudam-se no separador Vocabulário.
+              {texto('agrupamentosAjuda', { genero: t.modulo.genero, modulos: minuscula(t.modulo.plural), programa: minuscula(t.programa.singular) })}
             </p>
           </div>
 
@@ -76,21 +72,21 @@ export default function SeparadorPainel({ dados, termos: t, erros, onConfig }) {
               <div key={g} className="border-b border-linha px-5 py-4 last:border-b-0">
                 <div className="flex items-start gap-4">
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-tinta">{k + 1}.º agrupamento: {termo.singular}</p>
+                    <p className="text-sm font-medium text-tinta">{texto('grupoComNome', { n: k + 1, termo: termo.singular })}</p>
                     <p className="mt-0.5 text-xs text-cinza">
-                      {bloqueado ? 'Liga primeiro o 1.º agrupamento.' : c[g].ligado ? 'Ligado' : 'Desligado: não aparece'}
+                      {texto(bloqueado ? 'ligaPrimeiro' : c[g].ligado ? 'ligado' : 'desligado')}
                     </p>
                   </div>
                   <Interruptor
                     ligado={c[g].ligado}
                     disabled={bloqueado}
                     onChange={v => mudarGrupo(g, { ligado: v })}
-                    rotulo={`${k + 1}.º agrupamento`}
+                    rotulo={texto('grupo', { n: k + 1 })}
                   />
                 </div>
                 {c[g].ligado && (
                   <div className="mt-3 max-w-xs">
-                    <label htmlFor={`${g}-formato`} className="mb-1 block text-xs text-cinza">Como se escreve</label>
+                    <label htmlFor={`${g}-formato`} className="mb-1 block text-xs text-cinza">{texto('comoSeEscreve')}</label>
                     <select
                       id={`${g}-formato`}
                       className={inputCls + ' appearance-none'}
@@ -114,11 +110,12 @@ export default function SeparadorPainel({ dados, termos: t, erros, onConfig }) {
         )}
 
         <Aviso>
-          Exemplo num cartão de {minuscula(t.modulo.singular)}:{' '}
-          <b>
-            {[c.grupo1.ligado && rotuloGrupo(t.grupo1, 1, c.grupo1.formato),
-              c.grupo2.ligado && rotuloGrupo(t.grupo2, 2, c.grupo2.formato)].filter(Boolean).join(' · ') || 'sem agrupamento'}
-          </b>
+          {texto.rich('exemplo', {
+            modulo: minuscula(t.modulo.singular),
+            exemplo: [c.grupo1.ligado && rotuloGrupo(t.grupo1, 1, c.grupo1.formato),
+              c.grupo2.ligado && rotuloGrupo(t.grupo2, 2, c.grupo2.formato)].filter(Boolean).join(' · ') || texto('semAgrupamento'),
+            b: partes => <b>{partes}</b>,
+          })}
         </Aviso>
       </section>
     </div>

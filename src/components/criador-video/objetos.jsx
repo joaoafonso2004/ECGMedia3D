@@ -131,7 +131,7 @@ function Modelo({ modelo, aspeto, onPronto, ...resto }) {
   }, [original, rx, ry, rz]);
 
   useEffect(() => {
-    onPronto?.(modelo.url, animations.map((a, i) => a.name || `Animação ${i + 1}`));
+    onPronto?.(modelo.url, animations.map(a => a.name || '')); // sem nome, o painel mostra «Animação 1»…
   }, [onPronto, modelo.url, animations]);
 
   // A animação que vem no ficheiro, sempre no instante certo do vídeo

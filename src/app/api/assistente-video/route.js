@@ -9,6 +9,8 @@
  */
 
 import { NextResponse } from 'next/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { idiomaDoLocale } from '@/lib/idiomas';
 import { sessaoDoPedido } from '@/lib/servidor';
 import { ErroAssistente, criarLimite, ligacaoDoAmbiente, pedirMudancas } from '@/lib/assistente';
 
@@ -21,14 +23,15 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  const texto = await getTranslations('criador.assistente.erros');
   const { user } = await sessaoDoPedido();
-  if (!user) return NextResponse.json({ erro: 'Entra outra vez para usar o assistente.' }, { status: 401 });
+  if (!user) return NextResponse.json({ erro: texto('entrar') }, { status: 401 });
 
   const limite = verificarLimite(user.id);
   if (!limite.permitido) {
     const minutos = Math.max(1, Math.ceil(limite.esperaSegundos / 60));
     return NextResponse.json(
-      { erro: `Já fizeste muitos pedidos ao assistente. Tenta outra vez daqui a ${minutos} min, ou monta a cena à mão.` },
+      { erro: texto('limite', { minutos }) },
       { status: 429 });
   }
 
@@ -39,10 +42,11 @@ export async function POST(request) {
       modelos: corpo?.modelos,
       atual: corpo?.atual,
       ligacao: ligacaoDoAmbiente(),
+      idioma: idiomaDoLocale(await getLocale()),
     });
     return NextResponse.json(resultado);
   } catch (e) {
-    if (e instanceof ErroAssistente) return NextResponse.json({ erro: e.message }, { status: e.estado });
-    return NextResponse.json({ erro: 'O assistente falhou. Monta a cena à mão.' }, { status: 500 });
+    if (e instanceof ErroAssistente) return NextResponse.json({ erro: texto(e.chave, e.valores) }, { status: e.estado });
+    return NextResponse.json({ erro: texto('falhou') }, { status: 500 });
   }
 }
