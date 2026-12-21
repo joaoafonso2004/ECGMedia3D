@@ -11,6 +11,13 @@ export function nomeDoPreset(valor) {
   return nome;
 }
 
+// Os presets guardados só neste navegador (antes de 17/12 não havia presets na
+// conta) que ainda não estão na conta: passam para lá quando se abre a lista.
+export function presetsPorMover(locais, nomesDaConta) {
+  const naConta = new Set(nomesDaConta);
+  return locais.filter(item => !naConta.has(item.nome));
+}
+
 export function opcoesDoPreset(tipo, valor) {
   if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return null;
   if (tipo === 'estilo') return normalizarEstilo({ ...valor, titulo: '', autor: '' }) ?? ESTILO_BASE;

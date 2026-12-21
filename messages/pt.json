@@ -1616,6 +1616,7 @@
         "semDispositivo": "Não foi possível guardar neste dispositivo.",
         "naConta": "Guardado na tua conta.",
         "noDispositivo": "Guardado neste dispositivo.",
+        "passaramParaConta": "Os presets guardados neste navegador passaram para a tua conta.",
         "apagado": "Preset apagado."
       },
       "ajudaConta": "Os presets guardados na tua conta estão disponíveis quando entrares noutro computador.",

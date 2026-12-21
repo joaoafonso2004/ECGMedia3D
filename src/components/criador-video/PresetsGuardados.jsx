@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { useTranslations } from 'next-intl';
 import { usePainel } from '@/app/painel/PainelContexto';
 import { inputCls } from '@/components/tipos/ui';
-import { LIMITE_NOME_PRESET, nomeDoPreset, opcoesDoPreset } from '@/lib/estudios/presets';
+import { LIMITE_NOME_PRESET, nomeDoPreset, opcoesDoPreset, presetsPorMover } from '@/lib/estudios/presets';
 import { Abrir, Escolha } from './controlos';
 
 const VAZIO = '[]';
@@ -94,14 +94,29 @@ function PresetsDaConta({ conta, tipo, obter, aplicar, desativado, podeGuardar =
     }
   }
 
+  // Lê a lista da conta e passa para lá os presets que só estão neste navegador.
+  // Se um nome já existe na conta, o preset fica no navegador, em "Importar".
   function atualizarLista() {
     if (!conta || controlo.current) return;
     setEstadoConta('aCarregar');
     executar(async sinal => {
       const r = await pedido('GET', null, null, sinal);
       if (sinal.aborted) return;
-      setNomesConta(r.nomes);
+      const lista = [...r.nomes];
+      const movidos = [];
+      for (const item of presetsPorMover(locais, lista)) {
+        try {
+          await pedido('POST', item.nome, item.opcoes, sinal);
+          movidos.push(item.nome);
+          lista.push(item.nome);
+        } catch {
+          if (sinal.aborted) return;
+        }
+      }
+      if (sinal.aborted) return;
+      setNomesConta(lista.sort((a, b) => a.localeCompare(b, 'pt')));
       setEstadoConta('pronto');
+      if (movidos.length) escreverPresets(locais.filter(item => !movidos.includes(item.nome)), 'passaramParaConta');
     }, () => setEstadoConta('erro'));
   }
 

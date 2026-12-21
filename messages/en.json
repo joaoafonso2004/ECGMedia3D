@@ -1616,6 +1616,7 @@
         "semDispositivo": "It could not be saved on this device.",
         "naConta": "Saved to your account.",
         "noDispositivo": "Saved on this device.",
+        "passaramParaConta": "The presets saved in this browser were moved to your account.",
         "apagado": "Preset deleted."
       },
       "ajudaConta": "The presets saved to your account are available when you sign in on another computer.",
