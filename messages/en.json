@@ -1524,7 +1524,9 @@
         "bloqueio": {
           "trabalhoPendente": "“{titulo}” is waiting for approval. To save a video to it, <link>cancel the submission first</link>.",
           "videoPendente": "The video of “{titulo}” is waiting for approval. To replace it, <link>cancel the request first</link>."
-        }
+        },
+        "aPreparar": "Preparing the video… {p}%",
+        "maisLeve": "The {trabalho} gets a lighter version, up to 1080p. The one you downloaded keeps its quality."
       }
     },
     "cena": {

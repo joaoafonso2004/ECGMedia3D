@@ -5,6 +5,8 @@
  * browser, por isso os testes correm em Node (tests/criador_video.test.mjs).
  */
 
+import { LIMITE_BYTES } from './ficheiros.js';
+
 /** Formatos do vídeo final; a pré-visualização tem a mesma forma */
 export const FORMATOS = [
   { valor: '16:9', rotulo: '16:9 · horizontal (YouTube)', largura: 1920, altura: 1080 },
@@ -48,6 +50,38 @@ export function tamanhoDeSaida(formato, ficheiro = 'mp4', resolucao = 1080) {
   if (ficheiro === 'gif') return { largura: LARGURA_GIF, altura: par((LARGURA_GIF * f.altura) / f.largura) };
   const vezes = resolucao / 1080;
   return { largura: par(f.largura * vezes), altura: par(f.altura * vezes) };
+}
+
+/* ─── As versões que se guardam num trabalho ───────────────────── */
+
+const LADO_MAXIMO = 1080; // píxeis do lado mais curto do vídeo que se vê na página
+const LADO_PEQUENO = 640; // píxeis do lado mais comprido da versão do cartão
+const FOLGA = 0.88; // o codificador passa um pouco do que se lhe pede: não se aponta ao limite certo
+const BITS_DO_SOM = 200_000;
+const BYTES_PEQUENO = 1_800_000;
+const MAXIMO_PEQUENO = 1_200_000; // bits por segundo: num vídeo curto, mais do que isto não se nota
+const MINIMO_PEQUENO = 200_000;
+
+/** O tamanho multiplicado por `vezes`, sem nunca aumentar */
+const reduzir = (largura, altura, vezes) => ({ largura: par(largura * Math.min(1, vezes)), altura: par(altura * Math.min(1, vezes)) });
+
+/**
+ * A versão que se guarda no trabalho, para um vídeo gravado com estas medidas:
+ * até 1080p e abaixo do limite de cada ficheiro. null se o ficheiro já servir.
+ */
+export function versaoParaGuardar({ largura, altura, fps, duracao, bytes, som = false }) {
+  const lado = Math.min(largura, altura);
+  if (lado <= LADO_MAXIMO && bytes <= LIMITE_BYTES) return null;
+  const tamanho = reduzir(largura, altura, LADO_MAXIMO / lado);
+  const cabe = (LIMITE_BYTES * 8 * FOLGA) / duracao - (som ? BITS_DO_SOM : 0);
+  const ideal = tamanho.largura * tamanho.altura * fps * 0.15;
+  return { ...tamanho, fps, bitrate: Math.round(Math.min(ideal, cabe)) };
+}
+
+/** A versão pequena, para o cartão tocar ao passar o rato: até 640 px e cerca de 2 MB, sem som */
+export function versaoPequena({ largura, altura, fps, duracao }) {
+  const bitrate = Math.max(MINIMO_PEQUENO, Math.min(MAXIMO_PEQUENO, (BYTES_PEQUENO * 8) / duracao));
+  return { ...reduzir(largura, altura, LADO_PEQUENO / Math.max(largura, altura)), fps: Math.min(30, fps), bitrate: Math.round(bitrate) };
 }
 
 /** A maior caixa com a forma do formato que cabe em maxLargura × maxAltura */

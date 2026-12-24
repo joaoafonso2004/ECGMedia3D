@@ -7,7 +7,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { FORMATOS, RESOLUCOES, aspetoDe, coberturaDaTextura, nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '../src/lib/criadorVideo.js';
+import { FORMATOS, RESOLUCOES, aspetoDe, coberturaDaTextura, nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida, versaoParaGuardar, versaoPequena } from '../src/lib/criadorVideo.js';
 import { modelosSemRepetidos, procurarModelos } from '../src/lib/modelos3d.js';
 
 const perto = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
@@ -90,5 +90,42 @@ describe('Criador de vídeo: a lista de modelos', () => {
     const copia = structuredClone(dada);
     assert.deepEqual(modelosSemRepetidos(dada).map(x => x.nome), ['Câmara', 'Carro', 'Óculos', 'Zebra']);
     assert.deepEqual(dada, copia);
+  });
+});
+
+describe('Criador de vídeo: as versões que se guardam num trabalho', () => {
+  const MB = 1024 * 1024;
+  const video = (formato, resolucao, mais = {}) => ({ ...tamanhoDeSaida(formato, 'mp4', resolucao), fps: 30, duracao: 5, bytes: 4 * MB, ...mais });
+
+  it('até 1080p e 50 MB, o ficheiro gravado serve como está', () => {
+    for (const f of FORMATOS) {
+      assert.equal(versaoParaGuardar(video(f.valor, 720)), null);
+      assert.equal(versaoParaGuardar(video(f.valor, 1080, { bytes: 50 * MB })), null);
+    }
+  });
+
+  it('acima disso, desce para 1080p com a mesma forma e medidas pares', () => {
+    for (const f of FORMATOS) for (const lado of [1440, 2160]) {
+      const { largura, altura } = versaoParaGuardar(video(f.valor, lado));
+      assert.deepEqual({ largura, altura }, tamanhoDeSaida(f.valor, 'mp4', 1080), `${f.valor} ${lado}p`);
+    }
+  });
+
+  it('o vídeo mais longo cabe no limite, com som e a 60 imagens por segundo', () => {
+    for (const f of FORMATOS) for (const lado of [1080, 2160]) for (const fps of [24, 60]) {
+      const v = versaoParaGuardar(video(f.valor, lado, { fps, duracao: 60, som: true, bytes: 200 * MB }));
+      assert.ok(((v.bitrate + 200_000) * 60) / 8 < 46 * MB, `${f.valor} ${lado}p a ${fps}`);
+      assert.ok(Number.isInteger(v.bitrate) && v.bitrate > 4_000_000, 'e com qualidade que chegue');
+    }
+  });
+
+  it('a versão do cartão tem até 640 px, 30 imagens por segundo e cerca de 2 MB', () => {
+    assert.deepEqual(versaoPequena(video('16:9', 2160, { fps: 60 })), { largura: 640, altura: 360, fps: 30, bitrate: 1_200_000 });
+    assert.deepEqual(versaoPequena(video('9:16', 1080, { fps: 24 })), { largura: 360, altura: 640, fps: 24, bitrate: 1_200_000 });
+    for (const f of FORMATOS) for (const duracao of [1, 5, 15, 60]) {
+      const v = versaoPequena(video(f.valor, 1080, { duracao }));
+      assert.ok(v.largura % 2 === 0 && v.altura % 2 === 0 && Math.max(v.largura, v.altura) === 640);
+      assert.ok(Number.isInteger(v.bitrate) && (v.bitrate * duracao) / 8 <= 2 * MB, `${f.valor}, ${duracao} s`);
+    }
   });
 });

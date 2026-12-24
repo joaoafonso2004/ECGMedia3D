@@ -33,7 +33,7 @@ import {
 } from '@/lib/cenaVideo';
 import { CENAS_PRONTAS, cenaDoTrabalho, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
 import { CORES_DO_PAPEL, textosDoPost } from '@/lib/estudios/lista';
-import { nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '@/lib/criadorVideo';
+import { nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida, versaoParaGuardar } from '@/lib/criadorVideo';
 import Assistente from './Assistente';
 import AjudaAtalhos from './AjudaAtalhos';
 import { FERRAMENTAS, prepararTransformacao, transformarCena } from './atalhos';
@@ -48,6 +48,7 @@ import { PainelCenario, PainelVideo } from './PainelCena';
 import { inputCls } from '@/components/tipos/ui';
 import { BotaoSinal, Deslizador, EscolhaClipe, Fichas, Opcoes, Seccao } from './controlos';
 import { ErroDoCriador, GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
+import { prepararVersoes } from './versoes';
 import { novoRelogio } from './relogio';
 import { Leitor, abrirSom, comVolume, useMusica } from './som';
 import { useHistorico } from './useHistorico';
@@ -486,7 +487,10 @@ export default function CriadorVideo({ idTrabalho = null }) {
       const nome = nomeDoFicheiro(titulo, cena.ficheiro);
       descarregar(blob, nome);
       // O trabalho é o da cena gravada, mesmo que depois se troque de modelo
-      setGravacao({ estado: 'feito', blob, nome, titulo, ficheiro: cena.ficheiro, idDestino: trabalhoAtual?.id_media_items });
+      setGravacao({
+        estado: 'feito', blob, nome, titulo, ficheiro: cena.ficheiro, idDestino: trabalhoAtual?.id_media_items,
+        ...tamanhoDeSaida(cena.formato, cena.ficheiro, cena.resolucao), fps: cena.fps, duracao: cena.duracao, som: Boolean(musica),
+      });
     } catch (e) {
       setGravacao(e instanceof GravacaoCancelada
         ? { estado: 'parado' }
@@ -507,12 +511,17 @@ export default function CriadorVideo({ idTrabalho = null }) {
     }
   }
 
-  /** Guarda o vídeo no trabalho a que pertence: junta-o, ou troca o que lá estava (e apaga o ficheiro antigo) */
+  /** Guarda o vídeo no trabalho a que pertence (até 1080p, com a versão pequena do cartão): junta-o, ou troca o que lá estava (e apaga o ficheiro antigo) */
   async function onGuardarNoTrabalho() {
     const g = gravacao;
     const sb = createSupabaseBrowser();
     setGravacao({ ...g, aGuardar: 0, erroGuardar: null });
-    let enviado = null;
+    const enviados = [];
+    const enviar = async (ficheiro, onProgresso) => {
+      const { url } = await enviarFicheiro(ficheiro, { onProgresso, texto: textoFicheiro });
+      enviados.push(url);
+      return url;
+    };
     try {
       // O trabalho pode ter sido enviado ou decidido entretanto, noutra janela
       const agora = await trabalhoAgora(sb, idUtilizador, destino.id_media_items);
@@ -522,16 +531,18 @@ export default function CriadorVideo({ idTrabalho = null }) {
         setTrabalhos(l => l.map(t => (t.id_media_items === agora.id_media_items ? agora : t)));
         throw new Error(errosDaBase(bloqueio));
       }
-      const ficheiro = new File([g.blob], g.nome, { type: g.blob.type });
-      enviado = await enviarFicheiro(ficheiro, { onProgresso: v => setGravacao(x => ({ ...x, aGuardar: v })), texto: textoFicheiro });
-      const video = await guardarVideo(sb, { trabalho: agora, idUtilizador, url: enviado.url });
+      const { grande, pequeno } = await prepararVersoes(g, v => setGravacao(x => ({ ...x, aPreparar: v })));
+      setGravacao(x => ({ ...x, aPreparar: null }));
+      const url = await enviar(grande, v => setGravacao(x => ({ ...x, aGuardar: v })));
+      const urlPequeno = pequeno && await enviar(pequeno);
+      const video = await guardarVideo(sb, { trabalho: agora, idUtilizador, url, urlPequeno });
       if (!video) throw new Error(doTrabalho('semMudanca', emFrase));
       ficheirosDoVideo(agora.video).forEach(url => apagarFicheiro(url).catch(() => {}));
       setTrabalhos(l => l.map(t => (t.id_media_items === agora.id_media_items ? { ...agora, video } : t)));
       setGravacao(x => ({ ...x, aGuardar: null, noTrabalho: { id: agora.id_media_items, titulo: tituloDe(agora), estado: video.status } }));
     } catch (e) {
-      if (enviado) apagarFicheiro(enviado.url).catch(() => {});
-      setGravacao(x => ({ ...x, aGuardar: null, erroGuardar: erroDaBase(e, errosDaBase) || textoErro('guardar') }));
+      enviados.forEach(url => apagarFicheiro(url).catch(() => {}));
+      setGravacao(x => ({ ...x, aGuardar: null, aPreparar: null, erroGuardar: erroDaBase(e, errosDaBase) || textoErro('guardar') }));
     }
   }
 
@@ -769,7 +780,7 @@ export default function CriadorVideo({ idTrabalho = null }) {
                 ) : (
                   <>
                     <button type="button" className="botao disabled:opacity-50" onClick={onFotografar} disabled={aCarregar} title={texto('soImagemAjuda')}>{texto('soImagem')}</button>
-                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={aCarregar || aguardaSom || !objetosVisiveis.length}>{texto('gravar')}</button>
+                    <button type="button" className="botao-acao disabled:opacity-50" onClick={onGravar} disabled={gravacao.aGuardar != null || aCarregar || aguardaSom || !objetosVisiveis.length}>{texto('gravar')}</button>
                   </>
                 )}
               </div>
@@ -796,10 +807,12 @@ export default function CriadorVideo({ idTrabalho = null }) {
                       <>
                         <button type="button" className="botao-acao mt-2 h-9 max-w-full text-[13.5px] disabled:opacity-50" onClick={onGuardarNoTrabalho} disabled={gravacao.aGuardar != null}>
                           <span className="truncate">
-                            {gravacao.aGuardar != null ? texto('aGuardar', { p: Math.round(gravacao.aGuardar * 100) })
+                            {gravacao.aPreparar != null ? doTrabalho('aPreparar', { p: Math.round(gravacao.aPreparar * 100) })
+                              : gravacao.aGuardar != null ? texto('aGuardar', { p: Math.round(gravacao.aGuardar * 100) })
                               : doTrabalho(destino.video ? 'trocar' : 'guardar', { titulo: tituloDe(destino) })}
                           </span>
                         </button>
+                        {versaoParaGuardar({ ...gravacao, bytes: gravacao.blob.size }) && <p className="mt-1.5 text-xs text-cinza">{doTrabalho('maisLeve', { ...emFrase })}</p>}
                         {destino.video && <p className="mt-1.5 text-xs text-cinza">{doTrabalho('trocarAjuda', { publico: destino.status === 'aprovado' ? 'sim' : 'nao' })}</p>}
                       </>
                     ) : gravacao.guardado ? (

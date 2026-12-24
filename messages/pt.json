@@ -1524,7 +1524,9 @@
         "bloqueio": {
           "trabalhoPendente": "«{titulo}» está à espera de aprovação. Para lhe guardares um vídeo, <link>cancela primeiro o envio</link>.",
           "videoPendente": "O vídeo de «{titulo}» está à espera de aprovação. Para o trocares, <link>cancela primeiro o pedido</link>."
-        }
+        },
+        "aPreparar": "A preparar o vídeo… {p}%",
+        "maisLeve": "{genero, select, f {Na} other {No}} {trabalho} fica uma versão mais leve, até 1080p. A que descarregaste mantém a qualidade."
       }
     },
     "cena": {
