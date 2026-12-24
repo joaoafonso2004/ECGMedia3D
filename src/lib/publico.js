@@ -7,7 +7,7 @@
  */
 
 import { cache } from 'react';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { supabase } from '@/lib/supabase';
 import { getLinhasTerminologia, getTermos, resolverTermos } from '@/lib/terminologia';
 import { agrupamentos, anoSemestre } from '@/lib/rotulos';
@@ -15,6 +15,12 @@ import { idiomaDoLocale } from '@/lib/idiomas';
 
 /** O código vem do URL: % e _ não podem funcionar como curingas no ilike */
 const literal = texto => String(texto).replace(/[\\%_]/g, '\\$&');
+
+/** Os metadados de um endereço que não existe (o título da página 404) */
+export async function metadadosEmFalta() {
+  const t = await getTranslations('site.erros');
+  return { title: `${t('naoEncontrada')} — ECGMedia3D` };
+}
 
 export const idDaEntidade = entidade => entidade?.id_entidade ?? entidade?.id;
 

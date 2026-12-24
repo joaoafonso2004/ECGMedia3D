@@ -5,7 +5,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import GaleriaModulo from '@/components/GaleriaModulo';
-import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
+import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade, metadadosEmFalta } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
 import { maiuscula, minuscula } from '@/lib/terminologia';
 import { juntarCapas } from '@/lib/capas';
@@ -33,7 +33,7 @@ async function getBibliotecaComunidade(idModulo) {
     .select(colunas)
     .eq('id_modulo', idModulo)
     .eq('status', 'aprovado')
-    .order('id_media_items', { ascending: false }), 'id_media_items, titulo, tipo, url, autor:id_autor (nome)');
+    .order('id_media_items', { ascending: false }), 'id_media_items, titulo, descricao, tipo, url, autor:id_autor (nome)');
   return (await juntarCapas(supabase, data)).itens; // as capas dos modelos 3D
 }
 
@@ -42,16 +42,16 @@ export async function generateMetadata({ params }) {
   const { entidade: entidadeSlug, programa: programaSlug, modulo: moduloSlug } = await params;
 
   const entidade = await getEntidade(entidadeSlug);
-  if (!entidade) return { title: 'ECGMedia3D' };
+  if (!entidade) return metadadosEmFalta();
 
   const programa = await getPrograma(idDaEntidade(entidade), programaSlug);
-  if (!programa) return { title: `${entidade.nome} — ECGMedia3D` };
+  if (!programa) return metadadosEmFalta();
 
   const [modulo, termos] = await Promise.all([
     getModulo(programa.id_programa, moduloSlug),
     getTermosDe(entidade),
   ]);
-  if (!modulo) return { title: `${programa.nome ?? programa.codigo} — ECGMedia3D` };
+  if (!modulo) return metadadosEmFalta();
 
   const t = await getTranslations('site.modulo');
   return {

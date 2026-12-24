@@ -7,7 +7,7 @@ import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import PalcoProjeto from '@/components/PalcoProjeto';
 import FicheirosProjeto from '@/components/FicheirosProjeto';
-import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
+import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade, metadadosEmFalta } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
 import { tipoDoUrl, tipoMedia } from '@/lib/media';
 import { minuscula } from '@/lib/terminologia';
@@ -27,7 +27,7 @@ async function getProjeto(idProjeto) {
 async function getGaleriaProjeto(idProjeto) {
   const { data } = await supabase
     .from('media_items')
-    .select('id_media_items, titulo, tipo, url')
+    .select('id_media_items, titulo, descricao, tipo, url')
     .eq('id_projetos', idProjeto)
     .order('id_media_items', { ascending: false });
   return data || [];
@@ -38,8 +38,7 @@ export async function generateMetadata({ params }) {
   const { projeto: projetoId } = await params;
   const projeto = await getProjeto(projetoId);
 
-  const t = await getTranslations('site.projeto');
-  if (!projeto) return { title: `${t('naoEncontrado')} — ECGMedia3D` };
+  if (!projeto) return metadadosEmFalta();
   return { title: `${projeto.titulo} — ECGMedia3D`, description: projeto.descricao };
 }
 
@@ -67,7 +66,7 @@ export default async function ProjetoPage({ params }) {
     getAgrupamentos(entidade),
   ]);
 
-  const itens = galeria.map(i => ({ id: i.id_media_items, url: i.url, tipo: i.tipo, titulo: i.titulo }));
+  const itens = galeria.map(i => ({ id: i.id_media_items, url: i.url, tipo: i.tipo, titulo: i.titulo, descricao: i.descricao }));
 
   /* Modelo principal: o do próprio projeto, ou o primeiro modelo 3D anexado */
   const modelo = tipoDoUrl(projeto.projeto_url) === 'modelo'

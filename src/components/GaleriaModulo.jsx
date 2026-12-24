@@ -8,25 +8,29 @@ import Lightbox from './Lightbox';
 import Miniatura from './Miniatura';
 import { useVideoDoCartao } from './VideoDoCartao';
 import { IconeCubo } from './Icones';
+import CapaModelo from './CapaModelo';
 import { tipoDoUrl } from '@/lib/media';
 import { resolverTermos, contar, maiuscula, minuscula, publicados, verUm } from '@/lib/terminologia';
 
-/** Imagem do cartão de projeto (projeto_url pode ser imagem, vídeo ou GLB) */
+/** Imagem do cartão de projeto (projeto_url pode ser imagem, vídeo ou GLB; do GLB tira-se uma capa no estúdio) */
 function CapaProjeto({ projeto }) {
   const tipo = tipoDoUrl(projeto.projeto_url);
+  const imagem = 'size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]';
+  const cubo = (
+    <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-tinta/25">
+      <IconeCubo tamanho={40} espessura={1.2} />
+    </span>
+  );
   return (
     <div className="relative aspect-video overflow-hidden rounded-t-[11px] bg-mosaico">
       {tipo === 'imagem' && (
-        <img src={projeto.projeto_url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        <img src={projeto.projeto_url} alt="" loading="lazy" className={imagem} />
       )}
       {tipo === 'video' && (
         <video src={`${projeto.projeto_url}#t=0.1`} preload="metadata" muted playsInline className="size-full object-cover" />
       )}
-      {(tipo === 'modelo' || !tipo) && (
-        <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-tinta/25">
-          <IconeCubo tamanho={40} espessura={1.2} />
-        </span>
-      )}
+      {tipo === 'modelo' && <CapaModelo item={{ url: projeto.projeto_url }} className={imagem}>{cubo}</CapaModelo>}
+      {!tipo && cubo}
     </div>
   );
 }
@@ -108,6 +112,7 @@ export default function GaleriaModulo({ projetos = [], comunidade = [], base = '
     url: i.url,
     tipo: i.tipo,
     titulo: i.titulo,
+    descricao: i.descricao ?? null,
     autor: i.autor?.nome ?? null,
     capa_url: i.capa_url ?? null,
     estudio: i.estudio ?? null,

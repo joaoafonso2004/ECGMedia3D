@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
-import { getTermosDe } from '@/lib/publico';
+import { getTermosDe, metadadosEmFalta } from '@/lib/publico';
 import { contar, ver, minuscula, maiuscula } from '@/lib/terminologia';
 
 /* ─── Fetches ───────────────────────────────────────────────────── */
@@ -39,7 +39,7 @@ async function getProgramas(idEntidade) {
 export async function generateMetadata({ params }) {
   const { entidade: slug } = await params;
   const entidade = await getEntidade(slug);
-  if (!entidade) return { title: 'ECGMedia3D' };
+  if (!entidade) return metadadosEmFalta();
   const termos = await getTermosDe(entidade);
   return {
     title: `${entidade.nome} — ECGMedia3D`,

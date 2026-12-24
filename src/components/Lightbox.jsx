@@ -20,7 +20,7 @@ const VisualizadorModelo = dynamic(() => import('./VisualizadorModelo'), {
 /**
  * Ficheiro aberto em ecrã inteiro, com o anterior e o seguinte.
  *
- * itens: [{ id, url, tipo, titulo, autor, video }]
+ * itens: [{ id, url, tipo, titulo, descricao, autor, video }]
  * Um trabalho com vídeo tem dois botões em cima: o próprio ficheiro e o vídeo.
  * Teclado: ← → mudam, Esc fecha. Toque: deslizar para o lado muda,
  * deslizar para baixo fecha (exceto nos modelos 3D, onde arrastar roda o modelo).
@@ -88,6 +88,8 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
   if (!item) return null;
   const parar = e => e.stopPropagation();
   const nome = item.titulo || nomeTipo(tipo);
+  // A descrição ocupa espaço em baixo: o ficheiro encolhe para caber tudo no ecrã
+  const altura = item.descricao ? 'max-h-[calc(100dvh-320px)]' : 'max-h-[calc(100dvh-190px)]';
 
   return (
     <div
@@ -134,13 +136,13 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
       >
         <div onClick={parar} className="flex max-h-full w-full max-w-5xl items-center justify-center">
           {tipo === 'imagem' && (
-            <img key={url} src={url} alt={item.titulo ?? ''} className="max-h-[calc(100dvh-190px)] max-w-full rounded-lg object-contain" />
+            <img key={url} src={url} alt={item.titulo ?? ''} className={`${altura} max-w-full rounded-lg object-contain`} />
           )}
           {tipo === 'video' && (
-            <video key={url} src={url} controls autoPlay loop playsInline className="max-h-[calc(100dvh-190px)] max-w-full rounded-lg" />
+            <video key={url} src={url} controls autoPlay loop playsInline className={`${altura} max-w-full rounded-lg`} />
           )}
           {tipo === 'modelo' && (
-            <VisualizadorModelo key={url} url={url} titulo={nome} escuro className="h-[min(68dvh,640px)] w-full rounded-xl" />
+            <VisualizadorModelo key={url} url={url} titulo={nome} escuro className={`${item.descricao ? 'h-[min(calc(100dvh-330px),640px)]' : 'h-[min(68dvh,640px)]'} w-full rounded-xl`} />
           )}
           {tipo === 'outro' && (
             <a href={url} target="_blank" rel="noopener noreferrer" className="botao">{t('abrirFicheiro')}</a>
@@ -173,6 +175,11 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
       <div className="px-4 pb-6 pt-4 text-center" onClick={parar}>
         <h2 className="text-lg font-semibold">{nome}</h2>
         {item.autor && <p className="mt-0.5 text-sm text-white/60">{t('submetidoPor', { autor: item.autor })}</p>}
+        {item.descricao && (
+          <p tabIndex={0} className="mx-auto mt-2 max-h-[4.5rem] max-w-2xl overflow-y-auto whitespace-pre-line text-sm leading-6 text-white/80 focus-visible:outline-1 focus-visible:outline-white/60">
+            {item.descricao}
+          </p>
+        )}
         {total > 1 && (
           <div className="mt-3 flex items-center justify-center gap-3 sm:hidden">
             <button type="button" onClick={anterior} aria-label={t('anterior')} className="grid size-10 place-items-center rounded-full bg-white/10">

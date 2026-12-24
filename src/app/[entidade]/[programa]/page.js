@@ -6,7 +6,7 @@ import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import ModulosGrid from '@/components/ModulosGrid';
 import LogoPrograma from '@/components/LogoPrograma';
-import { getEntidade, getPrograma, getTermosDe, getAgrupamentos, idDaEntidade } from '@/lib/publico';
+import { getEntidade, getPrograma, getTermosDe, getAgrupamentos, idDaEntidade, metadadosEmFalta } from '@/lib/publico';
 import { maiuscula, minuscula } from '@/lib/terminologia';
 
 // Gerada a cada visita: módulos e modelos novos aparecem sem nova publicação
@@ -61,10 +61,10 @@ export async function generateMetadata({ params }) {
   const { entidade: entidadeSlug, programa: programaSlug } = await params;
 
   const entidade = await getEntidade(entidadeSlug);
-  if (!entidade) return { title: 'ECGMedia3D' };
+  if (!entidade) return metadadosEmFalta();
 
   const programa = await getPrograma(idDaEntidade(entidade), programaSlug);
-  if (!programa) return { title: `${entidade.nome} — ECGMedia3D` };
+  if (!programa) return metadadosEmFalta();
 
   const t = await getTranslations('site.programa');
   const termos = await getTermosDe(entidade);

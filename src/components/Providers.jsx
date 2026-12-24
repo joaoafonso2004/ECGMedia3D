@@ -9,11 +9,14 @@
  *   2. Renderiza o ModelViewerGlobal (canvas singleton) uma única vez.
  */
 
+import { useLayoutEffect } from 'react';
+import { reporTema } from '@/lib/tema';
 import { ModelViewerProvider } from '@/context/ModelViewerContext';
 import ModelViewerGlobal from './ModelViewerGlobal';
 import Mensagens from './mensagens/Mensagens';
 
 export default function Providers({ children }) {
+  useLayoutEffect(reporTema, []);
   return (
     <ModelViewerProvider>
       {/* Canvas WebGL único, sempre montado após o primeiro hover */}
