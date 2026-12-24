@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
 import { tradutor } from './mensagens.mjs';
 import {
-  BUCKET, LIMITE_BYTES, MIME_POR_EXTENSAO, caminhoNovo, caminhoNoStorage, donoDoCaminho, mensagemDoEnvio as mensagemTraduzida,
+  BUCKET, LIMITE_BYTES, MIME_POR_EXTENSAO, caminhoNovo, caminhoNoStorage, chaveDoUrl, donoDoCaminho, padraoDoFicheiro, mensagemDoEnvio as mensagemTraduzida,
   mimeDoFicheiro, nomeSeguro, podeApagarFicheiro,
 } from '../src/lib/ficheiros.js';
 
@@ -180,9 +180,22 @@ describe('Ficheiros: nomes e caminhos', () => {
     assert.equal(nomeSeguro(`${'x'.repeat(200)}.glb`).length, 84);
   });
 
-  it('um ficheiro novo vai para a pasta da pessoa, com a data à frente', () => {
-    assert.equal(caminhoNovo(ALUNA, 'Robô.glb', 1700000000000), `${ALUNA}/1700000000000-robo.glb`);
-    assert.equal(donoDoCaminho(caminhoNovo(ALUNA, 'a.png')), ALUNA);
+  it('um ficheiro novo vai para a pasta da pessoa, com a data e uma parte aleatória', () => {
+    assert.equal(caminhoNovo(ALUNA, 'Robô.glb', 1700000000000, 'abc'), `${ALUNA}/1700000000000-abc-robo.glb`);
+    assert.match(caminhoNovo(ALUNA, 'Robô.glb', 1700000000000), new RegExp(`^${ALUNA}/1700000000000-[0-9a-f]{16}-robo\\.glb$`));
+    const nomes = new Set(Array.from({ length: 200 }, () => caminhoNovo(ALUNA, 'a.png', 1)));
+    assert.equal(nomes.size, 200, 'o mesmo ficheiro à mesma hora tem sempre outro endereço');
+  });
+
+  it('um nome com a parte aleatória lê-se como os antigos', () => {
+    for (const caminho of [caminhoNovo(ALUNA, 'Cadeira Nova.glb'), `${ALUNA}/1700000000000-robo.glb`]) {
+      const url = `https://x.supabase.co/storage/v1/object/public/${BUCKET}/${caminho}`;
+      assert.equal(caminhoNoStorage(url, 'https://x.supabase.co'), caminho);
+      assert.equal(donoDoCaminho(caminho), ALUNA);
+      assert.equal(chaveDoUrl(url), caminho.split('/')[1]);
+      assert.equal(padraoDoFicheiro(chaveDoUrl(url)), `%/${caminho.split('/')[1]}`);
+      assert.equal(mimeDoFicheiro(caminho), 'model/gltf-binary');
+    }
   });
 
   it('o tipo de cada formato aceite; os outros não têm', () => {

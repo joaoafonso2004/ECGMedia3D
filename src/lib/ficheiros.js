@@ -1,7 +1,7 @@
 /**
  * Os ficheiros no armazenamento (Supabase Storage, bucket "ficheiros").
  *
- * Cada pessoa envia para a sua pasta: "<id da pessoa>/<data>-<nome>.glb"
+ * Cada pessoa envia para a sua pasta: "<id da pessoa>/<data>-<aleatório>-<nome>.glb"
  * (regras na migração 20261206_armazenamento.sql). Ninguém substitui um
  * ficheiro: trocar o ficheiro de um trabalho é enviar outro.
  *
@@ -58,9 +58,18 @@ export function nomeSeguro(nome) {
   return ext ? `${base}.${ext}` : base;
 }
 
-/** Onde fica um ficheiro novo: na pasta da pessoa, com a data à frente para não repetir */
-export function caminhoNovo(idUtilizador, nome, agora = Date.now()) {
-  return `${idUtilizador}/${agora}-${nomeSeguro(nome)}`;
+/** 16 letras e números ao acaso (64 bits), que ninguém adivinha */
+function parteAleatoria() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Onde fica um ficheiro novo: na pasta da pessoa, com a data à frente para não
+ * repetir. O bucket é público, por isso o nome leva uma parte aleatória: quem
+ * souber o nome do ficheiro e o dia do envio não chega ao endereço.
+ */
+export function caminhoNovo(idUtilizador, nome, agora = Date.now(), aleatorio = parteAleatoria()) {
+  return `${idUtilizador}/${agora}-${aleatorio}-${nomeSeguro(nome)}`;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
