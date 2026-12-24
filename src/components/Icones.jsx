@@ -103,3 +103,17 @@ export function IconeSol(p) {
 export function IconeLua(p) {
   return <Svg {...p}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" /></Svg>;
 }
+
+/* Mensagens */
+export function IconeBalao(p) {
+  return <Svg {...p}><path d="M20.5 11.6c0 4.2-3.8 7.6-8.5 7.6-1 0-2-.2-2.9-.5L4 20.5l1.6-4.1a7 7 0 0 1-2.1-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6Z" /></Svg>;
+}
+export function IconeEnviar(p) {
+  return <Svg {...p}><path d="M20 4 3.5 10.5l6.5 3 3 6.5L20 4Zm0 0L10 13.5" /></Svg>;
+}
+export function IconeEscrever(p) {
+  return <Svg {...p}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></Svg>;
+}
+export function IconePessoa(p) {
+  return <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" /></Svg>;
+}

@@ -139,3 +139,14 @@ body {
 @utility estudio-foco {
   background: radial-gradient(circle at 50% 38%, #f1dcb4 0 20%, #2a2722 34%, #050505 60%);
 }
+
+/* Com o botão das mensagens no canto, o aviso do sino sobe e a barra de guardar deixa-lhe espaço */
+[data-mensagens] .aviso-canto { bottom: 88px; }
+[data-mensagens] .barra-guardar { padding-right: 88px; }
+@media (min-width: 640px) {
+  [data-mensagens] .aviso-canto { bottom: 96px; }
+  [data-mensagens="aberta"] .aviso-canto { right: 424px; }
+}
+@media (max-width: 639px) {
+  [data-mensagens="aberta"] .aviso-canto { bottom: auto; top: 72px; }
+}

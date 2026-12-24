@@ -242,6 +242,56 @@
           "mudada": "Palavra-passe mudada. A abrir o painel…"
         }
       }
+    },
+    "mensagens": {
+      "titulo": "Mensagens",
+      "porLer": "Mensagens ({n} por ler)",
+      "fechar": "Fechar as mensagens",
+      "voltar": "Voltar às conversas",
+      "nova": "Conversa nova",
+      "procurarConversas": "Procurar nas conversas",
+      "procurarPessoas": "Procurar pelo nome",
+      "vazio": "Ainda não tens conversas",
+      "vazioTexto": "Fala com quem te acompanha, ou com quem tu acompanhas.",
+      "comecar": "Começar uma conversa",
+      "nadaEncontrado": "Nada encontrado.",
+      "semContactos": "Ainda não há ninguém com quem possas falar.",
+      "tu": "Tu: {texto}",
+      "ontem": "Ontem",
+      "hoje": "Hoje",
+      "lida": "Lida",
+      "aCarregar": "A carregar…",
+      "anteriores": "Ver mensagens anteriores",
+      "primeira": "Escreve a primeira mensagem a {nome}.",
+      "escreve": "Escreve uma mensagem",
+      "enviar": "Enviar",
+      "soLeitura": "Um de vocês já não tem função aqui. Podes ler a conversa, mas não escrever.",
+      "administracao": "Administração",
+      "administrador": "Administrador",
+      "falarSobre": "Falar sobre {genero, select, f {uma} other {um}} {trabalho}",
+      "escolher": "Escolhe {genero, select, f {a} other {o}} {trabalho}",
+      "semTrabalhos": "Não há {trabalhos} em comum com {nome}.",
+      "comQuem": "Com quem queres falar sobre «{titulo}»?",
+      "semQuemAprova": "Ainda não há ninguém que aprove «{titulo}».",
+      "abrirTrabalho": "Abrir",
+      "verTrabalho": "Ver",
+      "motivo": "Motivo: {motivo}",
+      "falarCom": "Falar com {nome}",
+      "falarSobreEste": "Falar sobre {genero, select, f {esta} other {este}} {trabalho}",
+      "estados": {
+        "pessoal": "Pessoal",
+        "pendente": "Pendente",
+        "aprovado": "{genero, select, f {Aprovada} other {Aprovado}}",
+        "rejeitado": "{genero, select, f {Rejeitada} other {Rejeitado}}"
+      },
+      "erros": {
+        "geral": "Não foi possível. Verifica a ligação e tenta outra vez.",
+        "vazia": "Escreve a mensagem.",
+        "comprida": "A mensagem é muito comprida: o limite é de 2000 letras.",
+        "semPermissao": "Não podes enviar mensagens a esta pessoa.",
+        "soAutorEAprova": "Sobre um trabalho falam o autor e quem o aprova.",
+        "muitas": "Enviaste muitas mensagens seguidas. Espera um minuto."
+      }
     }
   },
   "painel": {
@@ -616,7 +666,8 @@
         "submissao_pendente": "Pedido de aprovação",
         "conteudo_aprovado": "Aprovado",
         "conteudo_rejeitado": "Não aprovado",
-        "conteudo_removido": "Removido"
+        "conteudo_removido": "Removido",
+        "mensagem_nova": "Mensagem"
       },
       "textos": {
         "umAutor": "Alguém",
@@ -639,6 +690,10 @@
         "conteudo_removido": {
           "titulo": "Conteúdo removido da galeria",
           "mensagem": "{comVideo, select, sim {O vídeo de } other {}}\"{trabalho}\" foi removido da galeria{comModulo, select, sim { de {modulo}} other {}} e voltou à tua biblioteca."
+        },
+        "mensagem_nova": {
+          "titulo": "{n, plural, =1 {Mensagem de {autor}} other {# mensagens de {autor}}}",
+          "mensagem": "{texto}"
         }
       }
     },

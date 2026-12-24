@@ -189,7 +189,7 @@ $$;
 -- Com quem falar sobre um trabalho: o autor fala com quem aprova no módulo
 -- (ou com os administradores, se não houver ninguém), e quem aprova com o autor
 create or replace function public.contactos_do_trabalho(p_trabalho bigint)
-returns table (id_utilizador uuid, nome text)
+returns table (id_utilizador uuid, nome text, id_entidade bigint, tipo_entidade text, funcao text, administrador boolean)
 language sql
 stable
 security definer
@@ -210,30 +210,59 @@ as $$
     union
     select t.id_autor from t where t.id_autor <> auth.uid() and public.aprova_no_modulo(auth.uid(), t.id_modulo)
   )
-  select u.id_utilizadores, u.nome
-    from alvo join utilizadores u on u.id_utilizadores = alvo.id
-   where exists (select 1 from t, public.contactos_de(auth.uid(), t.id_entidade) c where c.id_utilizador = alvo.id)
+  select u.id_utilizadores, u.nome, e.id_entidade, e.tipo, k.funcao, k.administrador
+    from alvo
+    join utilizadores u on u.id_utilizadores = alvo.id
+    join entidade e on e.id_entidade = (select t.id_entidade from t)
+   cross join lateral (select c.funcao, c.administrador from public.contactos_de(auth.uid(), e.id_entidade) c
+      where c.id_utilizador = alvo.id order by c.administrador, c.nivel desc limit 1) k
    order by u.nome;
+$$;
+
+-- Os trabalhos de que duas pessoas podem falar: os meus que o outro aprova e os dele que eu aprovo
+create or replace function public.trabalhos_em_comum(p_com uuid, p_entidade bigint)
+returns table (id_trabalho bigint, titulo text, estado text, modulo text, capa text, meu boolean)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select t.id_media_items, t.titulo, t.status, m.nome,
+         coalesce(t.capa_url, case when t.tipo in ('imagem', 'imagem_externa', 'gif_gerado') then t.url end),
+         t.id_autor = auth.uid()
+    from media_items t
+    join modulo m on m.id_modulo = t.id_modulo
+    join programa p on p.id_programa = m.id_programa and p.id_entidade = p_entidade
+   where t.id_trabalho is null
+     and ((t.id_autor = auth.uid() and p_com <> auth.uid() and public.aprova_no_modulo(p_com, t.id_modulo))
+       or (t.id_autor = p_com and p_com <> auth.uid() and t.status in ('pendente', 'aprovado', 'rejeitado') and public.aprova_no_modulo(auth.uid(), t.id_modulo)))
+     and exists (select 1 from public.contactos_de(auth.uid(), p_entidade) c where c.id_utilizador = p_com)
+   order by t.created_at desc
+   limit 50;
 $$;
 
 -- As minhas conversas, da mais recente para a mais antiga
 create or replace function public.as_minhas_conversas()
 returns table (id_conversa bigint, id_entidade bigint, tipo_entidade text, id_outro uuid, nome text, funcao text, administrador boolean,
                id_trabalho bigint, trabalho_titulo text, trabalho_estado text, trabalho_motivo text, trabalho_meu boolean,
-               ultima_texto text, ultima_minha boolean, ultima_em timestamptz, por_ler integer, visto_outro bigint, aberta boolean)
+               trabalho_modulo text, trabalho_capa text,
+               ultima_id bigint, ultima_texto text, ultima_minha boolean, ultima_em timestamptz, por_ler integer, visto_outro bigint, aberta boolean)
 language sql
 stable
 security definer
 set search_path = public
 as $$
   select c.id_conversa, c.id_entidade, e.tipo, o.id, u.nome, k.funcao, coalesce(k.administrador, false),
-         -- Um trabalho retirado volta a ser só do autor: o outro fica com o título que conhecia
+         -- O trabalho só se vê se for meu, se estiver publicado ou se eu o aprovar (e já não estiver
+         -- retirado): senão, fica o título que tinha quando a conversa começou
          case when v.ver then t.id_media_items end,
          case when v.ver then coalesce(nullif(btrim(t.titulo), ''), c.trabalho_titulo) else c.trabalho_titulo end,
          case when v.ver then t.status end,
          case when v.ver and t.status = 'rejeitado' then t.motivo_rejeicao end,
          coalesce(t.id_autor = auth.uid(), false),
-         x.texto, x.id_autor = auth.uid(), c.ultima_em,
+         case when v.ver then mo.nome end,
+         case when v.ver then coalesce(t.capa_url, case when t.tipo in ('imagem', 'imagem_externa', 'gif_gerado') then t.url end) end,
+         x.id_mensagem, x.texto, x.id_autor = auth.uid(), c.ultima_em,
          (select count(*)::integer from mensagens m
            where m.id_conversa = c.id_conversa and m.id_autor <> auth.uid() and m.id_mensagem > o.meu_visto),
          o.visto, k.id_utilizador is not null
@@ -246,8 +275,10 @@ as $$
     join utilizadores u on u.id_utilizadores = o.id
     left join media_items t on t.id_media_items = c.id_trabalho
    cross join lateral (select t.id_media_items is not null
-      and (t.id_autor = auth.uid() or t.status is distinct from 'pessoal') as ver) v
-    left join lateral (select m.texto, m.id_autor from mensagens m
+      and (t.id_autor = auth.uid() or t.status = 'aprovado'
+           or (t.status is distinct from 'pessoal' and public.aprova_no_modulo(auth.uid(), t.id_modulo))) as ver) v
+    left join modulo mo on mo.id_modulo = t.id_modulo
+    left join lateral (select m.id_mensagem, m.texto, m.id_autor from mensagens m
       where m.id_conversa = c.id_conversa order by m.id_mensagem desc limit 1) x on true
     left join lateral (select ct.id_utilizador, ct.funcao, ct.administrador from public.contactos_de(auth.uid(), c.id_entidade) ct
       where ct.id_utilizador = o.id order by ct.administrador, ct.nivel desc limit 1) k on true
@@ -349,14 +380,15 @@ begin
   values (v_para, 'mensagem_nova',
           case when v_por_ler > 1 then v_por_ler || ' mensagens de ' else 'Mensagem de ' end || coalesce(v_nome, 'alguém'),
           left(v_texto, 160), c.id_conversa,
-          jsonb_strip_nulls(jsonb_build_object('autor', v_nome, 'n', v_por_ler, 'texto', left(v_texto, 160))));
+          jsonb_strip_nulls(jsonb_build_object('conversa', c.id_conversa, 'autor', v_nome, 'n', v_por_ler, 'texto', left(v_texto, 160))));
 
   return query select c.id_conversa, v_mensagem;
 end;
 $$;
 
--- Vi a conversa até ao fim: deixa de contar por ler e o aviso dela também
-create or replace function public.marcar_conversa_lida(p_conversa bigint)
+-- Vi a conversa até à mensagem p_ate. Se for a última, o aviso no sino também
+-- fica lido; uma que tenha chegado entretanto continua por ler.
+create or replace function public.marcar_conversa_lida(p_conversa bigint, p_ate bigint)
 returns void
 language plpgsql
 security definer
@@ -365,21 +397,23 @@ as $$
 declare
   v_ultima bigint;
 begin
-  select max(m.id_mensagem) into v_ultima from mensagens m where m.id_conversa = p_conversa;
+  select max(m.id_mensagem) into v_ultima from mensagens m where m.id_conversa = p_conversa and m.id_mensagem <= p_ate;
   update conversas x
      set visto_a = case when x.pessoa_a = auth.uid() then v_ultima else x.visto_a end,
          visto_b = case when x.pessoa_b = auth.uid() then v_ultima else x.visto_b end
    where x.id_conversa = p_conversa and auth.uid() in (x.pessoa_a, x.pessoa_b)
      and v_ultima > case when x.pessoa_a = auth.uid() then x.visto_a else x.visto_b end;
   update notificacoes n set lida = true
-   where n.id_conversa = p_conversa and n.id_destinatario = auth.uid() and not n.lida;
+   where n.id_conversa = p_conversa and n.id_destinatario = auth.uid() and not n.lida
+     and not exists (select 1 from mensagens m
+                      where m.id_conversa = p_conversa and m.id_autor <> auth.uid() and m.id_mensagem > p_ate);
 end;
 $$;
 
-revoke execute on function public.os_meus_contactos(), public.contactos_do_trabalho(bigint), public.as_minhas_conversas(),
-  public.enviar_mensagem(text, bigint, uuid, bigint, bigint), public.marcar_conversa_lida(bigint) from public, anon;
-grant execute on function public.os_meus_contactos(), public.contactos_do_trabalho(bigint), public.as_minhas_conversas(),
-  public.enviar_mensagem(text, bigint, uuid, bigint, bigint), public.marcar_conversa_lida(bigint) to authenticated;
+revoke execute on function public.os_meus_contactos(), public.contactos_do_trabalho(bigint), public.trabalhos_em_comum(uuid, bigint), public.as_minhas_conversas(),
+  public.enviar_mensagem(text, bigint, uuid, bigint, bigint), public.marcar_conversa_lida(bigint, bigint) from public, anon;
+grant execute on function public.os_meus_contactos(), public.contactos_do_trabalho(bigint), public.trabalhos_em_comum(uuid, bigint), public.as_minhas_conversas(),
+  public.enviar_mensagem(text, bigint, uuid, bigint, bigint), public.marcar_conversa_lida(bigint, bigint) to authenticated;
 
 
 -- ─── 5. Tempo real ──────────────────────────────────────────────────

@@ -8,6 +8,7 @@ import { minuscula } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
 import { MAX_TITULO, MAX_DESCRICAO, textoCorrigido } from '@/lib/trabalhos';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
+import BotaoFalar from '@/components/mensagens/BotaoFalar';
 
 /** A capa e o vídeo que vão no pedido, por baixo do modelo */
 function Acompanhantes({ capa, video }) {
@@ -39,7 +40,7 @@ function Acompanhantes({ capa, video }) {
  * Com item.soVideo, decide-se só o vídeo de um trabalho já público.
  */
 export function Detalhe({
-  item, video, termos: t, agrup, modulo, numero, aTratar, semMigracao, onAprovar, onRejeitar, onRejeitarVideo, onRetirar, onGuardarTexto,
+  item, video, termos: t, agrup, modulo, numero, meu = false, aTratar, semMigracao, onAprovar, onRejeitar, onRejeitarVideo, onRetirar, onGuardarTexto,
 }) {
   const texto = useTranslations('painel.aprovacoes');
   const doTrabalho = useTranslations('painel.trabalho');
@@ -47,6 +48,7 @@ export function Detalhe({
   const comum = useTranslations('comum');
   const data = useData();
   const doVideo = useTranslations('painel.aprovacoes.video');
+  const dasMensagens = useTranslations('site.mensagens');
   const [rejeitar, setRejeitar] = useState(null); // 'tudo', ou 'video' (só o vídeo deste pedido)
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
@@ -228,6 +230,15 @@ export function Detalhe({
             </button>
           )}
         </div>
+      )}
+
+      {item.id_autor && !meu && !corrigir && !rejeitar && (
+        <BotaoFalar
+          trabalho={{ id: item.id_media_items, titulo: item.titulo || comum('semTitulo'), estado: item.status, modulo: modulo?.nome, capa: item.capa_url }}
+          className="botao w-full"
+        >
+          {dasMensagens('falarCom', { nome: item.autor?.nome ?? texto('oAutor') })}
+        </BotaoFalar>
       )}
     </div>
   );

@@ -22,7 +22,7 @@ const conversas = async quem => (await como(quem, `select * from as_minhas_conve
 const contactos = async quem => [...new Set((await como(quem, `select nome from os_meus_contactos()`)).rows.map(r => r.nome))].sort();
 const avisos = quem => todos(`select tipo, titulo, mensagem, lida, dados from notificacoes where id_destinatario = $1 and tipo = 'mensagem_nova' order by id_notificacao`, [quem]);
 const lerTudo = async quem => (await como(quem, `select texto from mensagens`)).rows.length;
-const ver = (quem, id) => como(quem, `select marcar_conversa_lida($1)`, [id]);
+const ver = async (quem, id, ate) => como(quem, `select marcar_conversa_lida($1, $2)`, [id, ate ?? await valor(`select max(id_mensagem) from mensagens where id_conversa = $1`, [id])]);
 
 async function trabalho(estado, { autor = ANA, modulo = M1, titulo = 'Cadeira' } = {}) {
   const id = (await como(autor, `insert into media_items (titulo, status, id_autor, id_modulo) values ($1, 'pessoal', $2, $3) returning id_media_items`,
@@ -136,6 +136,7 @@ describe('Mensagens: enviar e ler', () => {
 
   it('marcar como lida só conta para quem a viu', async () => {
     await ver(RUI, id);
+    await ver(PROF, id, 0);
     assert.equal((await conversas(PROF))[0].por_ler, 1);
     await ver(PROF, id);
     assert.equal((await conversas(PROF))[0].por_ler, 0);
@@ -148,10 +149,14 @@ describe('Mensagens: o sino', () => {
   it('há um só aviso por conversa, com a contagem, e ler a conversa lê o aviso', async () => {
     await db.exec('delete from notificacoes');
     const id = await enviar(GESTOR, 'Primeira', { para: PROF2, entidade: IPVC });
+    // o aviso leva o número da conversa: é ele que a abre
     await enviar(GESTOR, 'Segunda', { conversa: id });
     assert.deepEqual(await avisos(PROF2), [{ tipo: 'mensagem_nova', titulo: '2 mensagens de Gestor', mensagem: 'Segunda', lida: false,
-      dados: { autor: 'Gestor', n: 2, texto: 'Segunda' } }]);
+      dados: { conversa: id, autor: 'Gestor', n: 2, texto: 'Segunda' } }]);
     assert.deepEqual(await avisos(GESTOR), []);
+    const primeira = await valor(`select min(id_mensagem) from mensagens where id_conversa = $1`, [id]);
+    await ver(PROF2, id, primeira);
+    assert.deepEqual([(await conversas(PROF2)).find(c => Number(c.id_conversa) === id).por_ler, (await avisos(PROF2))[0].lida], [1, false], 'só viu a primeira');
     await ver(PROF2, id);
     assert.deepEqual((await avisos(PROF2)).map(a => a.lida), [true]);
     await enviar(GESTOR, 'Terceira', { conversa: id });
@@ -175,7 +180,17 @@ describe('Mensagens sobre um trabalho', () => {
     const id = await enviar(PROF, 'O tecido está escuro.', { para: ANA, trabalho: t });
     assert.equal(await enviar(ANA, 'Mudo já.', { para: PROF, trabalho: t }), id);
     const c = (await conversas(ANA)).find(x => Number(x.id_conversa) === id);
-    assert.deepEqual([c.trabalho_titulo, c.trabalho_estado, c.trabalho_meu, Number(c.id_trabalho)], ['Cadeira', 'pendente', true, Number(t)]);
+    assert.deepEqual([c.trabalho_titulo, c.trabalho_estado, c.trabalho_meu, c.trabalho_modulo, Number(c.id_trabalho)], ['Cadeira', 'pendente', true, 'Modelação 3D', Number(t)]);
+  });
+
+  it('a lista de trabalhos em comum só tem os que um fez e o outro aprova', async () => {
+    const t = await trabalho('pendente', { titulo: 'Em comum' });
+    const p = await trabalho('pessoal', { titulo: 'Só meu' });
+    const lista = async (quem, com) => (await como(quem, `select id_trabalho, meu from trabalhos_em_comum($1, ${IPVC})`, [com])).rows;
+    const [dela, dele] = [await lista(ANA, PROF), await lista(PROF, ANA)];
+    assert.ok(dela.some(x => x.id_trabalho === t && x.meu) && dele.some(x => x.id_trabalho === t && !x.meu));
+    assert.ok(dela.some(x => x.id_trabalho === p) && !dele.some(x => x.id_trabalho === p), 'o pessoal só aparece ao autor');
+    assert.deepEqual([await lista(ANA, RUI), await lista(RUI, PROF), await lista(PROF2, ANA)], [[], [], []]);
   });
 
   it('é à parte da conversa geral e da de outro trabalho', async () => {
@@ -225,6 +240,7 @@ describe('Mensagens: quem sai da entidade', () => {
     for (const quem of [RUI, PROF]) {
       const c = (await conversas(quem)).find(x => Number(x.id_conversa) === id);
       assert.deepEqual([c.aberta, c.ultima_texto], [false, 'Bom dia']);
+      assert.equal((await como(quem, `select 1 from mensagens where id_conversa = $1`, [id])).rows.length, 1);
       await assert.rejects(enviar(quem, 'x', { conversa: id }), /Não podes enviar/);
     }
     await como(ADMIN, `insert into atribuicoes (id_utilizador, id_funcao, id_modulo) values ($1, $2, ${M1})`, [RUI, id_funcao]);

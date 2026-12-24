@@ -19,6 +19,7 @@ export const TIPOS_NOTIFICACAO = {
   conteudo_aprovado:  { cor: 'text-green-400',  fundo: 'bg-green-500/10'  },
   conteudo_rejeitado: { cor: 'text-red-400',    fundo: 'bg-red-500/10'    },
   conteudo_removido:  { cor: 'text-cinza',      fundo: 'bg-mosaico'       },
+  mensagem_nova:      { cor: 'text-acao',       fundo: 'bg-acao/10'       },
 };
 
 const CAMPOS = 'id_notificacao, tipo, titulo, mensagem, link, id_media_items, lida, created_at';
@@ -58,6 +59,10 @@ export async function listarNotificacoes(supabase, userId, { limite = NOTIFICACO
 export function textoDaNotificacao(n, texto, semTitulo) {
   const d = n.dados;
   if (!d || !(n.tipo in TIPOS_NOTIFICACAO)) return { titulo: n.titulo, mensagem: n.mensagem };
+  if (n.tipo === 'mensagem_nova') {
+    const valores = { n: d.n ?? 1, autor: d.autor ?? texto('textos.umAutor'), texto: d.texto ?? '' };
+    return { titulo: texto('textos.mensagem_nova.titulo', valores), mensagem: texto('textos.mensagem_nova.mensagem', valores) };
+  }
   const tipo = d.sem_gestor ? 'sem_gestor' : n.tipo;
   return {
     titulo: texto(`textos.${tipo}.titulo`),

@@ -175,6 +175,7 @@ const TRADUZIDOS = [
   ].map(f => `app/painel/${f}`),
   ...['painel/PainelEstrutura', 'painel/Pagina', 'painel/Trabalho', 'painel/ConteudoDosModulos', 'painel/AjustesModelo', 'tipos/ui',
     'NotificacoesPagina', 'NotificacoesSino',
+    'mensagens/Mensagens', 'mensagens/JanelaMensagens', 'mensagens/Listas', 'mensagens/Conversa', 'mensagens/pecas', 'mensagens/BotaoFalar',
   ].map(c => `components/${c}.jsx`),
   'app/api/membros/route.js',
   // O criador de vídeo (os nomes das opções das listas estão em criador.opcoes: ver tests/criador_textos.test.mjs)

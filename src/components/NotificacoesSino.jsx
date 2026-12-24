@@ -15,6 +15,7 @@ import {
   tempoRelativo,
   textoDaNotificacao,
 } from '@/lib/notificacoes';
+import { janela, seguirNotificacao } from '@/lib/conversas';
 
 const LIMITE_SINO = 8;
 
@@ -33,6 +34,7 @@ export function IconTipoNotificacao({ tipo }) {
     submissao_pendente: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z',
     conteudo_aprovado:  'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
     conteudo_rejeitado: 'M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+    mensagem_nova:      'M20.5 11.6c0 4.2-3.8 7.6-8.5 7.6-1 0-2-.2-2.9-.5L4 20.5l1.6-4.1a7 7 0 01-2.1-4.8C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.6z',
     conteudo_removido:  'M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776',
   };
 
@@ -117,7 +119,9 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
         ({ new: nova }) => {
           setNotificacoes(prev => [nova, ...prev.filter(n => n.id_notificacao !== nova.id_notificacao)].slice(0, LIMITE_SINO));
           if (!nova.lida) setNaoLidas(n => n + 1);
-          setAviso(nova);
+          if (nova.tipo === 'mensagem_nova') carregar(userId); // substitui o aviso anterior da mesma conversa
+          // Com a janela das mensagens aberta, já se vê lá: não é preciso o aviso no canto
+          if (nova.tipo !== 'mensagem_nova' || !janela.ler().aberta) setAviso(nova);
           // Outras partes do painel (ex.: Aprovações) podem reagir sem ter a sua própria ligação
           window.dispatchEvent(new CustomEvent(EVENTO_NOTIFICACAO_NOVA, { detail: nova }));
         }
@@ -203,7 +207,7 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
         console.error('Notificações:', e.message);
       }
     }
-    if (n.link) router.push(n.link);
+    seguirNotificacao(n, link => router.push(link));
   }
 
   async function lerTodas() {
@@ -255,7 +259,7 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
 
       {/* Aviso no canto do ecrã quando chega uma notificação */}
       {aviso && (
-        <div className="fixed bottom-6 right-6 z-[60] w-[340px] max-w-[calc(100vw-3rem)] animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <div className="aviso-canto fixed bottom-6 right-6 z-[60] w-[340px] max-w-[calc(100vw-3rem)] animate-in fade-in slide-in-from-bottom-4 duration-300">
           <div className="flex items-start gap-3 rounded-xl border border-linha bg-superficie p-4 shadow-2xl shadow-tinta/10">
             <IconTipoNotificacao tipo={aviso.tipo} />
             <button type="button" onClick={() => { const n = aviso; setAviso(null); abrirNotificacao(n); }} className="flex-1 min-w-0 text-left">

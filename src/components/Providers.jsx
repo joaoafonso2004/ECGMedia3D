@@ -11,6 +11,7 @@
 
 import { ModelViewerProvider } from '@/context/ModelViewerContext';
 import ModelViewerGlobal from './ModelViewerGlobal';
+import Mensagens from './mensagens/Mensagens';
 
 export default function Providers({ children }) {
   return (
@@ -18,6 +19,8 @@ export default function Providers({ children }) {
       {/* Canvas WebGL único, sempre montado após o primeiro hover */}
       <ModelViewerGlobal />
       {children}
+      {/* O botão das mensagens, em todas as páginas, com sessão iniciada */}
+      <Mensagens />
     </ModelViewerProvider>
   );
 }

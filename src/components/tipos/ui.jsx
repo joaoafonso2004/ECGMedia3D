@@ -152,7 +152,7 @@ export function BarraGuardar({ sujo, aGuardar, onGuardar, onDescartar, erro, tex
   const geral = useTranslations('painel.geral');
   const pecas = useTranslations('painel.pecas');
   return (
-    <div className="sticky bottom-0 z-30 -mx-4 mt-8 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+    <div className="barra-guardar sticky bottom-0 z-30 -mx-4 mt-8 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <p className={`text-sm ${erro ? 'text-ecgm-r' : sujo ? 'text-acao' : 'text-cinza'}`} role="status">
           {erro || (sujo ? pecas('porGuardar') : pecas('tudoGuardado'))}

@@ -107,6 +107,16 @@ export default function PainelMeusTrabalhos({ searchParams }) {
   const [ordem, setOrdem] = useState('recentes');
   const [mostrar, setMostrar] = useState(POR_PAGINA);
   const [aberto, setAberto] = useState(() => idDoEndereco(ver)); // id do trabalho no detalhe
+  // Já nesta página, uma ligação para outro trabalho (a janela das mensagens) também o abre
+  const [verVisto, setVerVisto] = useState(ver);
+  if (verVisto !== ver) {
+    setVerVisto(ver);
+    if (ver) setAberto(idDoEndereco(ver));
+  }
+  const fecharDetalhe = useCallback(() => {
+    setAberto(null);
+    if (ver) router.replace('/painel/trabalhos', { scroll: false });
+  }, [ver, router]);
   const [form, setForm] = useState(null);         // { item } (editar) ou { item: null } (novo)
   const [aTratar, setATratar] = useState(false);
   const [confirmar, setConfirmar] = useState(null); // { acao: 'apagar' | 'retirar' | 'apagarVideo', item }
@@ -377,7 +387,7 @@ export default function PainelMeusTrabalhos({ searchParams }) {
 
       {/* Enquanto a confirmação está aberta, o detalhe sai (volta se se cancelar): uma janela de cada vez */}
       {selecionado && !form && !confirmar && (
-        <Modal titulo={t.trabalho.singular} onClose={() => setAberto(null)} largura="max-w-2xl">
+        <Modal titulo={t.trabalho.singular} onClose={fecharDetalhe} largura="max-w-2xl">
           <DetalheTrabalho
             key={selecionado.id_media_items + selecionado.status}
             item={selecionado}

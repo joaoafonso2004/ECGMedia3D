@@ -242,6 +242,56 @@
           "mudada": "Password changed. Opening the dashboard…"
         }
       }
+    },
+    "mensagens": {
+      "titulo": "Messages",
+      "porLer": "Messages ({n} unread)",
+      "fechar": "Close messages",
+      "voltar": "Back to conversations",
+      "nova": "New conversation",
+      "procurarConversas": "Search conversations",
+      "procurarPessoas": "Search by name",
+      "vazio": "You have no conversations yet",
+      "vazioTexto": "Talk to the people who guide you, or to those you guide.",
+      "comecar": "Start a conversation",
+      "nadaEncontrado": "Nothing found.",
+      "semContactos": "There is no one you can talk to yet.",
+      "tu": "You: {texto}",
+      "ontem": "Yesterday",
+      "hoje": "Today",
+      "lida": "Read",
+      "aCarregar": "Loading…",
+      "anteriores": "See earlier messages",
+      "primeira": "Write the first message to {nome}.",
+      "escreve": "Write a message",
+      "enviar": "Send",
+      "soLeitura": "One of you no longer has a role here. You can read the conversation, but not write.",
+      "administracao": "Administration",
+      "administrador": "Administrator",
+      "falarSobre": "Talk about a {trabalho}",
+      "escolher": "Choose the {trabalho}",
+      "semTrabalhos": "You have no {trabalhos} in common with {nome}.",
+      "comQuem": "Who do you want to talk to about “{titulo}”?",
+      "semQuemAprova": "No one approves “{titulo}” yet.",
+      "abrirTrabalho": "Open",
+      "verTrabalho": "View",
+      "motivo": "Reason: {motivo}",
+      "falarCom": "Talk to {nome}",
+      "falarSobreEste": "Talk about this {trabalho}",
+      "estados": {
+        "pessoal": "Personal",
+        "pendente": "Pending",
+        "aprovado": "Approved",
+        "rejeitado": "Rejected"
+      },
+      "erros": {
+        "geral": "It did not work. Check your connection and try again.",
+        "vazia": "Write the message.",
+        "comprida": "The message is too long: the limit is 2000 characters.",
+        "semPermissao": "You cannot send messages to this person.",
+        "soAutorEAprova": "Only the author and those who approve it can talk about a piece of work.",
+        "muitas": "You sent too many messages in a row. Wait a minute."
+      }
     }
   },
   "painel": {
@@ -616,7 +666,8 @@
         "submissao_pendente": "Approval request",
         "conteudo_aprovado": "Approved",
         "conteudo_rejeitado": "Not approved",
-        "conteudo_removido": "Removed"
+        "conteudo_removido": "Removed",
+        "mensagem_nova": "Message"
       },
       "textos": {
         "umAutor": "Someone",
@@ -639,6 +690,10 @@
         "conteudo_removido": {
           "titulo": "Content removed from the gallery",
           "mensagem": "{comVideo, select, sim {The video of } other {}}\"{trabalho}\" was removed from the gallery{comModulo, select, sim { of {modulo}} other {}} and is back in your library."
+        },
+        "mensagem_nova": {
+          "titulo": "{n, plural, =1 {Message from {autor}} other {# messages from {autor}}}",
+          "mensagem": "{texto}"
         }
       }
     },

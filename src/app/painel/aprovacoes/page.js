@@ -13,7 +13,8 @@
  */
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula, maiuscula } from '@/lib/terminologia';
@@ -23,7 +24,7 @@ import { ordenar } from '@/lib/trabalhos';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { erroDaBase } from '@/lib/erros';
 import { juntarCapas } from '@/lib/capas';
-import { chaveDoPedido, consultarComVideos, pedidosDeAprovacao, videoDoPedido } from '@/lib/videoDoTrabalho';
+import { chaveDoPedido, consultarComVideos, idDoEndereco, pedidosDeAprovacao, videoDoPedido } from '@/lib/videoDoTrabalho';
 import { usePainel } from '../PainelContexto';
 import { Estado, Miniatura, useData } from '@/components/painel/Trabalho';
 import { Confirmar } from '@/components/painel/Pagina';
@@ -97,7 +98,9 @@ async function buscar({ idEntidade, papel, superadmin }) {
 
 /* ─── Página ──────────────────────────────────────────────────────── */
 
-export default function PainelAprovacoes() {
+export default function PainelAprovacoes({ searchParams }) {
+  const router = useRouter();
+  const { ver } = use(searchParams); // o trabalho a abrir (a janela das mensagens liga para aqui)
   const texto = useTranslations('painel.aprovacoes');
   const doTrabalho = useTranslations('painel.trabalho');
   const geral = useTranslations('painel.geral');
@@ -118,6 +121,22 @@ export default function PainelAprovacoes() {
   const [retirar, setRetirar] = useState(null); // o trabalho aprovado à espera de confirmação para sair
   const [aviso, setAviso] = useState(null);
   const [novos, setNovos] = useState([]);
+
+  // Abre o separador do estado em que o trabalho está; escolher outro à mão volta a mandar
+  const [verVisto, setVerVisto] = useState(null);
+  if (dados && ver !== verVisto) {
+    setVerVisto(ver);
+    const item = dados.itens?.find(i => i.id_media_items === idDoEndereco(ver));
+    if (item) {
+      setSeparador(item.status);
+      setFiltroModulo('');
+      setAberto(chaveDoPedido(item));
+    }
+  }
+  // Aberto o trabalho, o endereço volta ao normal: a mesma ligação volta a funcionar
+  useEffect(() => {
+    if (ver && ver === verVisto) router.replace('/painel/aprovacoes', { scroll: false });
+  }, [ver, verVisto, router]);
 
   const idEntidade = p.entidade?.id_entidade;
   const pedido = useCallback(
@@ -218,6 +237,7 @@ export default function PainelAprovacoes() {
       agrup={agrup}
       modulo={moduloDe(item.id_modulo)}
       numero={dados?.numeros?.[item.id_autor]}
+      meu={item.id_autor === p.utilizador?.id}
       aTratar={aTratar}
       semMigracao={dados?.semMigracao}
       onAprovar={onAprovar}
@@ -294,7 +314,7 @@ export default function PainelAprovacoes() {
             </div>
           ) : (
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-              <ul className="space-y-3">
+              <ul className="min-w-0 space-y-3">
                 {lista.map(item => {
                   const chave = chaveDoPedido(item);
                   const ativo = Boolean(selecionado) && chaveDoPedido(selecionado) === chave;

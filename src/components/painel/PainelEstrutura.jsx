@@ -20,6 +20,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
+import { iniciais } from '@/lib/iniciais';
 import { MarcaRGB } from '@/components/SiteHeader';
 import NotificacoesSino from '@/components/NotificacoesSino';
 import BotaoTema from '@/components/BotaoTema';
@@ -29,15 +30,6 @@ import IconeDoMenu from '@/components/painel/IconesMenu';
 function itemAtivo(pathname, item) {
   if (!item.href) return false;
   return pathname === item.href || (!item.exato && pathname.startsWith(item.href + '/'));
-}
-
-/** Iniciais para o avatar: "Ana Martins" → "AM" */
-function iniciais(nome = '') {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
-  if (partes.length === 0) return '?';
-  const primeira = partes[0][0] ?? '';
-  const ultima = partes.length > 1 ? partes[partes.length - 1][0] : '';
-  return (primeira + ultima).toUpperCase();
 }
 
 function IconeMenu() {

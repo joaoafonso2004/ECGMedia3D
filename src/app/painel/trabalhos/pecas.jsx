@@ -19,6 +19,7 @@ import { Campo, inputCls } from '@/components/tipos/ui';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
 import { ESTUDIOS, ESTUDIO_INICIAL, estudioDisponivel, textosDoPost } from '@/lib/estudios/lista';
 import { usePainel } from '@/app/painel/PainelContexto';
+import BotaoFalar from '@/components/mensagens/BotaoFalar';
 
 /** tamanho(bytes) → "820 KB", "18,4 MB" */
 function useTamanho() {
@@ -521,6 +522,7 @@ export function DetalheTrabalho({
   const data = useData();
   const ids = useId();
   const acoes = acoesDoTrabalho(item, { podeSubmeter: modulosEnvio.length > 0 });
+  const dasMensagens = useTranslations('site.mensagens');
   const [aEnviar, setAEnviar] = useState(false);
   const inicial = modulosEnvio.find(m => m.id_modulo === item.id_modulo) ?? (modulosEnvio.length === 1 ? modulosEnvio[0] : null);
   const [destino, setDestino] = useState(inicial ? String(inicial.id_modulo) : '');
@@ -582,6 +584,11 @@ export function DetalheTrabalho({
         </div>
       ) : (
         <div className="flex flex-wrap gap-3">
+          {item.status !== 'pessoal' && modulo && (
+            <BotaoFalar trabalho={{ id: item.id_media_items, titulo: item.titulo || comum('semTitulo'), estado: item.status, modulo: modulo.nome, capa: item.capa_url, meu: true }}>
+              {dasMensagens('falarSobreEste', { trabalho: minuscula(t.trabalho.singular), genero: t.trabalho.genero })}
+            </BotaoFalar>
+          )}
           {acoes.includes('enviar') && (
             <button type="button" onClick={() => setAEnviar(true)} disabled={aTratar} className="botao-acao disabled:opacity-50">
               {publicaSempre ? doForm('publicar') : item.status === 'rejeitado' ? texto('enviarDeNovo') : doForm('enviar')}

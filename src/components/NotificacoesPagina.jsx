@@ -14,6 +14,7 @@ import {
   tempoRelativo,
   textoDaNotificacao,
 } from '@/lib/notificacoes';
+import { seguirNotificacao } from '@/lib/conversas';
 import { IconTipoNotificacao } from './NotificacoesSino';
 
 /**
@@ -95,7 +96,7 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
     if (!n.lida) {
       try { await marcarComoLida(createSupabaseBrowser(), n.id_notificacao); } catch {}
     }
-    if (n.link) router.push(n.link);
+    seguirNotificacao(n, link => router.push(link));
   }
 
   async function alternarLida(n) {
