@@ -19,6 +19,7 @@ import { instanteNoIntervalo } from '../intervaloAnimacao';
 import { criarDesfoque } from './desfoque';
 import { criarAcabamento } from './acabamento';
 import { ajustarCamara, ajustarObjeto } from './pose';
+import { animarModelo, caixaDoModelo, completarNormais } from './modelo';
 import { ESTUDIOS, estudioDisponivel } from './lista';
 
 const MODULOS = {
@@ -32,19 +33,25 @@ const MODULOS = {
 
 /** Os quadros da animação do Blender */
 export const QUADROS = 150;
+/** A duração da animação do Blender: 150 quadros a 30 por segundo */
+const SEGUNDOS = 5;
 
 function carregadorGltf() {
   const draco = new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.5/');
   return new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
 }
 
-/** O modelo num grupo, com o tamanho do Blender e o centro na origem. `rotacao`: a orientação guardada com o modelo (graus) */
-async function carregarModelo(url, est, estudio, modulo, carregador, rotacao) {
-  const obj = (await carregador.loadAsync(url)).scene;
+/**
+ * O modelo num grupo, com o tamanho do Blender e o centro na origem. `rotacao`: a orientação guardada
+ * com o modelo (graus). `clipe`: a animação do ficheiro que toca (-1 = nenhuma)
+ */
+async function carregarModelo(url, est, estudio, modulo, carregador, rotacao, clipe) {
+  const { scene: obj, animations } = await carregador.loadAsync(url);
   // Luzes e câmaras que venham no ficheiro ficam de fora: a luz é a do estúdio
   const aTirar = [];
   obj.traverse(o => { if (o.isLight || o.isCamera) aTirar.push(o); });
   for (const o of aTirar) o.removeFromParent();
+  completarNormais(obj);
   obj.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true;
@@ -57,8 +64,8 @@ async function carregarModelo(url, est, estudio, modulo, carregador, rotacao) {
   const virado = new THREE.Group();
   virado.rotation.set(...rotacao.map(THREE.MathUtils.degToRad));
   virado.add(obj);
-  virado.updateMatrixWorld(true);
-  const caixa = new THREE.Box3().setFromObject(virado, true);
+  const animacao = animarModelo(obj, animations[clipe]);
+  const caixa = caixaDoModelo(virado, animacao);
   const tam = caixa.getSize(new THREE.Vector3());
   const centro = caixa.getCenter(new THREE.Vector3());
   virado.position.sub(centro);
@@ -68,7 +75,7 @@ async function carregarModelo(url, est, estudio, modulo, carregador, rotacao) {
   ctrl.scale.setScalar(s);
   const m = { largura: tam.x * s, fundo: tam.z * s, altura: tam.y * s, escalaInicial: s };
   m.raio = 0.5 * Math.hypot(m.largura, m.fundo);
-  return { ctrl, m };
+  return { ctrl, m, animacao, clipes: animations.map(a => a.name || '') };
 }
 
 function libertar(scene) {
@@ -93,10 +100,11 @@ function acertarLente(camera, est, largura, altura) {
 
 /**
  * Monta o estúdio `estudio` (um dos ESTUDIOS de lista.js) com o modelo em `url` no renderer dado.
- * Devolve { camera, desenhar(q), mudar({ cor, post, luz, estilo, gravar }), dispose() }. O tamanho é sempre o do renderer;
+ * `clipe` é a animação do ficheiro que o modelo toca (a primeira, se nada for dito; -1 para nenhuma).
+ * Devolve { camera, clipes (os nomes das animações), desenhar(q), mudar({ cor, post, luz, estilo, gravar }), dispose() }. O tamanho é sempre o do renderer;
  * a distância da câmara é a do formato que ele tem ao abrir (para outro formato, abre-se outra vez).
  */
-export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], previa = false }) {
+export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], clipe = 0, previa = false }) {
   if (!estudioDisponivel(estudio) || !MODULOS[estudio]) throw new Error(`Estúdio desconhecido: ${estudio}`);
   const def = ESTUDIOS.find(e => e.id === estudio);
   const [modulo, est] = await Promise.all([
@@ -146,7 +154,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
   try {
     const carregador = carregadorGltf();
     montado = await modulo.montar({ renderer, scene, carregador, pasta: def.pasta, est });
-    modelo = await carregarModelo(url, est, montado, modulo, carregador, rotacao);
+    modelo = await carregarModelo(url, est, montado, modulo, carregador, rotacao, clipe);
     scene.add(modelo.ctrl);
     montado.colocar(modelo);
     modelo.ctrl.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) comLuzDoModelo(m, luzDoModelo); });
@@ -179,6 +187,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
   let animacao;
   let dancar = false;
   let direcao = null;
+  let segundos = SEGUNDOS; // a duração do vídeo
 
   function curva(i) {
     const a = Math.floor(i), b = Math.min(a + 1, QUADROS - 1);
@@ -192,6 +201,8 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
     const a = medirLuz ? undefined : animacao;
     const ic = a?.fixarCamara ? a.instanteCamara * (QUADROS - 1) : i;
     const io = a?.fixarObjeto ? a.instanteObjeto * (QUADROS - 1) : i;
+    // A medição da luz não depende da duração do vídeo
+    modelo.animacao?.irPara(t * (medirLuz ? SEGUNDOS : segundos));
     ctrl.position.copy(origem);
     ctrl.scale.setScalar(m.escalaInicial);
     if (estudio !== 'post') {
@@ -230,8 +241,10 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
 
   return {
     camera,
-    /** Desenha o quadro q (de 1 a 150; pode ter casas decimais) */
-    desenhar(q, batida = 0) {
+    clipes: modelo.clipes,
+    /** Desenha o quadro q (de 1 a 150; pode ter casas decimais) de um vídeo com `duracao` segundos */
+    desenhar(q, batida = 0, duracao = SEGUNDOS) {
+      segundos = duracao;
       acertarTamanho();
       const tempos = gravar ? subquadros(q) : [q];
       desfoque.uniforms.pesoQuadro.value = 1 / tempos.length;
@@ -281,6 +294,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
       }
     },
     dispose() {
+      modelo.animacao?.dispose();
       chave.shadow.dispose();
       montado.dispose?.();
       libertarPassos();

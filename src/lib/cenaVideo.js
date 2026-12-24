@@ -196,7 +196,7 @@ export const CENA_INICIAL = {
   ambiente: { cor: '#0b0904', cor2: null, luz: 'estudio', intensidade: 1, chao: 'nenhum', alturaChao: -3, particulas: 'nenhumas' },
   camara: CAMARA_INICIAL,
   objetos: [],
-  estudio: null, // a cena pronta: { id, cor, nome, texto, luz? }, ou null na cena livre
+  estudio: null, // a cena pronta: { id, cor, nome, texto, luz?, clipe? }, ou null na cena livre
 };
 
 /** Um objeto novo, completo. `dados` traz pelo menos o tipo: 'modelo', 'texto' ou 'forma' */
@@ -603,6 +603,9 @@ function normalizarMovimentacao(entrada, base, canais, lista) {
 export const normalizarCamara = (entrada, base = CAMARA_INICIAL) => (
   ehObjeto(entrada) ? { ...base, ...normalizarMovimentacao(entrada, base, CANAIS_CAMARA, MOVIMENTOS_CAMARA) } : base);
 
+/** O número de uma animação do ficheiro (-1 = nenhuma) */
+const LIMITES_CLIPE = { min: -1, max: 50 };
+
 /** De onde vem um modelo: da biblioteca (pelo número) ou do computador (pela chave do ficheiro em memória) */
 function normalizarFonte(f) {
   if (!ehObjeto(f)) return null;
@@ -627,7 +630,7 @@ export function normalizarObjeto(entrada, base) {
   }
   if (r.tipo === 'modelo') {
     r.fonte = normalizarFonte(entrada.fonte) ?? r.fonte;
-    r.clipe = entre(entrada.clipe, { min: -1, max: 50 }, 0) ?? r.clipe;
+    r.clipe = entre(entrada.clipe, LIMITES_CLIPE, 0) ?? r.clipe;
   } else if (r.tipo === 'texto') {
     r.texto = textoCurto(entrada.texto, LIMITES.texto) || r.texto;
     r.letra = daLista(LETRAS, entrada.letra) ?? r.letra;
@@ -694,6 +697,7 @@ export function normalizarEstudio(e) {
   const luz = normalizarLuzEstudio(e.luz);
   const estilo = normalizarEstilo(e.estilo);
   const subtitulo = texto(e.subtitulo, 60);
+  const clipe = entre(e.clipe, LIMITES_CLIPE, 0);
   return {
     id: e.id,
     cor: Object.hasOwn(CORES_DO_PAPEL, e.cor) ? e.cor : 'terracota', // o papel do estúdio Cor
@@ -702,7 +706,16 @@ export function normalizarEstudio(e) {
     ...(subtitulo && { subtitulo }),
     ...(luz && { luz }),
     ...(estilo && { estilo }),
+    ...(clipe !== null && { clipe }),
   };
+}
+
+/**
+ * A animação do ficheiro que o modelo toca no estúdio (-1 = nenhuma): a escolhida no estúdio, a que
+ * ele já tocava na cena livre ou, sem nenhuma escolha, a primeira.
+ */
+export function clipeDoEstudio(estudio, modelo) {
+  return estudio?.clipe ?? Math.max(modelo?.clipe ?? 0, 0);
 }
 
 /** A linha do tempo usa segundos. Os dois movimentos do estúdio guardam frações da duração. */

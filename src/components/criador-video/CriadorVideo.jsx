@@ -23,7 +23,7 @@ import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem, modelosSemRepetidos, procurarModelos } from '@/lib/modelos3d';
 import { osMeus } from '@/lib/terminologia';
 import {
-  CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, itemDaCena, marcarPontoNaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, normalizarVideo, novoObjeto, proximoId,
+  CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, clipeDoEstudio, itemDaCena, marcarPontoNaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, normalizarVideo, novoObjeto, proximoId,
   valoresDosPontos,
 } from '@/lib/cenaVideo';
 import { CENAS_PRONTAS, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
@@ -41,7 +41,7 @@ import PalcoPronto from './PalcoPronto';
 import PainelItem from './PainelItem';
 import { PainelCenario, PainelVideo } from './PainelCena';
 import { inputCls } from '@/components/tipos/ui';
-import { BotaoSinal, Deslizador, Fichas, Opcoes, Seccao } from './controlos';
+import { BotaoSinal, Deslizador, EscolhaClipe, Fichas, Opcoes, Seccao } from './controlos';
 import { ErroDoCriador, GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
 import { novoRelogio } from './relogio';
 import { Leitor, abrirSom, comVolume, useMusica } from './som';
@@ -162,6 +162,13 @@ export default function CriadorVideo() {
     setEscolha(null);
     juntar({ tipo: 'modelo', fonte: { origem: 'biblioteca', id: m.id }, nome: m.nome, x: cena.objetos.length ? 3 : 0 });
   }
+  // As animações são as do ficheiro: com outro modelo, volta a tocar a primeira
+  function trocarModeloDoEstudio(fonte, nome) {
+    mudar(c => {
+      const id = c.objetos.find(o => o.tipo === 'modelo')?.id;
+      return { ...mudarItem(c, id, o => ({ ...o, fonte, nome, clipe: -1 })), estudio: normalizarEstudio({ ...c.estudio, clipe: undefined }) };
+    });
+  }
   function juntarDoComputador(ficheiro) {
     if (!ficheiro) return;
     if (!/\.glb$/i.test(ficheiro.name)) {
@@ -172,9 +179,9 @@ export default function CriadorVideo() {
     const chave = ficheiro.name;
     setLocais(l => ({ ...l, [chave]: { url, nome: ficheiro.name } }));
     setAviso(null);
-    const doEstudio = cena.estudio && cena.objetos.find(o => o.tipo === 'modelo');
+    const doEstudio = cena.estudio && cena.objetos.some(o => o.tipo === 'modelo');
     if (doEstudio) {
-      mudar(c => mudarItem(c, doEstudio.id, o => ({ ...o, fonte: { origem: 'local', chave }, nome: semExtensao(ficheiro.name) })));
+      trocarModeloDoEstudio({ origem: 'local', chave }, semExtensao(ficheiro.name));
       return;
     }
     // Uma cena aberta de um ficheiro pode estar à espera deste modelo: nesse caso, ele volta ao lugar
@@ -617,7 +624,7 @@ export default function CriadorVideo() {
             >
               {previa.largura > 0 && (cena.estudio ? (
                 modeloDoEstudio && (
-                  <PalcoPronto estudio={cena.estudio} modelo={modeloDoEstudio} formato={cena.formato} duracao={cena.duracao} relogio={relogio}
+                  <PalcoPronto estudio={cena.estudio} modelo={modeloDoEstudio} clipe={clipeDoEstudio(cena.estudio, principal)} formato={cena.formato} duracao={cena.duracao} relogio={relogio}
                     textosPost={textosPost} som={musica?.forca} onCriada={onCriada} onPronto={onPronto} onErro={onErro} />
                 )
               ) : (
@@ -796,7 +803,7 @@ export default function CriadorVideo() {
                       value={(biblioteca ?? []).find(m => principal.fonte?.origem === 'biblioteca' && m.ids.includes(principal.fonte.id))?.id ?? ''}
                       onChange={e => {
                         const m = (biblioteca ?? []).find(x => x.id === Number(e.target.value));
-                        if (m) mudar(c => mudarItem(c, principal.id, o => ({ ...o, fonte: { origem: 'biblioteca', id: m.id }, nome: m.nome })));
+                        if (m) trocarModeloDoEstudio({ origem: 'biblioteca', id: m.id }, m.nome);
                       }}>
                       {principal.fonte?.origem !== 'biblioteca' && <option value="">{principal.nome || texto('doComputador')}</option>}
                       {(biblioteca ?? []).map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
@@ -807,6 +814,8 @@ export default function CriadorVideo() {
                     <input type="file" accept=".glb,model/gltf-binary" className="sr-only" disabled={aGravar}
                       onChange={e => { juntarDoComputador(e.target.files?.[0]); e.target.value = ''; }} />
                   </label>
+                  <EscolhaClipe clipes={clipesDe(principal)} valor={clipeDoEstudio(cena.estudio, principal)} desativado={aGravar}
+                    onChange={clipe => mudarEstudio({ clipe })} />
                   {cena.estudio.id === 'cor' && (
                     <div role="group" aria-label={texto('corPapel')} className="flex flex-wrap gap-2">
                       {Object.entries(CORES_DO_PAPEL).map(([nome, hex]) => (

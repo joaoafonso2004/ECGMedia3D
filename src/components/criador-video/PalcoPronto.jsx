@@ -16,10 +16,11 @@ import { avancar, instanteDo } from './relogio';
 /**
  * estudio: { id, cor, nome, texto, luz? } (lib/cenaVideo.js)
  * modelo:  { url, rotacao: [x, y, z] em graus }
+ * clipe:   a animação do ficheiro que o modelo toca (-1 = nenhuma)
  * formato: '16:9', '9:16'… a câmara afasta-se conforme o formato, por isso muda-lo abre o estúdio outra vez
  * relogio: o mesmo ref que a linha do tempo e a gravação usam (relogio.js)
  */
-export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio, textosPost, som, onCriada, onPronto, onErro }) {
+export default function PalcoPronto({ estudio, modelo, clipe, formato, duracao, relogio, textosPost, som, onCriada, onPronto, onErro }) {
   const caixa = useRef(null);
   const palco = useRef(null);
   const tempo = useRef(duracao);
@@ -54,10 +55,10 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
         renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
       }
       const t = relogio.current.t;
-      palco.current.desenhar(quadro(t), batida.current?.(t));
+      palco.current.desenhar(quadro(t), batida.current?.(t), tempo.current);
     }
 
-    abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number), previa: true })
+    abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number), clipe, previa: true })
       .then(p => {
         if (!ativo) { p.dispose(); return; }
         palco.current = p;
@@ -69,7 +70,7 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
           get size() { return { width: canvas.clientWidth, height: canvas.clientHeight }; },
           advance: () => {
             const t = instanteDo(relogio);
-            p.desenhar(quadro(t), batida.current?.(t));
+            p.desenhar(quadro(t), batida.current?.(t), tempo.current);
           },
           setFrameloop: v => {
             aDesenhar = v !== 'never';
@@ -79,7 +80,7 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
           invalidate: () => {},
         };
         onCriada?.(() => estado);
-        onPronto?.(url, []);
+        onPronto?.(url, p.clipes);
         pedido = requestAnimationFrame(imagem);
       })
       .catch(() => { if (ativo) onErro?.(url); });
@@ -95,7 +96,7 @@ export default function PalcoPronto({ estudio, modelo, formato, duracao, relogio
       renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [estudio.id, url, rotacao, formato, relogio, onCriada, onPronto, onErro]);
+  }, [estudio.id, url, rotacao, clipe, formato, relogio, onCriada, onPronto, onErro]);
 
   // Os ajustes ao estúdio mudam sem montar o estúdio outra vez
   useEffect(() => {

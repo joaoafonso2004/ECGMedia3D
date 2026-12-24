@@ -8,6 +8,8 @@
  * canvas, por isso só se usa em páginas sem os cartões de hover (que partilham
  * o canvas global).
  *
+ * Se o ficheiro trouxer animações, a pessoa escolhe qual toca (começa na primeira).
+ *
  * Em telemóveis com poupança de dados ou pouca memória, o modelo só é
  * carregado quando se toca em "Carregar modelo 3D".
  *
@@ -27,6 +29,8 @@ import LuzEstudio from './LuzEstudio';
 const CHAVE_DICA = 'ecgm-dica-3d-vista';
 const POSICAO_INICIAL = [2.6, 1.5, 3.6];
 const FOV = 40;
+const PASSAGEM = 0.3; // segundos a passar de uma animação para outra
+const PARADO = -1;
 
 /* ─── Erros a carregar o GLB ───────────────────────────────────── */
 class LimiteErro extends Component {
@@ -43,11 +47,12 @@ class LimiteErro extends Component {
 }
 
 /* ─── Modelo: normalizado para ~2 unidades e centrado na origem ── */
-function Modelo({ url, onPronto }) {
+function Modelo({ url, animacao, onPronto }) {
   const { scene, animations } = useGLTF(url);
   const copia = useMemo(() => SkeletonUtils.clone(scene), [scene]);
   const grupo = useRef(null);
-  const { actions } = useAnimations(animations, grupo);
+  const { mixer } = useAnimations(animations, grupo);
+  const aTocar = useRef(null);
 
   const { escala, centro, base } = useMemo(() => {
     const caixa = new THREE.Box3().setFromObject(copia);
@@ -57,15 +62,29 @@ function Modelo({ url, onPronto }) {
     return { escala: s, centro: meio, base: (-tamanho.y * s) / 2 };
   }, [copia]);
 
-  /* Animação do próprio ficheiro (p. ex. um rig): toca a primeira.
-     Tocar todas ao mesmo tempo mistura-as (andar + correr + parado). */
+  /* Animação do próprio ficheiro (p. ex. um rig): uma de cada vez, porque todas ao mesmo
+     tempo misturam-se (andar + correr + parado). Parar deixa o modelo na pose em que está. */
   useEffect(() => {
-    const primeira = animations[0] ? actions[animations[0].name] : null;
-    primeira?.reset().play();
-    return () => { primeira?.stop(); };
-  }, [actions, animations]);
+    const antes = aTocar.current?.isScheduled() ? aTocar.current : null;
+    const clipe = animations[animacao];
+    if (!clipe) {
+      if (antes) antes.paused = true;
+      return;
+    }
+    const nova = mixer.clipAction(clipe, grupo.current);
+    if (nova === antes) {
+      nova.paused = false;
+      return;
+    }
+    nova.reset().play();
+    if (antes) {
+      antes.fadeOut(PASSAGEM);
+      nova.fadeIn(PASSAGEM);
+    }
+    aTocar.current = nova;
+  }, [mixer, animations, animacao]);
 
-  useEffect(() => { onPronto(); }, [onPronto]);
+  useEffect(() => { onPronto(animations.map(a => a.name)); }, [onPronto, animations]);
 
   return (
     <>
@@ -135,7 +154,7 @@ function Botao({ onClick, ativo, children, rotulo, escuro }) {
       onClick={onClick}
       aria-pressed={ativo}
       aria-label={rotulo}
-      className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors ${cores}`}
+      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors ${cores}`}
     >
       {children}
     </button>
@@ -155,6 +174,8 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
   const [pronto, setPronto] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [rodar, setRodar] = useState(true);
+  const [animacoes, setAnimacoes] = useState([]); // os nomes que vêm no ficheiro
+  const [animacao, setAnimacao] = useState(0);
   const [ecraInteiro, setEcraInteiro] = useState(false);
   const [pseudoEcra, setPseudoEcra] = useState(false); // iPhone: sem Fullscreen API para elementos
   const [toque] = useState(() => window.matchMedia('(hover: none)').matches);
@@ -163,7 +184,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
     try { return !localStorage.getItem(CHAVE_DICA); } catch { return true; }
   });
 
-  const marcarPronto = useCallback(() => setPronto(true), []);
+  const marcarPronto = useCallback(nomes => { setAnimacoes(nomes); setPronto(true); }, []);
 
   function esconderDica() {
     if (!dica) return;
@@ -276,7 +297,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
             <AjustarCamara />
             <LuzEstudio />
             <Suspense fallback={null}>
-              <Modelo url={url} onPronto={marcarPronto} />
+              <Modelo url={url} animacao={animacao} onPronto={marcarPronto} />
             </Suspense>
             <OrbitControls
               ref={controlosRef}
@@ -313,6 +334,16 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
         >
           {cheio ? <IconeSairEcraInteiro tamanho={18} /> : <IconeEcraInteiro tamanho={18} />}
         </button>
+      )}
+
+      {/* Animações do ficheiro, também no telemóvel; se não couberem, a fila desliza */}
+      {pedido && pronto && animacoes.length > 0 && (
+        <div role="group" aria-label={t('animacoes')} className="absolute inset-x-3 bottom-3 flex gap-2 overflow-x-auto sm:bottom-14">
+          {animacoes.map((nome, i) => (
+            <Botao key={i} escuro={escuro} onClick={() => setAnimacao(i)} ativo={animacao === i}>{nome || t('animacao', { n: i + 1 })}</Botao>
+          ))}
+          <Botao escuro={escuro} onClick={() => setAnimacao(PARADO)} ativo={animacao === PARADO}>{t('parar')}</Botao>
+        </div>
       )}
 
       {/* Controlos (computador) */}

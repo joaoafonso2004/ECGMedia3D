@@ -139,7 +139,10 @@
       "aproximar": "Zoom +",
       "afastar": "Zoom −",
       "repor": "Repor vista",
-      "formato": "Modelo 3D (GLB)"
+      "formato": "Modelo 3D (GLB)",
+      "animacoes": "Animações do modelo",
+      "animacao": "Animação {n}",
+      "parar": "Parar"
     },
     "pesquisa": {
       "titulo": "Pesquisa",

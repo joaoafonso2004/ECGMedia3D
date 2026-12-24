@@ -14,7 +14,7 @@ import {
 } from '@/lib/cenaVideo';
 import { MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comMovimentoPronto } from '@/lib/cenasProntas';
 import { inputCls } from '@/components/tipos/ui';
-import { Abrir, BotaoSinal, Cor, Deslizador, Escolha, Fichas, Opcoes, Seccao } from './controlos';
+import { Abrir, BotaoSinal, Cor, Deslizador, Escolha, EscolhaClipe, Fichas, Opcoes, Seccao } from './controlos';
 import { useOpcoes } from './textos';
 
 /** 1,25 em português e 1.25 em inglês */
@@ -106,10 +106,7 @@ function SeparadorMovimento({ item, duracao, instante, aTocar, clipes, onMudar, 
         )}
       </div>
 
-      {clipes.length > 0 && (
-        <Escolha rotulo={t('animacaoFicheiro')} valor={item.clipe} onChange={v => onMudar(o => ({ ...o, clipe: Number(v) }))} desativado={desativado}
-          opcoes={[{ valor: -1, rotulo: t('nenhuma') }, ...clipes.map((nome, valor) => ({ valor, rotulo: nome || t('animacao', { n: valor + 1 }) }))]} />
-      )}
+      <EscolhaClipe clipes={clipes} valor={item.clipe} onChange={clipe => onMudar(o => ({ ...o, clipe }))} desativado={desativado} />
 
       {indice >= 0 && (
         <div className="rounded-lg border border-acao/40 bg-acao/5 p-3">

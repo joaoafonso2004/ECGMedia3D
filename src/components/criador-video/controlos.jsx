@@ -87,6 +87,16 @@ export function Escolha({ rotulo, valor, opcoes, onChange, desativado, id }) {
   );
 }
 
+/** A animação que vem no ficheiro do modelo (`clipes`: os nomes). Sem nenhuma, não aparece */
+export function EscolhaClipe({ clipes, valor, onChange, desativado }) {
+  const t = useTranslations('criador.item');
+  if (!clipes.length) return null;
+  return (
+    <Escolha rotulo={t('animacaoFicheiro')} valor={valor} onChange={v => onChange(Number(v))} desativado={desativado}
+      opcoes={[{ valor: -1, rotulo: t('nenhuma') }, ...clipes.map((nome, i) => ({ valor: i, rotulo: nome || t('animacao', { n: i + 1 }) }))]} />
+  );
+}
+
 const arredondar = n => Math.round(n * 100) / 100;
 
 /**
