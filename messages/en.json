@@ -452,7 +452,8 @@
         "aTirarCapa": "Taking the cover…",
         "capaFalhou": "The cover could not be generated now. The card will try again when it comes into view.",
         "verCapa": "Cover",
-        "verModelo": "Rotate the model"
+        "verModelo": "Rotate the model",
+        "guardarFazerVideo": "Save and make a video"
       },
       "detalhe": {
         "explicacao": {
@@ -470,6 +471,35 @@
         "confirmarEnvio": "Confirm submission",
         "enviarDeNovo": "Submit again",
         "cancelarPedido": "Withdraw"
+      },
+      "video": {
+        "titulo": "Video",
+        "fazer": "Make a video",
+        "fazerOutro": "Make another video",
+        "enviar": "Submit the video for approval",
+        "publicar": "Publish the video",
+        "cancelar": "Cancel the video request",
+        "apagar": "Delete the video",
+        "explicacao": {
+          "semVideo": "No video yet. In the video creator, the model is already in its cover studio.",
+          "semVideoPendente": "To add a video, cancel the submission first.",
+          "junto": "Only you can see it. It goes with the {trabalho} when you submit it.",
+          "noPedido": "It is in the same request as the {trabalho}. To change it, cancel the submission first.",
+          "foraDoPedido": "It is not part of this request. You can submit it after the decision.",
+          "pendente": "It is waiting for approval. Until then, the {trabalho} stays public with its cover.",
+          "aprovado": "It is public with the {trabalho}.",
+          "guardado": "Only you can see it. It still has to be submitted for approval.",
+          "rejeitado": "It was not approved. Make another video with the corrections."
+        },
+        "noCartao": "{estado, select, pendente {Video pending} rejeitado {Video rejected} other {With video}}",
+        "apagarPergunta": "Delete the video of <b>{titulo}</b>?",
+        "apagarTexto": "The {trabalho} stays as it is, with its cover. This cannot be undone.",
+        "avisos": {
+          "enviado": "The video of “{titulo}” was submitted for approval.",
+          "publicado": "The video of “{titulo}” was published.",
+          "cancelado": "The video of “{titulo}” is no longer waiting for approval.",
+          "apagado": "The video of “{titulo}” was deleted."
+        }
       }
     },
     "ordens": {
@@ -665,7 +695,11 @@
       "naoPodesSubmeter": "You don't have permission to submit work in this module.",
       "soQuemAprova": "Only whoever approves work in this module can approve or reject this content.",
       "soQuemGere": "Only whoever manages the content can publish this type of content.",
-      "numeroRegistado": "Your number is already registered: to change it, contact whoever manages the members."
+      "numeroRegistado": "Your number is already registered: to change it, contact whoever manages the members.",
+      "trabalhoPendente": "The work is waiting for approval: to change the video, cancel the request first.",
+      "videoPendente": "The video is waiting for approval: to replace it, cancel the request first.",
+      "videoComTrabalho": "The video is submitted and approved together with the work.",
+      "videoDeOutro": "You can only add a video to your own work."
     },
     "pecas": {
       "generoM": "masc.",
@@ -1472,7 +1506,26 @@
       "cenarioEstudio": "Studio scenery",
       "gestoEixo": "{modo} on {eixo}",
       "gestoTeclas": "Enter confirms · Esc cancels",
-      "textoNovo": "Hello"
+      "textoNovo": "Hello",
+      "trabalho": {
+        "aFazer": "This video is for <b>{titulo}</b>. When it is ready, record it and save it to the {trabalho}.",
+        "voltar": "Back to the {trabalho}",
+        "naoEncontrado": "We could not find that {trabalho} among yours, or it has no 3D model. You can still use the video creator.",
+        "guardar": "Save to “{titulo}”",
+        "trocar": "Replace the video of “{titulo}”",
+        "trocarAjuda": "The current video is deleted{publico, select, sim {, and the new one may have to wait for approval} other {}}.",
+        "soVideo": "A GIF cannot be the video of “{titulo}”. For that, record in MP4 or WebM.",
+        "semMudanca": "The video was not saved. Check that the {trabalho} still exists.",
+        "guardado": {
+          "pessoal": "Saved to <link>{titulo}</link>. They go in the same request when you submit it for approval.",
+          "pendente": "Saved to <link>{titulo}</link>. The video is waiting for approval.",
+          "aprovado": "Saved to <link>{titulo}</link>. The video is already approved."
+        },
+        "bloqueio": {
+          "trabalhoPendente": "“{titulo}” is waiting for approval. To save a video to it, <link>cancel the submission first</link>.",
+          "videoPendente": "The video of “{titulo}” is waiting for approval. To replace it, <link>cancel the request first</link>."
+        }
+      }
     },
     "cena": {
       "fundo": "Background",

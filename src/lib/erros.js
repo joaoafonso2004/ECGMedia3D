@@ -12,6 +12,10 @@ const CONHECIDOS = [
   [/^Só quem aprova trabalhos neste módulo/, 'soQuemAprova'],
   [/^Só quem gere o conteúdo/, 'soQuemGere'],
   [/^O teu número já está registado/, 'numeroRegistado'],
+  [/^O trabalho está à espera de aprovação/, 'trabalhoPendente'],
+  [/^O vídeo está à espera de aprovação/, 'videoPendente'],
+  [/^O vídeo é enviado e aprovado com o trabalho/, 'videoComTrabalho'],
+  [/^Só podes juntar um vídeo a um trabalho teu/, 'videoDeOutro'],
 ];
 
 /** A mensagem de um erro do Supabase ({ message }); '' se não tiver mensagem */

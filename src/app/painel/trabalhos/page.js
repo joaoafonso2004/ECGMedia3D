@@ -7,17 +7,21 @@
  * pessoal ou rejeitado edita-se e envia-se para aprovação; um pendente
  * pode deixar de estar enviado; um aprovado pode ser retirado. Num módulo
  * onde a própria pessoa aprova, o trabalho é publicado logo.
+ * Um trabalho com modelo 3D pode ter um vídeo, feito no criador: aparece no
+ * detalhe do trabalho, e não como um trabalho à parte.
  * Quem pode fazer o quê decide-o a base de dados (proteger_media e
  * bloquear_trabalho_em_decisao); a página só oferece o que faz sentido.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { contar, minuscula, novo, osMeus } from '@/lib/terminologia';
 import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { ESTADOS, ORDENS, contarPorEstado, estadoAoEnviar, linkNoSite, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
+import { COLUNAS_VIDEO, ficheirosDoTrabalho, ficheirosDoVideo, idDoEndereco, juntarVideos, linkFazerVideo, semColunasDoVideo } from '@/lib/videoDoTrabalho';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { apagarFicheiro } from '@/lib/envio';
 import { erroDaBase } from '@/lib/erros';
@@ -33,6 +37,7 @@ const OPCIONAIS = [
   { colunas: ', motivo_rejeicao, decidido_em', erro: /motivo_rejeicao|decidido_em/, falta: 'semMigracao' }, // 20261129_motivo_rejeicao.sql
   { colunas: ', descricao', erro: /descricao/, falta: 'semDescricao' },                                    // 20261206_armazenamento.sql
   { colunas: ', capa_url, estudio', erro: /capa_url|estudio/, falta: 'semCapa' },                           // 20261215_capas_estudio.sql
+  { colunas: `, ${COLUNAS_VIDEO}`, erro: { test: message => semColunasDoVideo({ message }) }, falta: 'semVideo' }, // 20261224_video_do_trabalho.sql
 ];
 const POR_PAGINA = 12;
 /** Notificações que mudam o estado de um trabalho meu */
@@ -70,20 +75,24 @@ async function buscar({ idEntidade, idUtilizador, papel, superadmin }) {
   return {
     programas: programas ?? [],
     modulos: lista,
-    itens: trabalhosDaEntidade(r.data ?? [], lista.map(m => m.id_modulo)),
+    itens: trabalhosDaEntidade(juntarVideos(r.data ?? []), lista.map(m => m.id_modulo)),
     idsEnvio: modulosOndePode('submeter_trabalhos', papel, lista, superadmin),
     idsAprovar: modulosOndePode('aprovar_trabalhos', papel, lista, superadmin), // aqui, enviar é publicar
     semMigracao: Boolean(faltas.semMigracao),
     semDescricao: Boolean(faltas.semDescricao),
     semCapa: Boolean(faltas.semCapa),
+    semVideo: Boolean(faltas.semVideo),
   };
 }
 
 /* ─── Página ──────────────────────────────────────────────────────── */
 
-export default function PainelMeusTrabalhos() {
+export default function PainelMeusTrabalhos({ searchParams }) {
+  const { ver } = use(searchParams); // o trabalho a abrir (o criador de vídeo volta para aqui)
+  const router = useRouter();
   const texto = useTranslations('painel.trabalhos');
   const doTrabalho = useTranslations('painel.trabalho');
+  const doVideo = useTranslations('painel.trabalhos.video');
   const geral = useTranslations('painel.geral');
   const ordens = useTranslations('painel.ordens');
   const erros = useTranslations('painel.erros');
@@ -97,10 +106,10 @@ export default function PainelMeusTrabalhos() {
   const [filtro, setFiltro] = useState('todos');
   const [ordem, setOrdem] = useState('recentes');
   const [mostrar, setMostrar] = useState(POR_PAGINA);
-  const [aberto, setAberto] = useState(null);     // id do trabalho no detalhe
+  const [aberto, setAberto] = useState(() => idDoEndereco(ver)); // id do trabalho no detalhe
   const [form, setForm] = useState(null);         // { item } (editar) ou { item: null } (novo)
   const [aTratar, setATratar] = useState(false);
-  const [confirmar, setConfirmar] = useState(null); // { acao: 'apagar' | 'retirar', item }
+  const [confirmar, setConfirmar] = useState(null); // { acao: 'apagar' | 'retirar' | 'apagarVideo', item }
   const [aviso, setAviso] = useState(null);
 
   const idEntidade = p.entidade?.id_entidade;
@@ -139,6 +148,8 @@ export default function PainelMeusTrabalhos() {
     () => (dados?.modulos ?? []).filter(m => dados.idsEnvio.includes(m.id_modulo)),
     [dados],
   );
+  // Fazer vídeos é para quem pode usar o criador (e com a migração do vídeo já corrida)
+  const podeCriar = Boolean(dados) && !dados.semVideo && p.itens.some(i => i.id === 'criador');
   const linkSite = item => linkNoSite(item, { slugEntidade: p.entidade?.slug, modulos: dados?.modulos, programas: dados?.programas });
 
   /* ─── Ações ─── */
@@ -189,12 +200,30 @@ export default function PainelMeusTrabalhos() {
     setAberto(null);
     setAviso({ texto: mensagemDe('apagado', item) });
     // Depois da linha: se o ficheiro falhar, só fica um ficheiro sem uso, e não um trabalho sem ficheiro
-    apagarFicheiro(item.url).catch(() => {});
-    if (item.capa_url) apagarFicheiro(item.capa_url).catch(() => {});
+    ficheirosDoTrabalho(item).forEach(url => apagarFicheiro(url).catch(() => {}));
     setDados(await pedido());
   }
 
-  async function onGuardar(valores) {
+  // O vídeo: num trabalho já público, pede a sua aprovação (ou publica-se logo, se a pessoa aprova no módulo)
+  const avisoDoVideo = (chave, item) => doVideo(`avisos.${chave}`, { titulo: tituloDe(item) });
+  function onEnviarVideo(item) {
+    const status = estadoAoEnviar(item.id_modulo, dados.idsAprovar);
+    return alterar(item.video, { status }, avisoDoVideo(status === 'aprovado' ? 'publicado' : 'enviado', item));
+  }
+  const onCancelarVideo = item => alterar(item.video, { status: 'pessoal' }, avisoDoVideo('cancelado', item));
+  const onApagarVideo = item => setConfirmar({ acao: 'apagarVideo', item });
+
+  async function apagarVideo(item) {
+    setAviso(null);
+    const { data: linhas, error } = await createSupabaseBrowser()
+      .from('media_items').delete().eq('id_media_items', item.video.id_media_items).select('id_media_items');
+    if (error || !linhas?.length) throw new Error(error ? erroDaBase(error, erros) : texto('erroApagar'));
+    setAviso({ texto: avisoDoVideo('apagado', item) });
+    ficheirosDoVideo(item.video).forEach(url => apagarFicheiro(url).catch(() => {}));
+    setDados(await pedido());
+  }
+
+  async function onGuardar(valores, { fazerVideo = false } = {}) {
     const sb = createSupabaseBrowser();
     if (form.item) {
       const { url: antigo, capa_url: capaAntiga } = form.item;
@@ -208,6 +237,10 @@ export default function PainelMeusTrabalhos() {
     const { data: criado, error } = await sb.from('media_items')
       .insert({ ...valores, id_autor: idUtilizador }).select('id_media_items').single();
     if (error) throw new Error(erroDaBase(error, erros));
+    if (fazerVideo) {
+      router.push(linkFazerVideo(criado.id_media_items));
+      return;
+    }
     setForm(null);
     setFiltro('todos');
     setAviso({ texto: valores.status === 'aprovado'
@@ -302,6 +335,7 @@ export default function PainelMeusTrabalhos() {
                         </span>
                         <span className="mt-2 flex items-center justify-between gap-2">
                           <Estado estado={item.status} t={t.trabalho} />
+                          {item.video && <span className="ml-auto truncate text-xs text-cinza">{doVideo('noCartao', { estado: item.video.status })}</span>}
                           <span aria-hidden="true" className="text-lg leading-none text-cinza group-hover:text-tinta">⋯</span>
                         </span>
                         {item.status === 'rejeitado' && (
@@ -360,6 +394,10 @@ export default function PainelMeusTrabalhos() {
             onCancelar={onCancelar}
             onRetirar={onRetirar}
             onApagar={onApagar}
+            podeCriar={podeCriar}
+            onEnviarVideo={onEnviarVideo}
+            onCancelarVideo={onCancelarVideo}
+            onApagarVideo={onApagarVideo}
           />
         </Modal>
       )}
@@ -374,6 +412,7 @@ export default function PainelMeusTrabalhos() {
             idsPublicar={dados.idsAprovar}
             semDescricao={dados?.semDescricao}
             semCapa={dados?.semCapa}
+            podeCriar={podeCriar}
             onGuardar={onGuardar}
             onFechar={() => setForm(null)}
           />
@@ -399,6 +438,16 @@ export default function PainelMeusTrabalhos() {
         >
           <p>{texto.rich('apagarPergunta', { titulo: tituloDe(confirmar.item), b: partes => <b>{partes}</b> })}</p>
           <p>{texto('apagarTexto')}</p>
+        </Confirmar>
+      )}
+      {confirmar?.acao === 'apagarVideo' && (
+        <Confirmar
+          titulo={doVideo('apagar')}
+          onConfirmar={() => apagarVideo(confirmar.item)}
+          onClose={() => setConfirmar(null)}
+        >
+          <p>{doVideo.rich('apagarPergunta', { titulo: tituloDe(confirmar.item), b: partes => <b>{partes}</b> })}</p>
+          <p>{doVideo('apagarTexto', { trabalho: minuscula(t.trabalho.singular), genero })}</p>
         </Confirmar>
       )}
     </div>

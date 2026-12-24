@@ -4,8 +4,9 @@
  * Criador de vídeo do painel (/painel/criador): pôr numa cena modelos 3D,
  * textos e formas, dar-lhes movimento, mexer a câmara, escolher o cenário e
  * a música, ver como fica e gravar um MP4, WebM, GIF ou uma imagem. O vídeo é gravado no
- * browser e descarregado logo; guardá-lo nos trabalhos da pessoa é um passo
- * à parte. O assistente (opcional) monta a cena a partir de uma frase.
+ * browser e descarregado logo; guardá-lo é um passo à parte: no trabalho a que
+ * pertence o modelo (lib/videoDoTrabalho.js) ou, se não houver, como um
+ * trabalho pessoal novo. O assistente (opcional) monta a cena a partir de uma frase.
  *
  * As regras da cena estão em lib/cenaVideo.js (e os pontos de partida em
  * lib/cenasProntas.js); o desenho em Cena.jsx (cena livre) e PalcoPronto.jsx
@@ -21,12 +22,16 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { apagarFicheiro, enviarFicheiro } from '@/lib/envio';
 import { ajustesDoItem, modelosSemRepetidos, procurarModelos } from '@/lib/modelos3d';
-import { osMeus } from '@/lib/terminologia';
+import { erroDaBase } from '@/lib/erros';
+import { minuscula, osMeus } from '@/lib/terminologia';
+import {
+  bloqueioDoVideo, ficheirosDoVideo, guardarVideo, linkTrabalho, trabalhoAgora, trabalhoDaCena, trabalhosComModelo,
+} from '@/lib/videoDoTrabalho';
 import {
   CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, clipeDoEstudio, itemDaCena, marcarPontoNaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, normalizarVideo, novoObjeto, proximoId,
   valoresDosPontos,
 } from '@/lib/cenaVideo';
-import { CENAS_PRONTAS, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
+import { CENAS_PRONTAS, cenaDoTrabalho, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
 import { CORES_DO_PAPEL, textosDoPost } from '@/lib/estudios/lista';
 import { nomeDoFicheiro, tamanhoDaPrevia, tamanhoDeSaida } from '@/lib/criadorVideo';
 import Assistente from './Assistente';
@@ -65,9 +70,20 @@ const SEPARADORES = ['objetos', 'camara', 'cenario', 'video']; // os nomes estã
 
 const semExtensao = nome => nome.replace(/\.glb$/i, '');
 
-export default function CriadorVideo() {
+/** Porque é que o vídeo deste trabalho não se pode mudar agora, com o caminho para cancelar o pedido */
+function Bloqueio({ trabalho, titulo }) {
+  const texto = useTranslations('criador.geral.trabalho.bloqueio');
+  return texto.rich(bloqueioDoVideo(trabalho), {
+    titulo, link: partes => <Link href={linkTrabalho(trabalho.id_media_items)} className="font-medium text-acao underline">{partes}</Link>,
+  });
+}
+
+/** idTrabalho: o trabalho da pessoa para o qual se vai fazer o vídeo (null se se abriu o criador sem nenhum) */
+export default function CriadorVideo({ idTrabalho = null }) {
   const texto = useTranslations('criador.geral');
+  const doTrabalho = useTranslations('criador.geral.trabalho');
   const textoErro = useTranslations('criador.erros');
+  const errosDaBase = useTranslations('painel.erros');
   const opcoes = useOpcoes();
   const formato = useFormatter();
   /** O nome de um objeto, para as listas */
@@ -81,7 +97,7 @@ export default function CriadorVideo() {
   const p = usePainel();
   const textoPost = useTranslations('painel.ficheiro.post');
   const textosPost = useMemo(() => textosDoPost(p.entidade, textoPost), [p.entidade, textoPost]);
-  const { atual: cenaBase, mudar, anular, refazer, podeAnular, podeRefazer } = useHistorico(CENA_INICIAL);
+  const { atual: cenaBase, mudar, comecar, anular, refazer, podeAnular, podeRefazer } = useHistorico(CENA_INICIAL);
   const [gesto, setGesto] = useState(null);
   const cena = useMemo(() => gesto ? transformarCena(cenaBase, gesto) : cenaBase, [cenaBase, gesto]);
   const editor = useRef(null);
@@ -129,6 +145,32 @@ export default function CriadorVideo() {
       });
     return () => { ativo = false; };
   }, []);
+
+  /* ─── O trabalho a que o vídeo pertence ─────────────────────── */
+  // undefined enquanto carrega; null se não se souber (migração 20261224_video_do_trabalho.sql por correr)
+  const [trabalhos, setTrabalhos] = useState();
+  const idUtilizador = p.utilizador?.id;
+  useEffect(() => {
+    if (!idUtilizador) return undefined;
+    let ativo = true;
+    trabalhosComModelo(createSupabaseBrowser(), idUtilizador).catch(() => null).then(lista => {
+      if (!ativo) return;
+      setTrabalhos(lista);
+      const pedido = lista?.find(t => t.id_media_items === idTrabalho);
+      if (pedido) {
+        comecar(cenaDoTrabalho(pedido));
+        setSelecao('o1');
+      }
+    });
+    return () => { ativo = false; };
+  }, [idUtilizador, idTrabalho, comecar]);
+
+  const pedido = trabalhos?.find(t => t.id_media_items === idTrabalho) ?? null;
+  const idsDoModelo = principal?.fonte?.origem === 'biblioteca'
+    ? biblioteca?.find(m => m.ids.includes(principal.fonte.id))?.ids : undefined;
+  const trabalhoAtual = trabalhoDaCena(trabalhos ?? [], { idPedido: idTrabalho, idsDoModelo });
+  const emFrase = { trabalho: minuscula(p.termos.trabalho.singular), genero: p.termos.trabalho.genero };
+  const tituloDe = t => t.titulo || texto('modelo3d');
 
   const modelos = useCallback(fonte => {
     if (fonte?.origem === 'local') return locais[fonte.chave] ? { url: locais[fonte.chave].url, rotacao: [0, 0, 0] } : null;
@@ -443,7 +485,8 @@ export default function CriadorVideo() {
       const titulo = cena.titulo.trim() || sugestaoTitulo;
       const nome = nomeDoFicheiro(titulo, cena.ficheiro);
       descarregar(blob, nome);
-      setGravacao({ estado: 'feito', blob, nome, titulo, ficheiro: cena.ficheiro });
+      // O trabalho é o da cena gravada, mesmo que depois se troque de modelo
+      setGravacao({ estado: 'feito', blob, nome, titulo, ficheiro: cena.ficheiro, idDestino: trabalhoAtual?.id_media_items });
     } catch (e) {
       setGravacao(e instanceof GravacaoCancelada
         ? { estado: 'parado' }
@@ -461,6 +504,34 @@ export default function CriadorVideo() {
       descarregar(blob, nomeDoFicheiro(cena.titulo.trim() || sugestao('imagem'), 'png'));
     } catch (e) {
       setGravacao({ estado: 'erro', mensagem: erroDe(e, 'imagem') });
+    }
+  }
+
+  /** Guarda o vídeo no trabalho a que pertence: junta-o, ou troca o que lá estava (e apaga o ficheiro antigo) */
+  async function onGuardarNoTrabalho() {
+    const g = gravacao;
+    const sb = createSupabaseBrowser();
+    setGravacao({ ...g, aGuardar: 0, erroGuardar: null });
+    let enviado = null;
+    try {
+      // O trabalho pode ter sido enviado ou decidido entretanto, noutra janela
+      const agora = await trabalhoAgora(sb, idUtilizador, destino.id_media_items);
+      if (!agora) throw new Error(doTrabalho('semMudanca', emFrase));
+      const bloqueio = bloqueioDoVideo(agora);
+      if (bloqueio) {
+        setTrabalhos(l => l.map(t => (t.id_media_items === agora.id_media_items ? agora : t)));
+        throw new Error(errosDaBase(bloqueio));
+      }
+      const ficheiro = new File([g.blob], g.nome, { type: g.blob.type });
+      enviado = await enviarFicheiro(ficheiro, { onProgresso: v => setGravacao(x => ({ ...x, aGuardar: v })), texto: textoFicheiro });
+      const video = await guardarVideo(sb, { trabalho: agora, idUtilizador, url: enviado.url });
+      if (!video) throw new Error(doTrabalho('semMudanca', emFrase));
+      ficheirosDoVideo(agora.video).forEach(url => apagarFicheiro(url).catch(() => {}));
+      setTrabalhos(l => l.map(t => (t.id_media_items === agora.id_media_items ? { ...agora, video } : t)));
+      setGravacao(x => ({ ...x, aGuardar: null, noTrabalho: { id: agora.id_media_items, titulo: tituloDe(agora), estado: video.status } }));
+    } catch (e) {
+      if (enviado) apagarFicheiro(enviado.url).catch(() => {});
+      setGravacao(x => ({ ...x, aGuardar: null, erroGuardar: erroDaBase(e, errosDaBase) || textoErro('guardar') }));
     }
   }
 
@@ -569,6 +640,9 @@ export default function CriadorVideo() {
   }, []);
 
   const saida = tamanhoDeSaida(cena.formato, cena.ficheiro, cena.resolucao);
+  const destino = trabalhos?.find(t => t.id_media_items === gravacao.idDestino) ?? null;
+  // Um GIF não serve de vídeo, e um pedido à espera de decisão não se muda: nesses casos, fica como trabalho à parte
+  const podeNoTrabalho = Boolean(destino) && gravacao.ficheiro !== 'gif' && !bloqueioDoVideo(destino);
   const temTrabalhos = p.itens.some(i => i.id === 'meus_trabalhos');
   const opcoesModelos = (biblioteca ?? []).map(m => ({ valor: m.id, rotulo: m.nome, ids: m.ids }));
   const painelItem = item && (
@@ -605,6 +679,17 @@ export default function CriadorVideo() {
             onChange={e => { abrirCena(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
       </Cabecalho>
+
+      {idTrabalho && trabalhos !== undefined && (
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-linha bg-superficie px-4 py-3 text-sm text-tinta-2">
+          <p className="min-w-0">
+            {!pedido ? doTrabalho('naoEncontrado', emFrase)
+              : bloqueioDoVideo(pedido) ? <Bloqueio trabalho={pedido} titulo={tituloDe(pedido)} />
+                : doTrabalho.rich('aFazer', { titulo: tituloDe(pedido), ...emFrase, b: partes => <b className="font-medium text-tinta">{partes}</b> })}
+          </p>
+          {pedido && <Link href={linkTrabalho(pedido.id_media_items)} className="shrink-0 font-medium text-acao hover:underline">{doTrabalho('voltar', emFrase)}</Link>}
+        </div>
+      )}
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
         {/* Pré-visualização, linha do tempo e gravação */}
@@ -700,7 +785,24 @@ export default function CriadorVideo() {
                 {gravacao.estado === 'feito' && (
                   <div className="mt-3 border-t border-linha pt-3 text-sm">
                     <p className="text-tinta-2">{texto.rich('descarregado', { nome: gravacao.nome, b: partes => <span className="font-medium text-tinta">{partes}</span> })}</p>
-                    {gravacao.guardado ? (
+                    {gravacao.noTrabalho ? (
+                      <p className="mt-2 text-tinta-2">
+                        {doTrabalho.rich(`guardado.${gravacao.noTrabalho.estado}`, {
+                          titulo: gravacao.noTrabalho.titulo, ...emFrase,
+                          link: partes => <Link href={linkTrabalho(gravacao.noTrabalho.id)} className="font-medium text-acao underline">{partes}</Link>,
+                        })}
+                      </p>
+                    ) : podeNoTrabalho ? (
+                      <>
+                        <button type="button" className="botao-acao mt-2 h-9 max-w-full text-[13.5px] disabled:opacity-50" onClick={onGuardarNoTrabalho} disabled={gravacao.aGuardar != null}>
+                          <span className="truncate">
+                            {gravacao.aGuardar != null ? texto('aGuardar', { p: Math.round(gravacao.aGuardar * 100) })
+                              : doTrabalho(destino.video ? 'trocar' : 'guardar', { titulo: tituloDe(destino) })}
+                          </span>
+                        </button>
+                        {destino.video && <p className="mt-1.5 text-xs text-cinza">{doTrabalho('trocarAjuda', { publico: destino.status === 'aprovado' ? 'sim' : 'nao' })}</p>}
+                      </>
+                    ) : gravacao.guardado ? (
                       <p className="mt-2 text-tinta-2">
                         {temTrabalhos
                           ? texto.rich('guardadoEm', { sitio: osMeus(p.termos.trabalho), link: partes => <Link href="/painel/trabalhos" className="font-medium text-acao underline">{partes}</Link> })
@@ -710,6 +812,11 @@ export default function CriadorVideo() {
                       <button type="button" className="botao mt-2 h-9 text-[13.5px] disabled:opacity-50" onClick={onGuardar} disabled={gravacao.aGuardar != null}>
                         {gravacao.aGuardar != null ? texto('aGuardar', { p: Math.round(gravacao.aGuardar * 100) }) : texto('guardarEm', { sitio: osMeus(p.termos.trabalho) })}
                       </button>
+                    )}
+                    {destino && !podeNoTrabalho && !gravacao.noTrabalho && (
+                      <p className="mt-2 text-xs text-cinza">
+                        {gravacao.ficheiro === 'gif' ? doTrabalho('soVideo', { titulo: tituloDe(destino) }) : <Bloqueio trabalho={destino} titulo={tituloDe(destino)} />}
+                      </p>
                     )}
                     {gravacao.erroGuardar && <p className="mt-2 text-ecgm-r">{gravacao.erroGuardar}</p>}
                   </div>

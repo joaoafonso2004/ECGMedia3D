@@ -13,6 +13,7 @@ import { anoSemestre } from '@/lib/rotulos';
 import {
   acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB, MAX_TITULO, MAX_DESCRICAO,
 } from '@/lib/trabalhos';
+import { acoesDoVideo, linkFazerVideo, situacaoDoVideo } from '@/lib/videoDoTrabalho';
 import { enviarFicheiro, apagarFicheiro, EnvioCancelado } from '@/lib/envio';
 import { Campo, inputCls } from '@/components/tipos/ui';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
@@ -188,9 +189,12 @@ function EscolhaEstudio({ valor, onChange, desligada }) {
  *   idsPublicar: os módulos onde a pessoa aprova
  *   semDescricao: a coluna ainda não existe (migração 20261206_armazenamento.sql por correr)
  *   semCapa: as colunas da capa ainda não existem (migração 20261215_capas_estudio.sql por correr)
+ *   podeCriar: a pessoa pode usar o criador de vídeo
  * Num modelo 3D, escolhe-se o estúdio e a capa é tirada logo no browser; sobe ao guardar.
+ * "Guardar e fazer vídeo" guarda-o como pessoal e abre o criador: assim, o trabalho e o
+ * vídeo seguem depois no mesmo pedido.
  */
-export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsPublicar = [], semDescricao, semCapa, onGuardar, onFechar }) {
+export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsPublicar = [], semDescricao, semCapa, podeCriar = false, onGuardar, onFechar }) {
   const texto = useTranslations('painel.trabalhos.form');
   const geral = useTranslations('painel.geral');
   const textoFicheiro = useTranslations('painel.ficheiro');
@@ -200,7 +204,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
   const [escolhido, setEscolhido] = useState(null); // { ficheiro, erro, url (para a pré-visualização) }
   const [modulo, setModulo] = useState(modulosEnvio.length === 1 ? String(modulosEnvio[0].id_modulo) : '');
   const [descricao, setDescricao] = useState(item?.descricao ?? '');
-  const [aGuardar, setAGuardar] = useState(null); // o botão carregado: 'pessoal', 'enviar' ou 'guardar'
+  const [aGuardar, setAGuardar] = useState(null); // o botão carregado: 'pessoal', 'video', 'enviar' ou 'guardar'
   const [progresso, setProgresso] = useState(null); // 0 a 1 enquanto o ficheiro sobe
   const [erro, setErro] = useState('');
   const [estudio, setEstudio] = useState(estudioDisponivel(item?.estudio) ? item.estudio : ESTUDIO_INICIAL);
@@ -247,9 +251,9 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
     else escolher(null);
   }
 
-  async function guardar(enviar) {
+  async function guardar(enviar, fazerVideo = false) {
     if (!pronto) return;
-    setAGuardar(item ? 'guardar' : enviar ? 'enviar' : 'pessoal');
+    setAGuardar(item ? 'guardar' : enviar ? 'enviar' : fazerVideo ? 'video' : 'pessoal');
     setErro('');
     let url = null, urlCapa = null;
     try {
@@ -275,7 +279,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
         // Um modelo novo precisa da sua própria capa, mesmo quando a captura falha.
         ...(!urlCapa && !semCapa && ficheiro ? { capa_url: null, estudio: modeloNovo ? estudio : null } : {}),
         ...(item ? {} : { status: enviar ? estadoAoEnviar(modulo, idsPublicar) : 'pessoal', id_modulo: modulo ? Number(modulo) : null }),
-      });
+      }, { fazerVideo });
     } catch (e) {
       controlo.current = null;
       // O ficheiro já subiu, mas o trabalho não ficou guardado: não fica perdido no armazenamento
@@ -419,6 +423,11 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
             <button type="button" onClick={() => guardar(false)} disabled={!pronto} className="botao disabled:opacity-50">
               {aGuardar === 'pessoal' ? geral('aGuardar') : texto('guardarPessoal')}
             </button>
+            {podeCriar && tipo === 'modelo3d' && (
+              <button type="button" onClick={() => guardar(false, true)} disabled={!pronto} className="botao disabled:opacity-50">
+                {aGuardar === 'video' ? geral('aGuardar') : texto('guardarFazerVideo')}
+              </button>
+            )}
             {modulosEnvio.length > 0 && (
               <button type="button" onClick={() => guardar(true)} disabled={!pronto || !modulo} className="botao-acao disabled:opacity-50">
                 {aGuardar === 'enviar'
@@ -450,9 +459,59 @@ function CapaDoModelo({ capa, guardada, titulo }) {
   );
 }
 
+/**
+ * O vídeo de um trabalho, no detalhe: como está, porque foi rejeitado e o que se pode fazer.
+ * Sem vídeo, só aparece a quem o pode fazer (e se o trabalho tiver um modelo 3D).
+ */
+function VideoDoTrabalho({ item, termos: t, publica, podeCriar, aTratar, onEnviar, onCancelar, onApagar }) {
+  const texto = useTranslations('painel.trabalhos.video');
+  const doDetalhe = useTranslations('painel.trabalhos.detalhe');
+  const ids = useId();
+  const { video } = item;
+  if (!video && !(podeCriar && item.tipo === 'modelo3d')) return null;
+  const acoes = acoesDoVideo(item, { podeCriar });
+  return (
+    <section aria-labelledby={`${ids}-video`} className="space-y-3 rounded-xl border border-linha p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={`${ids}-video`} className="font-semibold text-tinta">{texto('titulo')}</h3>
+        {video && video.status !== item.status && <Estado estado={video.status} t={{ genero: 'm' }} />}
+      </div>
+      {video && (
+        <video key={video.url} src={`${video.url}#t=0.001`} preload="metadata" controls playsInline
+          aria-label={texto('titulo')} className="max-h-72 w-full rounded-lg bg-mosaico object-contain" />
+      )}
+      {video?.status === 'rejeitado' && video.motivo_rejeicao && (
+        <p className="text-sm text-tinta-2"><b className="font-medium text-tinta">{doDetalhe('motivo')}</b> {video.motivo_rejeicao}</p>
+      )}
+      <p className="text-sm text-cinza">
+        {texto(`explicacao.${situacaoDoVideo(item)}`, { trabalho: minuscula(t.trabalho.singular), genero: t.trabalho.genero })}
+      </p>
+      {acoes.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {acoes.includes('enviar') && (
+            <button type="button" onClick={() => onEnviar(item)} disabled={aTratar} className="botao-acao disabled:opacity-50">
+              {texto(publica ? 'publicar' : 'enviar')}
+            </button>
+          )}
+          {acoes.includes('fazer') && <Link href={linkFazerVideo(item.id_media_items)} className="botao">{texto(video ? 'fazerOutro' : 'fazer')}</Link>}
+          {acoes.includes('cancelar') && (
+            <button type="button" onClick={() => onCancelar(item)} disabled={aTratar} className="botao disabled:opacity-50">{texto('cancelar')}</button>
+          )}
+          {acoes.includes('apagar') && (
+            <button type="button" onClick={() => onApagar(item)} disabled={aTratar} className="botao ml-auto hover:!border-ecgm-r hover:text-ecgm-r disabled:opacity-50">
+              {texto('apagar')}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** O detalhe de um dos meus trabalhos, com as ações do seu estado */
 export function DetalheTrabalho({
   item, termos: t, agrup, modulo, linkSite, modulosEnvio, idsPublicar = [], semMigracao, aTratar, onEnviar, onEditar, onCancelar, onRetirar, onApagar,
+  podeCriar, onEnviarVideo, onCancelarVideo, onApagarVideo,
 }) {
   const texto = useTranslations('painel.trabalhos.detalhe');
   const doForm = useTranslations('painel.trabalhos.form');
@@ -498,6 +557,9 @@ export function DetalheTrabalho({
       )}
 
       <p className="text-sm text-cinza">{explicacao}</p>
+
+      <VideoDoTrabalho item={item} termos={t} publica={publicaEm(item.id_modulo)} podeCriar={podeCriar} aTratar={aTratar}
+        onEnviar={onEnviarVideo} onCancelar={onCancelarVideo} onApagar={onApagarVideo} />
 
       {aEnviar ? (
         <div className="rounded-xl border border-dashed border-linha-2 p-4">

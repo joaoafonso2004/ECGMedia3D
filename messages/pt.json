@@ -452,7 +452,8 @@
         "aTirarCapa": "A tirar a capa…",
         "capaFalhou": "A capa não pôde ser gerada agora. O cartão volta a tentar quando entrar no ecrã.",
         "verCapa": "Capa",
-        "verModelo": "Rodar o modelo"
+        "verModelo": "Rodar o modelo",
+        "guardarFazerVideo": "Guardar e fazer vídeo"
       },
       "detalhe": {
         "explicacao": {
@@ -470,6 +471,35 @@
         "confirmarEnvio": "Confirmar envio",
         "enviarDeNovo": "Enviar de novo",
         "cancelarPedido": "Cancelar o envio"
+      },
+      "video": {
+        "titulo": "Vídeo",
+        "fazer": "Fazer vídeo",
+        "fazerOutro": "Fazer outro vídeo",
+        "enviar": "Enviar o vídeo para aprovação",
+        "publicar": "Publicar o vídeo",
+        "cancelar": "Cancelar o pedido do vídeo",
+        "apagar": "Apagar o vídeo",
+        "explicacao": {
+          "semVideo": "Ainda não tem vídeo. No criador, o modelo já aparece no estúdio da capa.",
+          "semVideoPendente": "Para juntares um vídeo, cancela primeiro o envio.",
+          "junto": "Só tu o vês. Segue com {genero, select, f {a} other {o}} {trabalho} quando {genero, select, f {a} other {o}} enviares.",
+          "noPedido": "Está no mesmo pedido {genero, select, f {da} other {do}} {trabalho}. Para o mudares, cancela primeiro o envio.",
+          "foraDoPedido": "Não faz parte deste pedido. Podes enviá-lo depois da decisão.",
+          "pendente": "Está à espera de aprovação. Até lá, {genero, select, f {a} other {o}} {trabalho} continua {genero, select, f {pública} other {público}} com a capa.",
+          "aprovado": "Está público com {genero, select, f {a} other {o}} {trabalho}.",
+          "guardado": "Só tu o vês. Falta enviá-lo para aprovação.",
+          "rejeitado": "Não foi aprovado. Faz outro vídeo com as correções."
+        },
+        "noCartao": "{estado, select, pendente {Vídeo pendente} rejeitado {Vídeo rejeitado} other {Com vídeo}}",
+        "apagarPergunta": "Apagar o vídeo de <b>{titulo}</b>?",
+        "apagarTexto": "{genero, select, f {A} other {O}} {trabalho} fica como está, com a capa. Não se pode desfazer.",
+        "avisos": {
+          "enviado": "O vídeo de «{titulo}» foi enviado para aprovação.",
+          "publicado": "O vídeo de «{titulo}» foi publicado.",
+          "cancelado": "O vídeo de «{titulo}» já não está à espera de aprovação.",
+          "apagado": "O vídeo de «{titulo}» foi apagado."
+        }
       }
     },
     "ordens": {
@@ -665,7 +695,11 @@
       "naoPodesSubmeter": "Não tens permissão para submeter trabalhos neste módulo.",
       "soQuemAprova": "Só quem aprova trabalhos neste módulo pode aprovar ou rejeitar este conteúdo.",
       "soQuemGere": "Só quem gere o conteúdo pode publicar este tipo de conteúdo.",
-      "numeroRegistado": "O teu número já está registado: para o mudares, fala com quem gere os membros."
+      "numeroRegistado": "O teu número já está registado: para o mudares, fala com quem gere os membros.",
+      "trabalhoPendente": "O trabalho está à espera de aprovação: para mudares o vídeo, cancela primeiro o pedido.",
+      "videoPendente": "O vídeo está à espera de aprovação: para o trocares, cancela primeiro o pedido.",
+      "videoComTrabalho": "O vídeo é enviado e aprovado com o trabalho.",
+      "videoDeOutro": "Só podes juntar um vídeo a um trabalho teu."
     },
     "pecas": {
       "generoM": "masc.",
@@ -1472,7 +1506,26 @@
       "cenarioEstudio": "Cenário do estúdio",
       "gestoEixo": "{modo} em {eixo}",
       "gestoTeclas": "Enter confirma · Esc cancela",
-      "textoNovo": "Olá"
+      "textoNovo": "Olá",
+      "trabalho": {
+        "aFazer": "Este vídeo é para <b>{titulo}</b>. Quando estiver pronto, grava-o e guarda-o {genero, select, f {na} other {no}} {trabalho}.",
+        "voltar": "Voltar {genero, select, f {à} other {ao}} {trabalho}",
+        "naoEncontrado": "Não encontrámos {genero, select, f {essa} other {esse}} {trabalho} entre {genero, select, f {as tuas} other {os teus}}, ou não tem um modelo 3D. Podes usar o criador na mesma.",
+        "guardar": "Guardar em «{titulo}»",
+        "trocar": "Trocar o vídeo de «{titulo}»",
+        "trocarAjuda": "O vídeo que lá está é apagado{publico, select, sim {, e o novo pode ter de esperar por aprovação} other {}}.",
+        "soVideo": "Um GIF não pode ser o vídeo de «{titulo}». Para isso, grava em MP4 ou WebM.",
+        "semMudanca": "O vídeo não ficou guardado. Confirma se {genero, select, f {a} other {o}} {trabalho} ainda existe.",
+        "guardado": {
+          "pessoal": "Guardado em <link>{titulo}</link>. Vai no mesmo pedido, quando {genero, select, f {a} other {o}} enviares para aprovação.",
+          "pendente": "Guardado em <link>{titulo}</link>. O vídeo está à espera de aprovação.",
+          "aprovado": "Guardado em <link>{titulo}</link>. O vídeo já está aprovado."
+        },
+        "bloqueio": {
+          "trabalhoPendente": "«{titulo}» está à espera de aprovação. Para lhe guardares um vídeo, <link>cancela primeiro o envio</link>.",
+          "videoPendente": "O vídeo de «{titulo}» está à espera de aprovação. Para o trocares, <link>cancela primeiro o pedido</link>."
+        }
+      }
     },
     "cena": {
       "fundo": "Fundo",

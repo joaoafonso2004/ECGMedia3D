@@ -5,10 +5,10 @@
  */
 
 import {
-  ALTURA_CENA, CAMARA_INICIAL, LIMITES, SEM_MOVIMENTO, estadoDaCamara, estadoDoObjeto,
+  ALTURA_CENA, CAMARA_INICIAL, CENA_INICIAL, LIMITES, SEM_MOVIMENTO, estadoDaCamara, estadoDoObjeto,
   itemDaCena, normalizarCamara, normalizarEstudio, normalizarObjeto, novoObjeto, proximoId,
 } from './cenaVideo.js';
-import { estudioDisponivel } from './estudios/lista.js';
+import { ESTUDIO_INICIAL, estudioDisponivel } from './estudios/lista.js';
 
 /* ─── Movimentos de um objeto ──────────────────────────────────── */
 // de(o, d): o é o objeto parado (os pontos partem da posição e do tamanho dele) e d a duração do vídeo
@@ -178,6 +178,12 @@ export function comCenaPronta(cena, valor, { selecao, biblioteca = [], som } = {
     }),
     objetos: [principal, ...cena.objetos.filter(o => o.id !== principal.id)],
   };
+}
+
+/** A cena com que se começa o vídeo de um trabalho: o modelo dele, no estúdio da capa */
+export function cenaDoTrabalho({ id_media_items: id, titulo, estudio }) {
+  const modelo = novoObjeto({ tipo: 'modelo', fonte: { origem: 'biblioteca', id }, nome: titulo ?? '' });
+  return comCenaPronta({ ...CENA_INICIAL, objetos: [modelo] }, estudioDisponivel(estudio) ? estudio : ESTUDIO_INICIAL);
 }
 
 /** Volta à cena livre, com o modelo que estava no estúdio */
