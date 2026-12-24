@@ -106,7 +106,6 @@
       "por": "By {autor}"
     },
     "projeto": {
-      "naoEncontrado": "Project not found",
       "autores": "Authors",
       "semDescricao": "No description.",
       "voltar": "Back to the {modulo}",
@@ -519,7 +518,14 @@
         "capaFalhou": "The cover could not be generated now. The card will try again when it comes into view.",
         "verCapa": "Cover",
         "verModelo": "Rotate the model",
-        "guardarFazerVideo": "Save and make a video"
+        "guardarFazerVideo": "Save and make a video",
+        "ouClicaModelo": "or click to choose one (up to {mb} MB; once optimised, it must be {final} MB or less)",
+        "aAliviar": "Optimising the model…",
+        "aliviado": "Optimised to open faster.",
+        "vaiOriginal": "The original file will be sent.",
+        "usarOriginal": "Use the original",
+        "usarLeve": "Use the optimised one",
+        "passaA": "becomes"
       },
       "detalhe": {
         "explicacao": {
@@ -605,7 +611,8 @@
         "texto": "Your text here",
         "gostos": "1,248 likes",
         "hora": "2 HOURS AGO"
-      }
+      },
+      "originalGrande": "File over the {mb} MB limit. Reduce the model and try again."
     },
     "biblioteca": {
       "descricao": "The approved {trabalhos} in the {modulos} of this {entidade}. They are the same ones shown on the site, on each {modulo} page.",

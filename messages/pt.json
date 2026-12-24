@@ -106,7 +106,6 @@
       "por": "Por {autor}"
     },
     "projeto": {
-      "naoEncontrado": "Projeto não encontrado",
       "autores": "Autores",
       "semDescricao": "Sem descrição.",
       "voltar": "Voltar {genero, select, f {à} other {ao}} {modulo}",
@@ -519,7 +518,14 @@
         "capaFalhou": "A capa não pôde ser gerada agora. O cartão volta a tentar quando entrar no ecrã.",
         "verCapa": "Capa",
         "verModelo": "Rodar o modelo",
-        "guardarFazerVideo": "Guardar e fazer vídeo"
+        "guardarFazerVideo": "Guardar e fazer vídeo",
+        "ouClicaModelo": "ou clica para escolher (até {mb} MB; depois de otimizado, tem de ficar com {final} MB no máximo)",
+        "aAliviar": "A otimizar o modelo…",
+        "aliviado": "Otimizado para abrir mais depressa.",
+        "vaiOriginal": "Vai seguir o ficheiro original.",
+        "usarOriginal": "Usar o original",
+        "usarLeve": "Usar o otimizado",
+        "passaA": "passa a"
       },
       "detalhe": {
         "explicacao": {
@@ -605,7 +611,8 @@
         "texto": "O teu texto aqui",
         "gostos": "1.248 gostos",
         "hora": "HÁ 2 HORAS"
-      }
+      },
+      "originalGrande": "Ficheiro acima do limite de {mb} MB. Reduz o modelo e tenta de novo."
     },
     "biblioteca": {
       "descricao": "{genero, select, f {As} other {Os}} {trabalhos} {genero, select, f {aprovadas} other {aprovados}} {generoModulo, select, f {nas} other {nos}} {modulos} {generoEntidade, select, f {desta} other {deste}} {entidade}. São {genero, select, f {as mesmas} other {os mesmos}} que aparecem no site, na página de cada {modulo}.",

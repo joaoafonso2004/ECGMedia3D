@@ -133,6 +133,9 @@ export const TIPOS_FICHEIRO = [
 /** Tamanho máximo de cada ficheiro (maquete B03) */
 export const LIMITE_MB = 50;
 
+/** O maior GLB que se aceita escolher: é aliviado no browser (lib/modeloLeve.js) e só depois conta o LIMITE_MB */
+export const LIMITE_ORIGINAL_MB = 200;
+
 /** Para o atributo accept do campo de ficheiro (de um tipo só, ou de todos) */
 export function aceites(tipo = null) {
   return TIPOS_FICHEIRO.filter(t => !tipo || t.tipo === tipo).flatMap(t => t.extensoes.map(e => `.${e}`)).join(',');
@@ -158,4 +161,16 @@ export function erroDoFicheiro(ficheiro, texto) {
   if (!ficheiro.size) return texto('vazio');
   if (ficheiro.size > LIMITE_MB * 1024 * 1024) return texto('grandeReduz', { mb: LIMITE_MB, tipo });
   return '';
+}
+
+/**
+ * O que impede a escolha de um modelo que ainda vai ser aliviado: como erroDoFicheiro, mas até
+ * LIMITE_ORIGINAL_MB. Os outros tipos seguem a regra normal.
+ */
+export function erroDoOriginal(ficheiro, texto) {
+  const mb = 1024 * 1024;
+  if (ficheiro && tipoDoFicheiro(ficheiro.name) === 'modelo3d' && ficheiro.size > LIMITE_MB * mb) {
+    return ficheiro.size > LIMITE_ORIGINAL_MB * mb ? texto('originalGrande', { mb: LIMITE_ORIGINAL_MB }) : '';
+  }
+  return erroDoFicheiro(ficheiro, texto);
 }

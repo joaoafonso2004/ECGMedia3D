@@ -11,10 +11,11 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { minuscula } from '@/lib/terminologia';
 import { anoSemestre } from '@/lib/rotulos';
 import {
-  acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, erroDoFicheiro, aceites, TIPOS_FICHEIRO, LIMITE_MB, MAX_TITULO, MAX_DESCRICAO,
+  acoesDoTrabalho, estadoAoEnviar, tipoDoFicheiro, erroDoFicheiro, erroDoOriginal, aceites, TIPOS_FICHEIRO, LIMITE_MB, LIMITE_ORIGINAL_MB, MAX_TITULO, MAX_DESCRICAO,
 } from '@/lib/trabalhos';
 import { acoesDoVideo, linkFazerVideo, situacaoDoVideo } from '@/lib/videoDoTrabalho';
 import { enviarFicheiro, apagarFicheiro, EnvioCancelado } from '@/lib/envio';
+import { pedirModeloLeve } from '@/lib/pedirModeloLeve';
 import { Campo, inputCls } from '@/components/tipos/ui';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
 import { ESTUDIOS, ESTUDIO_INICIAL, estudioDisponivel, textosDoPost } from '@/lib/estudios/lista';
@@ -62,7 +63,7 @@ function ZonaFicheiro({ id, tipo, desligada, onEscolher }) {
                   ${porCima ? 'border-acao bg-acao/5' : 'border-linha-2 hover:border-acao/50'}`}
     >
       <span className="text-sm font-semibold text-tinta">{texto('arrasta', { tipo })}</span>
-      <span className="mt-1 text-xs text-cinza">{texto('ouClica', { mb: LIMITE_MB })}</span>
+      <span className="mt-1 text-xs text-cinza">{tipo === 'modelo3d' ? texto('ouClicaModelo', { mb: LIMITE_ORIGINAL_MB, final: LIMITE_MB }) : texto('ouClica', { mb: LIMITE_MB })}</span>
       <input
         id={id}
         type="file"
@@ -75,8 +76,13 @@ function ZonaFicheiro({ id, tipo, desligada, onEscolher }) {
   );
 }
 
-/** O ficheiro escolhido: nome e tamanho, o progresso do envio, ou porque foi recusado */
-function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
+/**
+ * O ficheiro escolhido: nome e tamanho, o progresso do envio, ou porque foi recusado.
+ *   original: o modelo como a pessoa o escolheu, se o que vai seguir for a versão mais leve
+ *   aAliviar: a versão mais leve ainda está a ser feita
+ *   onTrocar: passar da versão mais leve para o original, ou voltar (null se não der)
+ */
+function LinhaFicheiro({ ficheiro, original, aAliviar, usaOriginal, erro, progresso, onTrocar, onTirar }) {
   const texto = useTranslations('painel.trabalhos.form');
   const tamanho = useTamanho();
   const aEnviar = progresso != null;
@@ -85,7 +91,9 @@ function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
     <div className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm ${erro ? 'border-ecgm-r/40 bg-ecgm-r/5' : 'border-linha bg-papel'}`}>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="truncate font-medium text-tinta">{ficheiro.name} · {tamanho(ficheiro.size)}</p>
+          <p className="truncate font-medium text-tinta">{ficheiro.name} · {original && !usaOriginal
+            ? <>{tamanho(original.size)} <span aria-hidden>→</span><span className="sr-only">{texto('passaA')}</span> {tamanho(ficheiro.size)}</>
+            : tamanho(ficheiro.size)}</p>
           {aEnviar && <span className="shrink-0 text-xs tabular-nums text-cinza">{pct} %</span>}
         </div>
         {aEnviar && (
@@ -99,6 +107,17 @@ function LinhaFicheiro({ ficheiro, erro, progresso, onTirar }) {
           >
             <div className="h-full rounded-full bg-acao transition-[width] duration-200" style={{ width: `${pct}%` }} />
           </div>
+        )}
+        {aAliviar && <p role="status" className="mt-0.5 animate-pulse text-xs text-cinza">{texto('aAliviar')}</p>}
+        {original && !aEnviar && (
+          <p className="mt-0.5 text-xs text-cinza">
+            {texto(usaOriginal ? 'vaiOriginal' : 'aliviado')}
+            {onTrocar && (
+              <button type="button" onClick={onTrocar} className="ml-2 font-medium text-acao underline underline-offset-2">
+                {texto(usaOriginal ? 'usarLeve' : 'usarOriginal')}
+              </button>
+            )}
+          </p>
         )}
         {erro && <p className="mt-0.5 text-xs text-ecgm-r">{erro}</p>}
       </div>
@@ -202,7 +221,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
   const ids = useId();
   const [titulo, setTitulo] = useState(item?.titulo ?? '');
   const [tipo, setTipo] = useState(TIPOS_FICHEIRO.some(x => x.tipo === item?.tipo) ? item.tipo : 'modelo3d');
-  const [escolhido, setEscolhido] = useState(null); // { ficheiro, erro, url (para a pré-visualização) }
+  const [escolhido, setEscolhido] = useState(null); // { ficheiro, erro, url (para a pré-visualização), aAliviar, original, leve }
   const [modulo, setModulo] = useState(modulosEnvio.length === 1 ? String(modulosEnvio[0].id_modulo) : '');
   const [descricao, setDescricao] = useState(item?.descricao ?? '');
   const [aGuardar, setAGuardar] = useState(null); // o botão carregado: 'pessoal', 'video', 'enviar' ou 'guardar'
@@ -215,27 +234,52 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
   // Fechar o formulário a meio do envio cancela-o
   useEffect(() => () => controlo.current?.abort(), []);
 
+  // A versão mais leve que se está a fazer deixa de interessar se se escolher outro ficheiro ou fechar
+  const alivio = useRef(null);
+  useEffect(() => () => alivio.current?.abort(), []);
+
   // O endereço local da pré-visualização é libertado quando muda ou o formulário fecha
   const urlLocal = escolhido?.url;
   useEffect(() => () => { if (urlLocal) URL.revokeObjectURL(urlLocal); }, [urlLocal]);
 
-  function escolher(f) {
+  /** O ficheiro que vai seguir (e se pré-visualiza), com o que se sabe dele */
+  function usar(f, resto = {}) {
+    const problema = erroDoFicheiro(f, textoFicheiro);
+    setEscolhido({ ficheiro: f, erro: problema, url: problema ? null : URL.createObjectURL(f), ...resto });
+  }
+
+  async function escolher(f) {
     setErro('');
+    alivio.current?.abort();
     if (!f) { setEscolhido(null); return; }
     const doFicheiro = tipoDoFicheiro(f.name);
     if (doFicheiro) setTipo(doFicheiro); // largar um vídeo com "Modelo 3D" escolhido muda o tipo
-    const problema = erroDoFicheiro(f, textoFicheiro);
-    setEscolhido({ ficheiro: f, erro: problema, url: problema ? null : URL.createObjectURL(f) });
+    const problema = erroDoOriginal(f, textoFicheiro);
+    if (problema || doFicheiro !== 'modelo3d') { usar(f, problema ? { erro: problema, url: null } : {}); return; }
+
+    // A capa e a pré-visualização esperam pela versão mais leve: é essa que se vai publicar
+    const pedido = new AbortController();
+    alivio.current = pedido;
+    setEscolhido({ ficheiro: f, erro: '', url: null, aAliviar: true });
+    const leve = await pedirModeloLeve(f, { sinal: pedido.signal });
+    if (pedido.signal.aborted) return;
+    usar(leve ?? f, leve ? { original: f, leve } : {});
+  }
+
+  /** Entre a versão mais leve e o original, se o original couber no limite */
+  function trocarVersao() {
+    const { original, leve, ficheiro: atual } = escolhido;
+    usar(atual === leve ? original : leve, { original, leve });
   }
 
   function mudarTipo(novoTipo) {
     setTipo(novoTipo);
-    if (escolhido && tipoDoFicheiro(escolhido.ficheiro.name) !== novoTipo) setEscolhido(null);
+    if (escolhido && tipoDoFicheiro(escolhido.ficheiro.name) !== novoTipo) { alivio.current?.abort(); setEscolhido(null); }
   }
 
-  const ficheiro = escolhido && !escolhido.erro ? escolhido.ficheiro : null;
+  const ficheiro = escolhido && !escolhido.erro && !escolhido.aAliviar ? escolhido.ficheiro : null;
   // O modelo da capa: o ficheiro novo, ou o que já estava (sem capa, ou noutro estúdio)
-  const modeloNovo = Boolean(ficheiro) && tipo === 'modelo3d';
+  const modeloNovo = Boolean(escolhido && !escolhido.erro) && tipo === 'modelo3d';
   const modeloAntigo = !escolhido && item?.tipo === 'modelo3d' && item.url;
   const comCapa = !semCapa && (modeloNovo || modeloAntigo);
   const capaGuardada = modeloAntigo && item.capa_url && item.estudio === estudio ? item.capa_url : null;
@@ -244,8 +288,8 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
   const publica = modulo
     ? estadoAoEnviar(modulo, idsPublicar) === 'aprovado'
     : modulosEnvio.length > 0 && modulosEnvio.every(m => estadoAoEnviar(m.id_modulo, idsPublicar) === 'aprovado');
-  const pronto = titulo.trim() && (item || ficheiro) && !escolhido?.erro && !aGuardar && !capa?.aTirar;
-  const previa = escolhido?.url ? { url: escolhido.url, tipo, titulo } : item;
+  const pronto = titulo.trim() && (item || ficheiro) && !escolhido?.erro && !escolhido?.aAliviar && !aGuardar && !capa?.aTirar;
+  const previa = escolhido?.url ? { url: escolhido.url, tipo, titulo } : escolhido?.aAliviar ? null : item;
 
   function tirarFicheiro() {
     if (progresso != null) controlo.current?.abort();
@@ -295,7 +339,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
   return (
     <form
       onSubmit={e => { e.preventDefault(); guardar(!item && Boolean(modulo)); }}
-      className="grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]"
+      className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]"
     >
       <div className="space-y-5">
         <Campo rotulo={texto('titulo')} htmlFor={`${ids}-titulo`}>
@@ -334,7 +378,16 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
           <p className="text-xs font-medium text-cinza">{item ? texto('trocarFicheiro') : texto('ficheiro')}</p>
           <ZonaFicheiro id={`${ids}-ficheiro`} tipo={tipo} desligada={Boolean(aGuardar)} onEscolher={escolher} />
           {escolhido && (
-            <LinhaFicheiro ficheiro={escolhido.ficheiro} erro={escolhido.erro} progresso={progresso} onTirar={tirarFicheiro} />
+            <LinhaFicheiro
+              ficheiro={escolhido.ficheiro}
+              original={escolhido.original}
+              aAliviar={escolhido.aAliviar}
+              usaOriginal={Boolean(escolhido.original) && escolhido.ficheiro === escolhido.original}
+              erro={escolhido.erro}
+              progresso={progresso}
+              onTrocar={!aGuardar && escolhido.original && !erroDoFicheiro(escolhido.original, textoFicheiro) ? trocarVersao : null}
+              onTirar={tirarFicheiro}
+            />
           )}
         </div>
 
@@ -398,7 +451,7 @@ export function FormTrabalho({ item = null, termos: t, agrup, modulosEnvio, idsP
           <Previsualizacao item={previa} />
         ) : (
           <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border border-dashed border-linha-2 bg-mosaico px-6 text-center text-sm text-cinza">
-            {texto('escolheFicheiro')}
+            {texto(escolhido?.aAliviar ? 'aAliviar' : 'escolheFicheiro')}
           </div>
         )}
         {/* O tipo da pré-visualização, e não o botão escolhido: ao editar, o ficheiro antigo fica até se escolher outro */}
