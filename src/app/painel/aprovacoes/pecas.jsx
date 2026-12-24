@@ -9,18 +9,49 @@ import { anoSemestre } from '@/lib/rotulos';
 import { MAX_TITULO, MAX_DESCRICAO, textoCorrigido } from '@/lib/trabalhos';
 import { Estado, Previsualizacao, useData } from '@/components/painel/Trabalho';
 
-/** O detalhe de um trabalho, com as decisões */
-export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMigracao, onAprovar, onRejeitar, onRetirar, onGuardarTexto }) {
+/** A capa e o vídeo que vão no pedido, por baixo do modelo */
+function Acompanhantes({ capa, video }) {
+  const texto = useTranslations('painel.aprovacoes.video');
+  if (!capa && !video) return null;
+  return (
+    <div className={`grid gap-3 ${capa && video ? 'sm:grid-cols-2' : ''}`}>
+      {capa && (
+        <figure>
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagem do armazenamento */}
+          <img src={capa} alt="" className="aspect-video w-full rounded-lg border border-linha bg-mosaico object-cover" />
+          <figcaption className="mt-1 text-xs text-cinza">{texto('capa')}</figcaption>
+        </figure>
+      )}
+      {video && (
+        <figure>
+          <video key={video.url} src={`${video.url}#t=0.001`} preload="metadata" controls playsInline aria-label={texto('titulo')}
+            className="aspect-video w-full rounded-lg border border-linha bg-mosaico object-contain" />
+          <figcaption className="mt-1 text-xs text-cinza">{texto('titulo')}</figcaption>
+        </figure>
+      )}
+    </div>
+  );
+}
+
+/**
+ * O detalhe de um pedido, com as decisões.
+ *   video: o vídeo que vai neste pedido (videoDoPedido), ou null
+ * Com item.soVideo, decide-se só o vídeo de um trabalho já público.
+ */
+export function Detalhe({
+  item, video, termos: t, agrup, modulo, numero, aTratar, semMigracao, onAprovar, onRejeitar, onRejeitarVideo, onRetirar, onGuardarTexto,
+}) {
   const texto = useTranslations('painel.aprovacoes');
   const doTrabalho = useTranslations('painel.trabalho');
   const geral = useTranslations('painel.geral');
   const comum = useTranslations('comum');
   const data = useData();
-  const [rejeitar, setRejeitar] = useState(false);
+  const doVideo = useTranslations('painel.aprovacoes.video');
+  const [rejeitar, setRejeitar] = useState(null); // 'tudo', ou 'video' (só o vídeo deste pedido)
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
   // Corrigir o texto: quem aprova pode mudar o título e a descrição antes de decidir (e depois de aprovar)
-  const podeCorrigir = item.status === 'pendente' || item.status === 'aprovado';
+  const podeCorrigir = !item.soVideo && (item.status === 'pendente' || item.status === 'aprovado');
   const [corrigir, setCorrigir] = useState(false);
   const [titulo, setTitulo] = useState(item.titulo ?? '');
   const [descricao, setDescricao] = useState(item.descricao ?? '');
@@ -48,14 +79,21 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
     if (await onGuardarTexto(item, mudanca)) setCorrigir(false);
   }
 
-  function confirmarRejeicao() {
+  async function confirmarRejeicao() {
     if (!semMigracao && !motivo.trim()) { setErro(texto('motivoEmFalta')); return; }
-    onRejeitar(item, motivo.trim());
+    if (rejeitar !== 'video') { onRejeitar(item, motivo.trim()); return; }
+    if (await onRejeitarVideo(item, motivo.trim())) fecharRejeicao();
+  }
+  function fecharRejeicao() {
+    setRejeitar(null);
+    setMotivo('');
+    setErro('');
   }
 
   return (
     <div className="space-y-4">
-      <Previsualizacao item={item} />
+      <Previsualizacao item={item.soVideo ? item.video : item} />
+      {!item.soVideo && <Acompanhantes capa={item.capa_url} video={video} />}
 
       {corrigir ? (
         <div className="space-y-3 rounded-xl border border-dashed border-linha-2 p-4">
@@ -98,11 +136,18 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
       ) : (
         <div>
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-xl font-semibold text-tinta">{item.titulo || comum('semTitulo')}</h2>
-            <Estado estado={item.status} t={t.trabalho} />
+            <h2 className="text-xl font-semibold text-tinta">
+              {item.soVideo ? doVideo('de', { titulo: item.titulo || comum('semTitulo') }) : item.titulo || comum('semTitulo')}
+            </h2>
+            <Estado estado={item.status} t={item.soVideo ? { genero: 'm' } : t.trabalho} />
           </div>
           <p className="mt-1 text-sm text-cinza">{meta}</p>
-          {item.descricao && <p className="mt-3 whitespace-pre-line text-sm text-tinta-2">{item.descricao}</p>}
+          {item.soVideo && item.status === 'pendente' && (
+            <p className="mt-3 text-sm text-tinta-2">
+              {doVideo('soVideo', { trabalho: minuscula(t.trabalho.singular), genero: t.trabalho.genero })}
+            </p>
+          )}
+          {!item.soVideo && item.descricao && <p className="mt-3 whitespace-pre-line text-sm text-tinta-2">{item.descricao}</p>}
           {podeCorrigir && !rejeitar && (
             <button type="button" onClick={abrirCorrecao} disabled={aTratar} className="mt-2 text-sm text-acao hover:underline disabled:opacity-50">
               ✎ {texto('corrigirTexto')}
@@ -123,9 +168,14 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
           <button type="button" onClick={() => onAprovar(item)} disabled={aTratar} className="botao-acao h-12 disabled:opacity-50">
             ✓ {texto('aprovar')}
           </button>
-          <button type="button" onClick={() => setRejeitar(true)} disabled={aTratar} className="botao h-12 disabled:opacity-50">
+          <button type="button" onClick={() => setRejeitar('tudo')} disabled={aTratar} className="botao h-12 disabled:opacity-50">
             ✕ {texto('rejeitar')}
           </button>
+          {video && !item.soVideo && (
+            <button type="button" onClick={() => setRejeitar('video')} disabled={aTratar} className="col-span-2 text-sm text-cinza hover:text-ecgm-r disabled:opacity-50">
+              {doVideo('rejeitarSo')}
+            </button>
+          )}
         </div>
       )}
 
@@ -134,6 +184,9 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
           <label htmlFor={`motivo-${item.id_media_items}`} className="block text-sm font-medium text-tinta">
             {semMigracao ? texto('motivoOpcional') : texto('motivoObrigatorio')}
           </label>
+          {rejeitar === 'video' && (
+            <p className="mt-1 text-sm text-cinza">{doVideo('rejeitarSoTexto', { trabalho: minuscula(t.trabalho.singular), genero: t.trabalho.genero })}</p>
+          )}
           <textarea
             id={`motivo-${item.id_media_items}`}
             autoFocus
@@ -157,7 +210,7 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
             >
               {texto('confirmarRejeicao')}
             </button>
-            <button type="button" onClick={() => { setRejeitar(false); setMotivo(''); setErro(''); }} className="text-sm text-cinza hover:text-tinta">
+            <button type="button" onClick={fecharRejeicao} className="text-sm text-cinza hover:text-tinta">
               {geral('cancelar')}
             </button>
           </div>
@@ -165,9 +218,16 @@ export function Detalhe({ item, termos: t, agrup, modulo, numero, aTratar, semMi
       )}
 
       {item.status === 'aprovado' && !corrigir && (
-        <button type="button" onClick={() => onRetirar(item)} disabled={aTratar} className="botao hover:!border-ecgm-r hover:text-ecgm-r disabled:opacity-50">
-          {doTrabalho('retirarTitulo', { biblioteca: minuscula(t.biblioteca.singular), genero: t.biblioteca.genero })}
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={() => onRetirar(item)} disabled={aTratar} className="botao hover:!border-ecgm-r hover:text-ecgm-r disabled:opacity-50">
+            {doTrabalho('retirarTitulo', { biblioteca: minuscula(t.biblioteca.singular), genero: t.biblioteca.genero })}
+          </button>
+          {video && (
+            <button type="button" onClick={() => onRetirar(item, true)} disabled={aTratar} className="botao hover:!border-ecgm-r hover:text-ecgm-r disabled:opacity-50">
+              {doVideo('retirar')}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

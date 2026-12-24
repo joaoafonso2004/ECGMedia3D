@@ -8,9 +8,26 @@ import { useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula } from '@/lib/terminologia';
 import { ondeVale } from '@/lib/painel';
+import { contarPedidos, semColunasDoVideo } from '@/lib/videoDoTrabalho';
 import { usePainel } from './PainelContexto';
 
 const contagem = consulta => consulta.then(r => r.count ?? 0);
+
+/** Os pedidos à espera: um trabalho e o vídeo que foi com ele são um só */
+async function contarPendentes(sb, filtro) {
+  const consulta = colunas => filtro(sb.from('media_items').select(colunas).eq('status', 'pendente'));
+  let r = await consulta('id_media_items, id_trabalho');
+  if (semColunasDoVideo(r.error)) r = await consulta('id_media_items');
+  return contarPedidos(r.data ?? []);
+}
+
+/** Os trabalhos aprovados, sem contar os vídeos à parte (sem a migração do vídeo, não há nada a descontar) */
+async function contarAprovados(sb, idsModulos) {
+  if (!idsModulos.length) return 0;
+  const consulta = () => sb.from('media_items').select('*', { count: 'exact', head: true }).in('id_modulo', idsModulos).eq('status', 'aprovado');
+  const r = await consulta().is('id_trabalho', null);
+  return (r.error ? await consulta() : r).count ?? 0;
+}
 
 /** Os números da entidade e o que espera pela pessoa (sem mexer no estado) */
 async function buscarNumeros({ idEntidade, idUtilizador, aprova, submete }) {
@@ -21,17 +38,12 @@ async function buscarNumeros({ idEntidade, idUtilizador, aprova, submete }) {
     ? await sb.from('modulo').select('id_modulo').in('id_programa', idsProgramas)
     : { data: [] };
   const idsModulos = (modulos ?? []).map(m => m.id_modulo);
-  const contar = (tabela, filtros) => idsModulos.length
-    ? contagem(filtros(sb.from(tabela).select('*', { count: 'exact', head: true }).in('id_modulo', idsModulos)))
-    : Promise.resolve(0);
 
   const [projetos, aprovados, porAprovar, meusPendentes] = await Promise.all([
-    contar('projetos', q => q),
-    contar('media_items', q => q.eq('status', 'aprovado')),
-    aprova ? contar('media_items', q => q.eq('status', 'pendente')) : Promise.resolve(null),
-    submete
-      ? contagem(sb.from('media_items').select('*', { count: 'exact', head: true }).eq('id_autor', idUtilizador).eq('status', 'pendente'))
-      : Promise.resolve(null),
+    idsModulos.length ? contagem(sb.from('projetos').select('*', { count: 'exact', head: true }).in('id_modulo', idsModulos)) : 0,
+    contarAprovados(sb, idsModulos),
+    !aprova ? null : idsModulos.length ? contarPendentes(sb, q => q.in('id_modulo', idsModulos)) : 0,
+    submete ? contarPendentes(sb, q => q.eq('id_autor', idUtilizador)) : null,
   ]);
   return { programas: idsProgramas.length, modulos: idsModulos.length, projetos, aprovados, porAprovar, meusPendentes };
 }

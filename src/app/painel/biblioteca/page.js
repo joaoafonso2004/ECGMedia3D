@@ -22,6 +22,8 @@ import { tipoMedia } from '@/lib/media';
 import { Modal } from '@/components/tipos/ui';
 import { Capa, Previsualizacao, useData } from '@/components/painel/Trabalho';
 import { juntarCapas } from '@/lib/capas';
+import { consultarComVideos } from '@/lib/videoDoTrabalho';
+import VideoDoCartao, { useVideoDoCartao } from '@/components/VideoDoCartao';
 import { usePainel } from '../PainelContexto';
 
 const POR_PAGINA = 12;
@@ -40,10 +42,11 @@ async function buscar(idEntidade) {
   const ids = (modulos ?? []).map(m => m.id_modulo);
   if (ids.length === 0) return { programas: programas ?? [], modulos: [], itens: [] };
 
-  const { data: itens, error } = await sb.from('media_items')
-    .select('id_media_items, titulo, tipo, url, id_modulo, id_autor, created_at, autor:id_autor (nome)')
+  const { data: itens, error } = await consultarComVideos(colunas => sb.from('media_items')
+    .select(colunas)
     .in('id_modulo', ids).eq('status', 'aprovado')
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false }),
+  'id_media_items, titulo, tipo, url, id_modulo, id_autor, created_at, autor:id_autor (nome)');
   if (error) return { erro: error.message };
   return { programas: programas ?? [], modulos: modulos ?? [], itens: (await juntarCapas(sb, itens)).itens };
 }
@@ -57,6 +60,37 @@ function Iniciais({ nome }) {
     <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-acao/10 text-[11px] font-semibold text-acao">
       {iniciais}
     </span>
+  );
+}
+
+/** O cartão de um trabalho; se tiver vídeo, toca ao passar o rato */
+function Cartao({ item, meta, autor, etiqueta, onAbrir }) {
+  const comum = useTranslations('comum');
+  const { aTocar, eventos } = useVideoDoCartao(item.video);
+  return (
+    <button
+      type="button"
+      onClick={onAbrir}
+      {...eventos}
+      className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-linha bg-superficie text-left transition hover:border-linha-2 hover:shadow-md"
+    >
+      <span className="relative block aspect-video w-full overflow-hidden border-b border-linha bg-mosaico">
+        <Capa item={item} />
+        {aTocar && <VideoDoCartao key={aTocar} url={aTocar} />}
+        <span className="absolute right-2 top-2 rounded-md bg-superficie/90 px-2 py-0.5 text-[11px] font-medium text-tinta-2">
+          {[tipoMedia(item), item.video && 'video'].filter(Boolean).map(tipo => comum(`tipos.${tipo}`)).join(' + ')}
+        </span>
+      </span>
+      <span className="flex flex-1 flex-col gap-1 p-4">
+        <span className="truncate font-semibold text-tinta">{item.titulo || comum('semTitulo')}</span>
+        <span className="truncate text-sm text-cinza">{meta}</span>
+        <span className="mt-2 flex items-center gap-2 border-t border-linha pt-3">
+          <Iniciais nome={item.autor?.nome} />
+          <span className="min-w-0 truncate text-sm text-tinta-2">{autor}</span>
+          {etiqueta && <span className="ml-auto shrink-0 rounded-full bg-acao/10 px-2 py-0.5 text-[11px] font-semibold text-acao">{etiqueta}</span>}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -213,29 +247,13 @@ export default function PainelBiblioteca() {
                 const meu = item.id_autor && item.id_autor === p.utilizador?.id;
                 return (
                   <li key={item.id_media_items}>
-                    <button
-                      type="button"
-                      onClick={() => setAberto(item.id_media_items)}
-                      className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-linha bg-superficie text-left transition hover:border-linha-2 hover:shadow-md"
-                    >
-                      <span className="relative block aspect-video w-full overflow-hidden border-b border-linha bg-mosaico">
-                        <Capa item={item} />
-                        <span className="absolute right-2 top-2 rounded-md bg-superficie/90 px-2 py-0.5 text-[11px] font-medium text-tinta-2">
-                          {comum(`tipos.${tipoMedia(item)}`)}
-                        </span>
-                      </span>
-                      <span className="flex flex-1 flex-col gap-1 p-4">
-                        <span className="truncate font-semibold text-tinta">{item.titulo || comum('semTitulo')}</span>
-                        <span className="truncate text-sm text-cinza">
-                          {[moduloDe(item.id_modulo)?.nome, data(item.created_at)].filter(Boolean).join(' · ')}
-                        </span>
-                        <span className="mt-2 flex items-center gap-2 border-t border-linha pt-3">
-                          <Iniciais nome={item.autor?.nome} />
-                          <span className="min-w-0 truncate text-sm text-tinta-2">{autorDe(item)}</span>
-                          {meu && <span className="ml-auto shrink-0 rounded-full bg-acao/10 px-2 py-0.5 text-[11px] font-semibold text-acao">{texto('teu', { genero })}</span>}
-                        </span>
-                      </span>
-                    </button>
+                    <Cartao
+                      item={item}
+                      meta={[moduloDe(item.id_modulo)?.nome, data(item.created_at)].filter(Boolean).join(' · ')}
+                      autor={autorDe(item)}
+                      etiqueta={meu && texto('teu', { genero })}
+                      onAbrir={() => setAberto(item.id_media_items)}
+                    />
                   </li>
                 );
               })}
@@ -255,6 +273,7 @@ export default function PainelBiblioteca() {
         <Modal titulo={t.trabalho.singular} onClose={() => setAberto(null)} largura="max-w-2xl">
           <div className="space-y-4">
             <Previsualizacao item={selecionado} />
+            {selecionado.video && <Previsualizacao item={selecionado.video} />}
             <div>
               <h2 className="text-xl font-semibold text-tinta">{selecionado.titulo || comum('semTitulo')}</h2>
               <p className="mt-1 flex items-center gap-2 text-sm text-tinta-2">

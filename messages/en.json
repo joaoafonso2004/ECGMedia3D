@@ -122,7 +122,9 @@
       "seguinte": "Next",
       "submetidoPor": "Submitted by {autor}",
       "dicaSetas": "Use the arrows to switch",
-      "dicaDeslizar": "Swipe sideways to switch"
+      "dicaDeslizar": "Swipe sideways to switch",
+      "comVideo": "Video",
+      "oQueVer": "What to view"
     },
     "visualizador": {
       "aCarregar": "Loading 3D model…",
@@ -391,7 +393,21 @@
       "campoDescricao": "Description",
       "guardarTexto": "Save the text",
       "textoGuardado": "The text of “{titulo}” was saved.",
-      "tituloEmFalta": "Write a title."
+      "tituloEmFalta": "Write a title.",
+      "video": {
+        "titulo": "Video",
+        "capa": "Cover",
+        "com": "With video",
+        "de": "Video of “{titulo}”",
+        "soVideo": "The {trabalho} is already published and this decision does not change it. Here you only decide the video.",
+        "rejeitarSo": "Reject only the video",
+        "rejeitarSoTexto": "The video leaves the request and the {trabalho} is still waiting for your decision.",
+        "aprovado": "The video of “{titulo}” was approved. {autor} has been notified.",
+        "rejeitado": "The video of “{titulo}” was rejected. {autor} will receive the reason.",
+        "retirar": "Remove only the video",
+        "retirarTexto": "The video of “{titulo}” will no longer be public, and the {trabalho} stays published with its cover. The author gets a notification.",
+        "retirado": "The video of “{titulo}” is no longer public."
+      }
     },
     "trabalhos": {
       "descricao": "Only the approved ones appear on the site. Only you can see the personal ones.",
@@ -606,23 +622,23 @@
         "umAutor": "Someone",
         "submissao_pendente": {
           "titulo": "New approval request",
-          "mensagem": "{autor} submitted \"{trabalho}\"{comModulo, select, sim { in {modulo}} other {}}."
+          "mensagem": "{autor} submitted {comVideo, select, sim {the video of } other {}}\"{trabalho}\"{comModulo, select, sim { in {modulo}} other {}}."
         },
         "sem_gestor": {
           "titulo": "Approval request with no one to review it",
-          "mensagem": "{autor} submitted \"{trabalho}\"{comModulo, select, sim { in {modulo}} other {}}, but no one approves work in this module yet."
+          "mensagem": "{autor} submitted {comVideo, select, sim {the video of } other {}}\"{trabalho}\"{comModulo, select, sim { in {modulo}} other {}}, but no one approves work in this module yet."
         },
         "conteudo_aprovado": {
           "titulo": "Content approved",
-          "mensagem": "\"{trabalho}\" was approved{comModulo, select, sim { in {modulo}} other {}} and is now visible in the gallery."
+          "mensagem": "{comVideo, select, sim {The video of } other {}}\"{trabalho}\" was approved{comModulo, select, sim { in {modulo}} other {}} and is now visible in the gallery."
         },
         "conteudo_rejeitado": {
           "titulo": "Content not approved",
-          "mensagem": "\"{trabalho}\" was not approved{comModulo, select, sim { in {modulo}} other {}}{comMotivo, select, sim {. Reason: {motivo}} other {}}. You can revise it and submit it again."
+          "mensagem": "{comVideo, select, sim {The video of } other {}}\"{trabalho}\" was not approved{comModulo, select, sim { in {modulo}} other {}}{comMotivo, select, sim {. Reason: {motivo}} other {}}. {comVideo, select, sim {You can make the video again} other {You can revise it}} and submit it again."
         },
         "conteudo_removido": {
           "titulo": "Content removed from the gallery",
-          "mensagem": "\"{trabalho}\" was removed from the gallery{comModulo, select, sim { of {modulo}} other {}} and is back in your library."
+          "mensagem": "{comVideo, select, sim {The video of } other {}}\"{trabalho}\" was removed from the gallery{comModulo, select, sim { of {modulo}} other {}} and is back in your library."
         }
       }
     },

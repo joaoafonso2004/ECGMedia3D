@@ -28,6 +28,46 @@ export function juntarVideos(itens = []) {
 }
 
 /**
+ * Uma consulta de trabalhos, cada um já com o seu vídeo. Sem a migração, a
+ * consulta repete-se sem as colunas do vídeo.
+ *   consulta: colunas => pedido ao Supabase
+ */
+export async function consultarComVideos(consulta, colunas) {
+  let r = await consulta(`${colunas}, ${COLUNAS_VIDEO}`);
+  if (semColunasDoVideo(r.error)) r = await consulta(colunas);
+  return { data: juntarVideos(r.data ?? []), error: r.error };
+}
+
+/**
+ * Os pedidos de aprovação de uma lista de trabalhos já com os vídeos. Um
+ * trabalho e o vídeo que foi com ele são um só pedido. O vídeo de um trabalho
+ * já público é um pedido à parte: { ...trabalho, soVideo: true }, com o
+ * estado, a data e o motivo do vídeo.
+ */
+export function pedidosDeAprovacao(trabalhos = []) {
+  return trabalhos.flatMap(item => {
+    const { video } = item;
+    if (item.status !== 'aprovado' || !['pendente', 'rejeitado'].includes(video?.status)) return [item];
+    const { status, created_at, motivo_rejeicao, decidido_em } = video;
+    return [item, { ...item, soVideo: true, status, created_at, motivo_rejeicao, decidido_em }];
+  });
+}
+
+/** O que distingue um pedido na lista (o trabalho e o seu vídeo podem lá estar os dois) */
+export const chaveDoPedido = item => (item.soVideo ? item.video : item).id_media_items;
+
+/** O vídeo que se decide, ou se vê, com este pedido; null se não houver ou se tiver ficado de fora */
+export const videoDoPedido = item =>
+  (item.video && (item.soVideo || ['pendente', 'aprovado'].includes(item.video.status)) && item.video.status === item.status
+    ? item.video : null);
+
+/** Quantos pedidos são estas linhas (de media_items, com id_trabalho): o vídeo que vai com o trabalho não conta */
+export function contarPedidos(linhas = []) {
+  const ids = new Set(linhas.map(l => l.id_media_items));
+  return linhas.filter(l => l.id_trabalho == null || !ids.has(l.id_trabalho)).length;
+}
+
+/**
  * O que impede o autor de juntar ou trocar o vídeo agora: 'trabalhoPendente'
  * ou 'videoPendente' (tem de cancelar primeiro o pedido); null se puder.
  */

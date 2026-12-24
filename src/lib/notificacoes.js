@@ -62,6 +62,7 @@ export function textoDaNotificacao(n, texto, semTitulo) {
   return {
     titulo: texto(`textos.${tipo}.titulo`),
     mensagem: texto(`textos.${tipo}.mensagem`, {
+      comVideo: d.video ? 'sim' : 'nao', // o aviso é só sobre o vídeo do trabalho
       autor: d.autor ?? texto('textos.umAutor'),
       trabalho: d.trabalho ?? semTitulo,
       modulo: d.modulo ?? '', comModulo: d.modulo ? 'sim' : 'nao',

@@ -122,7 +122,9 @@
       "seguinte": "Seguinte",
       "submetidoPor": "Submetido por {autor}",
       "dicaSetas": "Use as setas para mudar",
-      "dicaDeslizar": "Deslize para o lado para mudar"
+      "dicaDeslizar": "Deslize para o lado para mudar",
+      "comVideo": "Vídeo",
+      "oQueVer": "O que ver"
     },
     "visualizador": {
       "aCarregar": "A carregar modelo 3D…",
@@ -391,7 +393,21 @@
       "campoDescricao": "Descrição",
       "guardarTexto": "Guardar o texto",
       "textoGuardado": "O texto de «{titulo}» foi guardado.",
-      "tituloEmFalta": "Escreve um título."
+      "tituloEmFalta": "Escreve um título.",
+      "video": {
+        "titulo": "Vídeo",
+        "capa": "Capa",
+        "com": "Com vídeo",
+        "de": "Vídeo de «{titulo}»",
+        "soVideo": "{genero, select, f {A} other {O}} {trabalho} já está {genero, select, f {publicada} other {publicado}} e não muda com esta decisão. Aqui decides só o vídeo.",
+        "rejeitarSo": "Rejeitar só o vídeo",
+        "rejeitarSoTexto": "O vídeo sai do pedido e {genero, select, f {a} other {o}} {trabalho} continua à espera da tua decisão.",
+        "aprovado": "O vídeo de «{titulo}» foi aprovado. {autor} já foi avisado.",
+        "rejeitado": "O vídeo de «{titulo}» foi rejeitado. {autor} recebe o motivo.",
+        "retirar": "Retirar só o vídeo",
+        "retirarTexto": "O vídeo de «{titulo}» deixa de ser público e {genero, select, f {a} other {o}} {trabalho} continua {genero, select, f {publicada} other {publicado}} com a capa. O autor recebe uma notificação.",
+        "retirado": "O vídeo de «{titulo}» deixou de ser público."
+      }
     },
     "trabalhos": {
       "descricao": "Só {genero, select, f {as aprovadas} other {os aprovados}} aparecem no site. {genero, select, f {As pessoais} other {Os pessoais}} só tu vês.",
@@ -606,23 +622,23 @@
         "umAutor": "Alguém",
         "submissao_pendente": {
           "titulo": "Novo pedido de aprovação",
-          "mensagem": "{autor} submeteu \"{trabalho}\"{comModulo, select, sim { em {modulo}} other {}}."
+          "mensagem": "{autor} submeteu {comVideo, select, sim {o vídeo de } other {}}\"{trabalho}\"{comModulo, select, sim { em {modulo}} other {}}."
         },
         "sem_gestor": {
           "titulo": "Pedido de aprovação sem gestor",
-          "mensagem": "{autor} submeteu \"{trabalho}\"{comModulo, select, sim { em {modulo}} other {}}, mas ainda ninguém aprova trabalhos neste módulo."
+          "mensagem": "{autor} submeteu {comVideo, select, sim {o vídeo de } other {}}\"{trabalho}\"{comModulo, select, sim { em {modulo}} other {}}, mas ainda ninguém aprova trabalhos neste módulo."
         },
         "conteudo_aprovado": {
           "titulo": "Conteúdo aprovado",
-          "mensagem": "\"{trabalho}\" foi aprovado{comModulo, select, sim { em {modulo}} other {}} e já está visível na galeria."
+          "mensagem": "{comVideo, select, sim {O vídeo de } other {}}\"{trabalho}\" foi aprovado{comModulo, select, sim { em {modulo}} other {}} e já está visível na galeria."
         },
         "conteudo_rejeitado": {
           "titulo": "Conteúdo não aprovado",
-          "mensagem": "\"{trabalho}\" não foi aprovado{comModulo, select, sim { em {modulo}} other {}}{comMotivo, select, sim {. Motivo: {motivo}} other {}}. Podes rever o trabalho e voltar a submeter."
+          "mensagem": "{comVideo, select, sim {O vídeo de } other {}}\"{trabalho}\" não foi aprovado{comModulo, select, sim { em {modulo}} other {}}{comMotivo, select, sim {. Motivo: {motivo}} other {}}. {comVideo, select, sim {Podes refazer o vídeo} other {Podes rever o trabalho}} e voltar a submeter."
         },
         "conteudo_removido": {
           "titulo": "Conteúdo removido da galeria",
-          "mensagem": "\"{trabalho}\" foi removido da galeria{comModulo, select, sim { de {modulo}} other {}} e voltou à tua biblioteca."
+          "mensagem": "{comVideo, select, sim {O vídeo de } other {}}\"{trabalho}\" foi removido da galeria{comModulo, select, sim { de {modulo}} other {}} e voltou à tua biblioteca."
         }
       }
     },

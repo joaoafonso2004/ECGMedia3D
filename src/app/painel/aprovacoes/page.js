@@ -6,6 +6,8 @@
  * separadores: pendentes, aprovados e rejeitados. No computador, o detalhe
  * abre à direita; no telemóvel, dentro do próprio cartão.
  * Rejeitar pede um motivo (obrigatório), que segue na notificação.
+ * O modelo, a capa e o vídeo de um trabalho são um só pedido. O vídeo junto a
+ * um trabalho já público é um pedido à parte, que não mexe no trabalho.
  * Quem pode aprovar decide-o a base de dados (tem_permissao); a página só
  * mostra os módulos onde a pessoa aprova (modulosOndePode).
  */
@@ -17,9 +19,11 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { minuscula, maiuscula } from '@/lib/terminologia';
 import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
+import { ordenar } from '@/lib/trabalhos';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { erroDaBase } from '@/lib/erros';
 import { juntarCapas } from '@/lib/capas';
+import { chaveDoPedido, consultarComVideos, pedidosDeAprovacao, videoDoPedido } from '@/lib/videoDoTrabalho';
 import { usePainel } from '../PainelContexto';
 import { Estado, Miniatura, useData } from '@/components/painel/Trabalho';
 import { Confirmar } from '@/components/painel/Pagina';
@@ -27,6 +31,8 @@ import { Detalhe } from './pecas';
 
 const COLUNAS = 'id_media_items, titulo, tipo, url, status, id_modulo, created_at, id_autor, autor:id_autor (nome)';
 const COLUNAS_DECISAO = ', motivo_rejeicao, decidido_em';
+/** O estado de um vídeo escreve-se no masculino, seja qual for o termo do trabalho */
+const VIDEO = { genero: 'm' };
 const SEPARADORES = ['pendente', 'aprovado', 'rejeitado'];
 
 /* ─── Ecrã largo (computador) ou estreito (telemóvel) ─────────────── */
@@ -62,10 +68,10 @@ async function buscar({ idEntidade, papel, superadmin }) {
 
   // Sem a migração 20261129_motivo_rejeicao.sql, as colunas da decisão ainda não existem
   let semMigracao = false;
-  let r = await consulta(COLUNAS + COLUNAS_DECISAO);
+  let r = await consultarComVideos(consulta, COLUNAS + COLUNAS_DECISAO);
   if (r.error && /motivo_rejeicao|decidido_em/.test(r.error.message)) {
     semMigracao = true;
-    r = await consulta(COLUNAS);
+    r = await consultarComVideos(consulta, COLUNAS);
   }
   if (r.error) return { erro: r.error.message };
 
@@ -85,7 +91,7 @@ async function buscar({ idEntidade, papel, superadmin }) {
 
   return {
     modulos: modulos ?? [], ids, numeros, semMigracao,
-    itens: itens.map(i => ({ ...i, descricao: descricaoDe.get(i.id_media_items) ?? null })),
+    itens: ordenar(pedidosDeAprovacao(itens.map(i => ({ ...i, descricao: descricaoDe.get(i.id_media_items) ?? null }))), 'recentes'),
   };
 }
 
@@ -149,10 +155,11 @@ export default function PainelAprovacoes() {
 
   const lista = porEstado[separador];
   // No computador, há sempre um aberto (o primeiro, se nenhum foi escolhido)
-  const selecionado = lista.find(i => i.id_media_items === aberto) ?? (largo ? lista[0] : null);
+  const selecionado = lista.find(i => chaveDoPedido(i) === aberto) ?? (largo ? lista[0] : null);
   const moduloDe = id => dados?.modulos.find(m => m.id_modulo === id);
 
   // fechar: aprovar, rejeitar e retirar fecham o detalhe; corrigir o texto deixa-o aberto
+  // item: a linha que muda, que pode ser a do trabalho ou a do seu vídeo
   async function decidir(item, alteracao, mensagem, fechar = true) {
     setATratar(true);
     setAviso(null);
@@ -180,25 +187,33 @@ export default function PainelAprovacoes() {
   const tituloDe = item => item.titulo || comum('semTitulo');
 
   const autorDe = item => item.autor?.nome ?? texto('oAutor');
-  const onAprovar = item => decidir(item, { status: 'aprovado' },
-    texto('aprovado', { titulo: tituloDe(item), autor: autorDe(item), genero }));
-  const onRejeitar = (item, motivo) => decidir(item,
-    dados?.semMigracao ? { status: 'rejeitado' } : { status: 'rejeitado', motivo_rejeicao: motivo },
-    texto('rejeitado', { titulo: tituloDe(item), autor: autorDe(item), genero }));
+  const alvoDe = item => (item.soVideo ? item.video : item);
+  const frase = (chave, item, soVideo = item.soVideo) =>
+    texto(soVideo ? `video.${chave}` : chave, { titulo: tituloDe(item), autor: autorDe(item), genero });
+  const onAprovar = item => decidir(alvoDe(item), { status: 'aprovado' }, frase('aprovado', item));
+  const rejeicao = motivo => (dados?.semMigracao ? { status: 'rejeitado' } : { status: 'rejeitado', motivo_rejeicao: motivo });
+  const onRejeitar = (item, motivo) => decidir(alvoDe(item), rejeicao(motivo), frase('rejeitado', item));
+  // Só o vídeo de um pedido com os dois: o trabalho continua à espera de decisão
+  const onRejeitarVideo = (item, motivo) => decidir(item.video, rejeicao(motivo), frase('rejeitado', item, true), false);
   // Corrigir o título e a descrição não decide nada: o estado fica como estava
   const onGuardarTexto = (item, mudanca) => decidir(item, mudanca,
     texto('textoGuardado', { titulo: mudanca.titulo ?? tituloDe(item) }), false);
   // Retirar pede confirmação na janela do site (Confirmar), como nas outras páginas do painel
-  const onRetirar = item => setRetirar(item);
+  const onRetirar = (item, soVideo = false) => setRetirar({ ...item, soVideo });
   async function confirmarRetirar(item) {
+    if (item.soVideo) {
+      if (!(await decidir(item.video, { status: 'pessoal' }, frase('retirado', item), false))) throw new Error(doTrabalho('erroRetirar'));
+      return;
+    }
     const ok = await decidir(item, { status: 'pessoal' }, doTrabalho('retirado', { titulo: tituloDe(item), ...naBiblioteca }));
     if (!ok) throw new Error(doTrabalho('erroRetirar'));
   }
 
   const detalhe = item => (
     <Detalhe
-      key={item.id_media_items}
+      key={chaveDoPedido(item)}
       item={item}
+      video={videoDoPedido(item)}
       termos={t}
       agrup={agrup}
       modulo={moduloDe(item.id_modulo)}
@@ -207,6 +222,7 @@ export default function PainelAprovacoes() {
       semMigracao={dados?.semMigracao}
       onAprovar={onAprovar}
       onRejeitar={onRejeitar}
+      onRejeitarVideo={onRejeitarVideo}
       onRetirar={onRetirar}
       onGuardarTexto={onGuardarTexto}
     />
@@ -280,30 +296,33 @@ export default function PainelAprovacoes() {
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
               <ul className="space-y-3">
                 {lista.map(item => {
-                  const ativo = selecionado?.id_media_items === item.id_media_items;
+                  const chave = chaveDoPedido(item);
+                  const ativo = Boolean(selecionado) && chaveDoPedido(selecionado) === chave;
                   return (
-                    <li key={item.id_media_items}>
+                    <li key={chave}>
                       <button
                         type="button"
                         aria-expanded={ativo}
-                        onClick={() => setAberto(ativo && !largo ? -1 : item.id_media_items)}
+                        onClick={() => setAberto(ativo && !largo ? -1 : chave)}
                         className={`flex w-full items-start gap-4 rounded-xl border bg-superficie p-3 text-left transition
                           ${ativo ? 'border-tinta' : 'border-linha hover:border-linha-2'}`}
                       >
                         <Miniatura item={item} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-start justify-between gap-2">
-                            <span className="truncate font-medium text-tinta">{tituloDe(item)}</span>
+                            <span className="truncate font-medium text-tinta">{item.soVideo ? texto('video.de', { titulo: tituloDe(item) }) : tituloDe(item)}</span>
                             <span className="flex shrink-0 items-center gap-1.5">
-                              {novos.includes(item.id_media_items) && (
+                              {novos.includes(chave) && (
                                 <span className="rounded-full bg-acao px-2 py-0.5 text-[11px] font-semibold text-white">{texto('novo')}</span>
                               )}
-                              <Estado estado={item.status} t={t.trabalho} />
+                              <Estado estado={item.status} t={item.soVideo ? VIDEO : t.trabalho} />
                             </span>
                           </span>
                           <span className="mt-0.5 block truncate text-sm text-cinza">{texto('autor', { nome: item.autor?.nome ?? '—' })}</span>
                           <span className="block truncate text-sm text-cinza">{moduloDe(item.id_modulo)?.nome}</span>
-                          <span className="block text-xs text-cinza/90">{data(item.created_at)}</span>
+                          <span className="block text-xs text-cinza/90">
+                            {[data(item.created_at), !item.soVideo && videoDoPedido(item) && texto('video.com')].filter(Boolean).join(' · ')}
+                          </span>
                         </span>
                       </button>
                       {/* Telemóvel: o detalhe abre dentro da lista, por baixo do cartão */}
@@ -342,13 +361,19 @@ export default function PainelAprovacoes() {
 
       {retirar && (
         <Confirmar
-          titulo={doTrabalho('retirarTitulo', naBiblioteca)}
+          titulo={retirar.soVideo ? texto('video.retirar') : doTrabalho('retirarTitulo', naBiblioteca)}
           botao={geral('retirar')}
           onConfirmar={() => confirmarRetirar(retirar)}
           onClose={() => setRetirar(null)}
         >
-          <p>{doTrabalho.rich('retirarPergunta', { titulo: tituloDe(retirar), ...naBiblioteca, b: partes => <b>{partes}</b> })}</p>
-          <p>{texto('retirarTexto', { genero })}</p>
+          {retirar.soVideo ? (
+            <p>{texto('video.retirarTexto', { titulo: tituloDe(retirar), trabalho: minuscula(t.trabalho.singular), genero })}</p>
+          ) : (
+            <>
+              <p>{doTrabalho.rich('retirarPergunta', { titulo: tituloDe(retirar), ...naBiblioteca, b: partes => <b>{partes}</b> })}</p>
+              <p>{texto('retirarTexto', { genero })}</p>
+            </>
+          )}
         </Confirmar>
       )}
     </div>

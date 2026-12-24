@@ -9,6 +9,7 @@ import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDa
 import { anoSemestre } from '@/lib/rotulos';
 import { maiuscula, minuscula } from '@/lib/terminologia';
 import { juntarCapas } from '@/lib/capas';
+import { consultarComVideos } from '@/lib/videoDoTrabalho';
 
 export const dynamic = 'force-dynamic'; // Força a atualização em tempo real sem cache estática
 
@@ -25,20 +26,14 @@ async function getProjetosDaDisciplina(idModulo) {
   return data || [];
 }
 
-/* Biblioteca da comunidade: só os trabalhos aprovados pelo gestor */
+/* Biblioteca da comunidade: só os trabalhos aprovados pelo gestor, cada um com o seu vídeo aprovado */
 async function getBibliotecaComunidade(idModulo) {
-  const { data } = await supabase
+  const { data } = await consultarComVideos(colunas => supabase
     .from('media_items')
-    .select(`
-      id_media_items,
-      titulo,
-      tipo,
-      url,
-      autor:id_autor (nome)
-    `)
+    .select(colunas)
     .eq('id_modulo', idModulo)
     .eq('status', 'aprovado')
-    .order('id_media_items', { ascending: false });
+    .order('id_media_items', { ascending: false }), 'id_media_items, titulo, tipo, url, autor:id_autor (nome)');
   return (await juntarCapas(supabase, data)).itens; // as capas dos modelos 3D
 }
 

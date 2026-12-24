@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import Lightbox from './Lightbox';
 import Miniatura from './Miniatura';
+import { useVideoDoCartao } from './VideoDoCartao';
 import { IconeCubo } from './Icones';
 import { tipoDoUrl } from '@/lib/media';
 import { resolverTermos, contar, maiuscula, minuscula, publicados, verUm } from '@/lib/terminologia';
@@ -66,6 +67,25 @@ function CartaoProjeto({ projeto, href, t }) {
   );
 }
 
+/** Um trabalho da biblioteca; se tiver vídeo, toca ao passar o rato */
+function CartaoTrabalho({ item, onAbrir }) {
+  const texto = useTranslations('site.modulo');
+  const comum = useTranslations('comum');
+  const { aTocar, eventos } = useVideoDoCartao(item.video);
+  return (
+    <button
+      type="button"
+      onClick={onAbrir}
+      {...eventos}
+      className="group block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-acao/30"
+    >
+      <Miniatura item={item} aTocar={aTocar} />
+      <span className="mt-2.5 block truncate font-medium">{item.titulo || comum('semTitulo')}</span>
+      {item.autor && <span className="block truncate text-sm text-cinza">{texto('por', { autor: item.autor })}</span>}
+    </button>
+  );
+}
+
 function Vazio({ children }) {
   return (
     <div className="rounded-xl border border-dashed border-linha-2 bg-superficie py-16 text-center">
@@ -82,7 +102,6 @@ function Vazio({ children }) {
 export default function GaleriaModulo({ projetos = [], comunidade = [], base = '', abrirId = null, termos = null }) {
   const t = termos ?? resolverTermos();
   const texto = useTranslations('site.modulo');
-  const comum = useTranslations('comum');
 
   const itens = comunidade.map(i => ({
     id: i.id_media_items,
@@ -90,6 +109,9 @@ export default function GaleriaModulo({ projetos = [], comunidade = [], base = '
     tipo: i.tipo,
     titulo: i.titulo,
     autor: i.autor?.nome ?? null,
+    capa_url: i.capa_url ?? null,
+    estudio: i.estudio ?? null,
+    video: i.video ?? null,
   }));
   const inicial = abrirId != null ? itens.findIndex(i => String(i.id) === String(abrirId)) : -1;
 
@@ -206,15 +228,7 @@ export default function GaleriaModulo({ projetos = [], comunidade = [], base = '
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {itens.map((item, i) => (
               <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => setAberto(i)}
-                  className="group block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-acao/30"
-                >
-                  <Miniatura item={item} />
-                  <span className="mt-2.5 block truncate font-medium">{item.titulo || comum('semTitulo')}</span>
-                  {item.autor && <span className="block truncate text-sm text-cinza">{texto('por', { autor: item.autor })}</span>}
-                </button>
+                <CartaoTrabalho item={item} onAbrir={() => setAberto(i)} />
               </li>
             ))}
           </ul>

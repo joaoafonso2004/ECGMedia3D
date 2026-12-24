@@ -3,12 +3,14 @@ import { useTranslations } from 'next-intl';
 import { tipoMedia } from '@/lib/media';
 import { IconeCubo, IconePlay } from './Icones';
 import CapaModelo from './CapaModelo';
+import VideoDoCartao from './VideoDoCartao';
 
 /**
  * Pré-visualização de um ficheiro da galeria (imagem, vídeo ou modelo 3D).
  * Os modelos 3D mostram uma capa do estúdio e abrem no visualizador.
+ *   aTocar: o vídeo a tocar por cima da capa (useVideoDoCartao), ou null
  */
-export default function Miniatura({ item, className = '' }) {
+export default function Miniatura({ item, aTocar = null, className = '' }) {
   const t = useTranslations('site.galeria');
   const nomeTipo = useTranslations('comum.tipos');
   const tipo = tipoMedia(item);
@@ -46,7 +48,16 @@ export default function Miniatura({ item, className = '' }) {
         </span>
       )}
 
-      <span className="absolute inset-0 grid place-items-center bg-tinta/0 opacity-0 transition group-hover:bg-tinta/25 group-hover:opacity-100 group-focus-visible:bg-tinta/25 group-focus-visible:opacity-100">
+      {aTocar && <VideoDoCartao key={aTocar} url={aTocar} />}
+
+      {item.video && (
+        <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-superficie/90 px-2 py-0.5 text-[11px] font-medium text-tinta-2">
+          <IconePlay tamanho={10} /> {t('comVideo')}
+        </span>
+      )}
+
+      {/* Com o vídeo a tocar, nada o tapa */}
+      <span className="absolute inset-0 grid place-items-center bg-tinta/0 opacity-0 transition group-hover:bg-tinta/25 group-hover:opacity-100 group-focus-visible:bg-tinta/25 group-focus-visible:opacity-100" hidden={Boolean(aTocar)}>
         <span className="rounded-full bg-tinta px-3.5 py-1.5 text-xs font-medium text-papel">{t('ampliar')}</span>
       </span>
     </div>

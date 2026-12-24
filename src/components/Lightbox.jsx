@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element -- endereços externos (R2, Supabase, outros sites) */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { tipoMedia } from '@/lib/media';
@@ -20,7 +20,8 @@ const VisualizadorModelo = dynamic(() => import('./VisualizadorModelo'), {
 /**
  * Ficheiro aberto em ecrã inteiro, com o anterior e o seguinte.
  *
- * itens: [{ id, url, tipo, titulo, autor }]
+ * itens: [{ id, url, tipo, titulo, autor, video }]
+ * Um trabalho com vídeo tem dois botões em cima: o próprio ficheiro e o vídeo.
  * Teclado: ← → mudam, Esc fecha. Toque: deslizar para o lado muda,
  * deslizar para baixo fecha (exceto nos modelos 3D, onde arrastar roda o modelo).
  */
@@ -30,7 +31,12 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
   const nomeTipo = useTranslations('comum.tipos');
   const item = itens[indice];
   const total = itens.length;
-  const tipo = tipoMedia(item);
+  // O que se vê deste item: o ficheiro ou o seu vídeo. Ao mudar de item, volta ao ficheiro.
+  const [videoDe, setVideoDe] = useState(null);
+  const verVideo = Boolean(item?.video) && videoDe === item.id;
+  const tipoFicheiro = tipoMedia(item);
+  const tipo = verVideo ? 'video' : tipoFicheiro;
+  const url = verVideo ? item.video.url : item?.url;
   const fecharRef = useRef(null);
   const toqueInicial = useRef(null);
 
@@ -93,7 +99,22 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
     >
       {/* Barra de cima */}
       <div className="flex items-center justify-between px-4 py-3 sm:px-6" onClick={parar}>
-        <span className="font-mono text-sm tabular-nums text-white/70">{indice + 1} / {total}</span>
+        <span className="min-w-11 font-mono text-sm tabular-nums text-white/70">{indice + 1} / {total}</span>
+        {item.video && (
+          <div role="group" aria-label={t('oQueVer')} className="flex gap-1 rounded-full bg-white/10 p-1">
+            {[false, true].map(video => (
+              <button
+                key={String(video)}
+                type="button"
+                aria-pressed={verVideo === video}
+                onClick={() => setVideoDe(video ? item.id : null)}
+                className={`h-9 rounded-full px-4 text-sm font-medium transition-colors ${verVideo === video ? 'bg-white text-[#0b0904]' : 'text-white/80 hover:text-white'}`}
+              >
+                {nomeTipo(video ? 'video' : tipoFicheiro)}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           ref={fecharRef}
           type="button"
@@ -113,16 +134,16 @@ export default function Lightbox({ itens, indice, onMudar, onFechar }) {
       >
         <div onClick={parar} className="flex max-h-full w-full max-w-5xl items-center justify-center">
           {tipo === 'imagem' && (
-            <img key={item.url} src={item.url} alt={item.titulo ?? ''} className="max-h-[calc(100dvh-190px)] max-w-full rounded-lg object-contain" />
+            <img key={url} src={url} alt={item.titulo ?? ''} className="max-h-[calc(100dvh-190px)] max-w-full rounded-lg object-contain" />
           )}
           {tipo === 'video' && (
-            <video key={item.url} src={item.url} controls autoPlay loop playsInline className="max-h-[calc(100dvh-190px)] max-w-full rounded-lg" />
+            <video key={url} src={url} controls autoPlay loop playsInline className="max-h-[calc(100dvh-190px)] max-w-full rounded-lg" />
           )}
           {tipo === 'modelo' && (
-            <VisualizadorModelo key={item.url} url={item.url} titulo={nome} escuro className="h-[min(68dvh,640px)] w-full rounded-xl" />
+            <VisualizadorModelo key={url} url={url} titulo={nome} escuro className="h-[min(68dvh,640px)] w-full rounded-xl" />
           )}
           {tipo === 'outro' && (
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="botao">{t('abrirFicheiro')}</a>
+            <a href={url} target="_blank" rel="noopener noreferrer" className="botao">{t('abrirFicheiro')}</a>
           )}
         </div>
 
