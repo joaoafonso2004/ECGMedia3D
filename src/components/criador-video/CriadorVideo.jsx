@@ -29,7 +29,7 @@ import {
 } from '@/lib/videoDoTrabalho';
 import {
   CENA_INICIAL, FORMAS, LIMITES, LIMITES_LUZ_ESTUDIO, canaisDe, clipeDoEstudio, itemDaCena, marcarPontoNaCena, mudarItem, mudarValores, normalizarCena, normalizarEstudio, normalizarVideo, novoObjeto, proximoId,
-  valoresDosPontos,
+  seguintesDoEstudio, valoresDosPontos,
 } from '@/lib/cenaVideo';
 import { CENAS_PRONTAS, cenaDoTrabalho, comCenaPronta, semCenaPronta } from '@/lib/cenasProntas';
 import { CORES_DO_PAPEL, textosDoPost } from '@/lib/estudios/lista';
@@ -46,7 +46,7 @@ import PalcoPronto from './PalcoPronto';
 import PainelItem from './PainelItem';
 import { PainelCenario, PainelVideo } from './PainelCena';
 import { inputCls } from '@/components/tipos/ui';
-import { BotaoSinal, Deslizador, EscolhaClipe, Fichas, Opcoes, Seccao } from './controlos';
+import { AnimacoesDoFicheiro, BotaoSinal, Deslizador, Fichas, Opcoes, Seccao } from './controlos';
 import { ErroDoCriador, GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
 import { prepararVersoes } from './versoes';
 import { novoRelogio } from './relogio';
@@ -209,7 +209,7 @@ export default function CriadorVideo({ idTrabalho = null }) {
   function trocarModeloDoEstudio(fonte, nome) {
     mudar(c => {
       const id = c.objetos.find(o => o.tipo === 'modelo')?.id;
-      return { ...mudarItem(c, id, o => ({ ...o, fonte, nome, clipe: -1 })), estudio: normalizarEstudio({ ...c.estudio, clipe: undefined }) };
+      return { ...mudarItem(c, id, o => ({ ...o, fonte, nome, clipe: -1, seguintes: undefined })), estudio: normalizarEstudio({ ...c.estudio, clipe: undefined, seguintes: undefined }) };
     });
   }
   function juntarDoComputador(ficheiro) {
@@ -720,7 +720,7 @@ export default function CriadorVideo({ idTrabalho = null }) {
             >
               {previa.largura > 0 && (cena.estudio ? (
                 modeloDoEstudio && (
-                  <PalcoPronto estudio={cena.estudio} modelo={modeloDoEstudio} clipe={clipeDoEstudio(cena.estudio, principal)} formato={cena.formato} duracao={cena.duracao} relogio={relogio}
+                  <PalcoPronto estudio={cena.estudio} modelo={modeloDoEstudio} clipe={clipeDoEstudio(cena.estudio, principal)} seguintes={seguintesDoEstudio(cena.estudio, principal)} formato={cena.formato} duracao={cena.duracao} relogio={relogio}
                     textosPost={textosPost} som={musica?.forca} onCriada={onCriada} onPronto={onPronto} onErro={onErro} />
                 )
               ) : (
@@ -934,8 +934,8 @@ export default function CriadorVideo({ idTrabalho = null }) {
                     <input type="file" accept=".glb,model/gltf-binary" className="sr-only" disabled={aGravar}
                       onChange={e => { juntarDoComputador(e.target.files?.[0]); e.target.value = ''; }} />
                   </label>
-                  <EscolhaClipe clipes={clipesDe(principal)} valor={clipeDoEstudio(cena.estudio, principal)} desativado={aGravar}
-                    onChange={clipe => mudarEstudio({ clipe })} />
+                  <AnimacoesDoFicheiro clipes={clipesDe(principal)} clipe={clipeDoEstudio(cena.estudio, principal)} seguintes={seguintesDoEstudio(cena.estudio, principal)}
+                    duracao={cena.duracao} instante={instante} desativado={aGravar} onChange={(novas, chave) => mudarEstudio(novas, chave && `estudio-${chave}`)} />
                   {cena.estudio.id === 'cor' && (
                     <div role="group" aria-label={texto('corPapel')} className="flex flex-wrap gap-2">
                       {Object.entries(CORES_DO_PAPEL).map(([nome, hex]) => (

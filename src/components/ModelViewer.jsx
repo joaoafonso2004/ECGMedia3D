@@ -1,9 +1,12 @@
 'use client';
 
+/** O canvas partilhado dos cartões: mostra o modelo do cartão que está sob o rato (ModelViewerGlobal.jsx). */
+
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { AnimatedModel } from '@/components/ModelScene';
 import LuzEstudio from '@/components/LuzEstudio';
+import { MedirQualidade, useQualidade } from '@/components/QualidadeAutomatica';
 
 /* Telemóveis: menos píxeis por frame (o ecrã já tem densidade alta) */
 const DPR_MAXIMO = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches ? 1.5 : 2;
@@ -19,9 +22,10 @@ export default function ModelViewer({
   posicaoX     = 0,
   enquadrar    = null,
 }) {
+  const [dpr, descer] = useQualidade(DPR_MAXIMO);
   return (
     <Canvas
-      dpr={[1, DPR_MAXIMO]}
+      dpr={dpr}
       camera={{ position: [0, 1, 0], fov: 45, near: 0.1, far: 200 }}
       gl={{ alpha: true, antialias: true }}
       style={{
@@ -34,6 +38,7 @@ export default function ModelViewer({
       {/* Luz de estúdio neutra: as texturas dos modelos mantêm as cores originais */}
       <LuzEstudio />
 
+      {url && <MedirQualidade onDescer={descer} />}
       {url && (
         <Suspense fallback={null}>
           <AnimatedModel

@@ -12,6 +12,7 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { FontLoader, SkeletonUtils, TextGeometry } from 'three-stdlib';
+import { animarModelo } from '@/lib/estudios/modelo';
 import { ALTURA_CENA, estadoDoObjeto, separaPecas, tamanhoDoModelo } from '@/lib/cenaVideo';
 import { abrirMaterial, atualizarMaterial, criarMaterial, dividirEmPecas } from './materiais';
 import { CAMADA_AJUDAS, instanteDo } from './relogio';
@@ -134,21 +135,18 @@ function Modelo({ modelo, aspeto, onPronto, ...resto }) {
     onPronto?.(modelo.url, animations.map(a => a.name || '')); // sem nome, o painel mostra «Animação 1»…
   }, [onPronto, modelo.url, animations]);
 
-  // A animação que vem no ficheiro, sempre no instante certo do vídeo
-  const clipe = animations[objeto.clipe] ?? null;
-  const mixer = useRef(null);
+  // As animações que vêm no ficheiro, sempre no instante certo do vídeo
+  const { clipe, seguintes } = objeto;
+  const animacao = useRef(null);
   useEffect(() => {
-    if (!clipe) return undefined;
-    const m = new THREE.AnimationMixer(raiz);
-    m.clipAction(clipe).play();
-    mixer.current = m;
+    const a = animarModelo(raiz, animations, clipe, seguintes);
+    animacao.current = a;
     return () => {
-      mixer.current = null;
-      m.stopAllAction();
-      m.uncacheRoot(raiz);
+      animacao.current = null;
+      a?.dispose();
     };
-  }, [raiz, clipe]);
-  useFrame(() => { mixer.current?.setTime(instanteDo(relogio)); }, -1);
+  }, [raiz, animations, clipe, seguintes]);
+  useFrame(() => { animacao.current?.irPara(instanteDo(relogio)); }, -1);
 
   return <Conteudo raiz={raiz} original={original} lado={tamanhoDoModelo(aspeto)} {...resto} />;
 }

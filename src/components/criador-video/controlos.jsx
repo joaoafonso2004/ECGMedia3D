@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { idiomaDoLocale } from '@/lib/idiomas';
+import { MAX_SEGUINTES, MINIMO, juntarSeguinte } from '@/lib/sequenciaAnimacao';
 import { inputCls } from '@/components/tipos/ui';
 
 export function Seccao({ titulo, children }) {
@@ -87,13 +88,46 @@ export function Escolha({ rotulo, valor, opcoes, onChange, desativado, id }) {
   );
 }
 
-/** A animação que vem no ficheiro do modelo (`clipes`: os nomes). Sem nenhuma, não aparece */
-export function EscolhaClipe({ clipes, valor, onChange, desativado }) {
+const SEM_SEGUINTES = [];
+
+/**
+ * As animações que vêm no ficheiro do modelo (`clipes`: os nomes): a primeira e, se se quiser, outras a
+ * partir de certos instantes (lib/sequenciaAnimacao.js). Sem nenhuma no ficheiro, não aparece.
+ * onChange({ clipe, seguintes }, chave)
+ */
+export function AnimacoesDoFicheiro({ clipes, clipe, seguintes = SEM_SEGUINTES, duracao, instante, onChange, desativado }) {
   const t = useTranslations('criador.item');
   if (!clipes.length) return null;
+  const opcoes = [{ valor: -1, rotulo: t('nenhuma') }, ...clipes.map((nome, i) => ({ valor: i, rotulo: nome || t('animacao', { n: i + 1 }) }))];
+  const mudar = (novas, chave) => onChange({ clipe, seguintes: novas }, chave);
+  const mudarUma = (i, campos, chave) => mudar(seguintes.map((s, j) => (j === i ? { ...s, ...campos } : s)), chave);
+  // A que se junta é a animação a seguir à última, para se notar logo a diferença
+  const proxima = ((seguintes.at(-1)?.clipe ?? clipe) + 1) % clipes.length;
+  const comMais = juntarSeguinte(seguintes, instante, duracao, clipes.length > 1 ? proxima : clipe === 0 ? -1 : 0);
   return (
-    <Escolha rotulo={t('animacaoFicheiro')} valor={valor} onChange={v => onChange(Number(v))} desativado={desativado}
-      opcoes={[{ valor: -1, rotulo: t('nenhuma') }, ...clipes.map((nome, i) => ({ valor: i, rotulo: nome || t('animacao', { n: i + 1 }) }))]} />
+    <div className="space-y-3">
+      <Escolha rotulo={t('animacaoFicheiro')} valor={clipe} onChange={v => onChange({ clipe: Number(v), seguintes })} desativado={desativado} opcoes={opcoes} />
+      {seguintes.map((s, i) => (
+        <div key={i} role="group" aria-label={t('animacaoSeguinte', { n: i + 2 })} className="space-y-2 rounded-lg border border-linha p-3">
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <Escolha rotulo={t('depois')} valor={s.clipe} onChange={v => mudarUma(i, { clipe: Number(v) })} desativado={desativado} opcoes={opcoes} />
+            </div>
+            <BotaoSinal rotulo={t('tirarAnimacao')} desativado={desativado} onClick={() => mudar(seguintes.filter((_, j) => j !== i))}>×</BotaoSinal>
+          </div>
+          {/* Cada uma fica entre a anterior e a seguinte, para a ordem não mudar a meio do gesto */}
+          <Deslizador rotulo={t('aPartirDe')} unidade="s" valor={s.t} passo={0.05} desativado={desativado}
+            uso={[(seguintes[i - 1]?.t ?? 0) + MINIMO, Math.max((seguintes[i - 1]?.t ?? 0), (seguintes[i + 1]?.t ?? duracao) - 2 * MINIMO) + MINIMO]}
+            onChange={v => mudarUma(i, { t: v }, `animacao-${i}`)} />
+        </div>
+      ))}
+      {seguintes.length < MAX_SEGUINTES && (
+        <button type="button" className="botao h-8 px-3 text-xs disabled:opacity-40" disabled={desativado || comMais === seguintes} onClick={() => mudar(comMais)}>
+          {t('juntarAnimacao')}
+        </button>
+      )}
+      {seguintes.length > 0 && <p className="text-xs text-cinza">{t('passagemSuave')}</p>}
+    </div>
   );
 }
 

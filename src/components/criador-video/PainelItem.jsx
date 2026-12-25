@@ -14,7 +14,7 @@ import {
 } from '@/lib/cenaVideo';
 import { MOVIMENTOS_PRONTOS, MOVIMENTOS_PRONTOS_CAMARA, comMovimentoPronto } from '@/lib/cenasProntas';
 import { inputCls } from '@/components/tipos/ui';
-import { Abrir, BotaoSinal, Cor, Deslizador, Escolha, EscolhaClipe, Fichas, Opcoes, Seccao } from './controlos';
+import { Abrir, AnimacoesDoFicheiro, BotaoSinal, Cor, Deslizador, Escolha, Fichas, Opcoes, Seccao } from './controlos';
 import { useOpcoes } from './textos';
 
 /** 1,25 em português e 1.25 em inglês */
@@ -27,7 +27,7 @@ function useDecimal() {
 
 /** O movimento pronto que está posto, se ainda ninguém lhe mexeu */
 function prontoAtual(item, prontos, duracao) {
-  const so = ({ movimentos, pontos, formulas, clipe }) => JSON.stringify([movimentos, pontos, formulas, clipe]);
+  const so = ({ movimentos, pontos, formulas, clipe, seguintes }) => JSON.stringify([movimentos, pontos, formulas, clipe, seguintes]);
   return prontos.find(p => so(comMovimentoPronto(item, p.valor, duracao)) === so(item))?.valor ?? null;
 }
 
@@ -106,7 +106,8 @@ function SeparadorMovimento({ item, duracao, instante, aTocar, clipes, onMudar, 
         )}
       </div>
 
-      <EscolhaClipe clipes={clipes} valor={item.clipe} onChange={clipe => onMudar(o => ({ ...o, clipe }))} desativado={desativado} />
+      <AnimacoesDoFicheiro clipes={clipes} clipe={item.clipe} seguintes={item.seguintes} duracao={duracao} instante={instante} desativado={desativado}
+        onChange={(novas, chave) => onMudar(o => normalizarObjeto(novas, o), chave)} />
 
       {indice >= 0 && (
         <div className="rounded-lg border border-acao/40 bg-acao/5 p-3">
@@ -222,7 +223,7 @@ export default function PainelItem({ item, nome, modelos, clipes = [], duracao, 
           value={item.fonte?.origem === 'biblioteca' ? modelos.find(m => m.ids.includes(item.fonte.id))?.valor : ''}
           onChange={e => {
             const id = Number(e.target.value);
-            onMudar(o => ({ ...o, clipe: -1, fonte: { origem: 'biblioteca', id }, nome: modelos.find(m => m.valor === id)?.rotulo ?? '' }));
+            onMudar(o => ({ ...o, clipe: -1, seguintes: undefined, fonte: { origem: 'biblioteca', id }, nome: modelos.find(m => m.valor === id)?.rotulo ?? '' }));
           }}>
           {item.fonte?.origem !== 'biblioteca' && <option value="">{item.nome || t('escolheModelo')}</option>}
           {modelos.map(m => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}

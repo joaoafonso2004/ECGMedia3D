@@ -13,6 +13,7 @@
 import { useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { FOV, estadoDaCamara } from '@/lib/cenaVideo';
+import { MedirQualidade, useQualidade } from '@/components/QualidadeAutomatica';
 import { Chao, Fundo, Luzes, Particulas } from './cenario';
 import { Objeto } from './objetos';
 import { CAMADA_AJUDAS, avancar, instanteDo } from './relogio';
@@ -50,14 +51,16 @@ function Camara({ camara, relogio, som, duracao, ciclo }) {
  */
 export default function Cena({ cena, fundo, modelos, som, relogio, selecao, onAgarrar, onCriada, onPronto, onErro }) {
   const { duracao, ciclo, ambiente } = cena;
+  const [dpr, descer] = useQualidade(2); // só na pré-visualização: a gravação tem o tamanho do vídeo
   return (
     <Canvas
       camera={{ fov: FOV, near: 0.1, far: 400 }}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
-      dpr={[1, 2]}
+      dpr={dpr}
       onCreated={estado => onCriada?.(estado.get)}
     >
       <Relogio relogio={relogio} />
+      <MedirQualidade onDescer={descer} relogio={relogio} />
       <Camara camara={cena.camara} relogio={relogio} som={som} duracao={duracao} ciclo={ciclo} />
       <Fundo cor={ambiente.cor} cor2={ambiente.cor2} imagem={fundo.imagem} video={fundo.video} />
       <Luzes luz={ambiente.luz} intensidade={ambiente.intensidade} />

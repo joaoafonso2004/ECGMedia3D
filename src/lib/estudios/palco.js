@@ -43,9 +43,9 @@ function carregadorGltf() {
 
 /**
  * O modelo num grupo, com o tamanho do Blender e o centro na origem. `rotacao`: a orientação guardada
- * com o modelo (graus). `clipe`: a animação do ficheiro que toca (-1 = nenhuma)
+ * com o modelo (graus). `clipe` e `seguintes`: as animações do ficheiro que toca (lib/sequenciaAnimacao.js)
  */
-async function carregarModelo(url, est, estudio, modulo, carregador, rotacao, clipe) {
+async function carregarModelo(url, est, estudio, modulo, carregador, rotacao, clipe, seguintes) {
   const { scene: obj, animations } = await carregador.loadAsync(url);
   // Luzes e câmaras que venham no ficheiro ficam de fora: a luz é a do estúdio
   const aTirar = [];
@@ -64,7 +64,7 @@ async function carregarModelo(url, est, estudio, modulo, carregador, rotacao, cl
   const virado = new THREE.Group();
   virado.rotation.set(...rotacao.map(THREE.MathUtils.degToRad));
   virado.add(obj);
-  const animacao = animarModelo(obj, animations[clipe]);
+  const animacao = animarModelo(obj, animations, clipe, seguintes);
   const caixa = caixaDoModelo(virado, animacao);
   const tam = caixa.getSize(new THREE.Vector3());
   const centro = caixa.getCenter(new THREE.Vector3());
@@ -100,11 +100,12 @@ function acertarLente(camera, est, largura, altura) {
 
 /**
  * Monta o estúdio `estudio` (um dos ESTUDIOS de lista.js) com o modelo em `url` no renderer dado.
- * `clipe` é a animação do ficheiro que o modelo toca (a primeira, se nada for dito; -1 para nenhuma).
- * Devolve { camera, clipes (os nomes das animações), desenhar(q), mudar({ cor, post, luz, estilo, gravar }), dispose() }. O tamanho é sempre o do renderer;
+ * `clipe` é a animação do ficheiro que o modelo toca (a primeira, se nada for dito; -1 para nenhuma) e
+ * `seguintes` as que vêm depois dela. O espaço do modelo é medido com estas: para usar outras, abre-se outra vez.
+ * Devolve { camera, clipes (os nomes das animações), desenhar(q), mudar({ cor, post, luz, estilo, animacoes, gravar }), dispose() }. O tamanho é sempre o do renderer;
  * a distância da câmara é a do formato que ele tem ao abrir (para outro formato, abre-se outra vez).
  */
-export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], clipe = 0, previa = false }) {
+export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], clipe = 0, seguintes = [], previa = false }) {
   if (!estudioDisponivel(estudio) || !MODULOS[estudio]) throw new Error(`Estúdio desconhecido: ${estudio}`);
   const def = ESTUDIOS.find(e => e.id === estudio);
   const [modulo, est] = await Promise.all([
@@ -154,7 +155,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
   try {
     const carregador = carregadorGltf();
     montado = await modulo.montar({ renderer, scene, carregador, pasta: def.pasta, est });
-    modelo = await carregarModelo(url, est, montado, modulo, carregador, rotacao, clipe);
+    modelo = await carregarModelo(url, est, montado, modulo, carregador, rotacao, clipe, seguintes);
     scene.add(modelo.ctrl);
     montado.colocar(modelo);
     modelo.ctrl.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) comLuzDoModelo(m, luzDoModelo); });
@@ -202,7 +203,8 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
     const ic = a?.fixarCamara ? a.instanteCamara * (QUADROS - 1) : i;
     const io = a?.fixarObjeto ? a.instanteObjeto * (QUADROS - 1) : i;
     // A medição da luz não depende da duração do vídeo
-    modelo.animacao?.irPara(t * (medirLuz ? SEGUNDOS : segundos));
+    if (medirLuz) modelo.animacao?.irParaBase(t * SEGUNDOS);
+    else modelo.animacao?.irPara(t * segundos);
     ctrl.position.copy(origem);
     ctrl.scale.setScalar(m.escalaInicial);
     if (estudio !== 'post') {
@@ -274,6 +276,7 @@ export async function abrirPalco({ renderer, estudio, url, rotacao = [0, 0, 0], 
         animacao = acabamento.mudar(opcoes.estilo);
         dancar = opcoes.estilo?.dancar === true;
       }
+      if (opcoes.animacoes) modelo.animacao?.mudar(opcoes.animacoes);
       if ('gravar' in opcoes) gravar = opcoes.gravar;
       if (cor) montado.mudarCor?.(cor);
       if (post) montado.mudarPost?.(post);

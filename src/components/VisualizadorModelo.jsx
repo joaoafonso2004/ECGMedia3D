@@ -10,6 +10,7 @@
  *
  * Se o ficheiro trouxer animações, a pessoa escolhe qual toca (começa na primeira).
  *
+ * Se o aparelho não acompanhar, baixa sozinho os píxeis desenhados (QualidadeAutomatica.jsx).
  * Em telemóveis com poupança de dados ou pouca memória, o modelo só é
  * carregado quando se toca em "Carregar modelo 3D".
  *
@@ -25,6 +26,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { SkeletonUtils } from 'three-stdlib';
 import { IconeCubo, IconeEcraInteiro, IconeSairEcraInteiro } from './Icones';
 import LuzEstudio from './LuzEstudio';
+import { MedirQualidade, useQualidade } from './QualidadeAutomatica';
 
 const CHAVE_DICA = 'ecgm-dica-3d-vista';
 const POSICAO_INICIAL = [2.6, 1.5, 3.6];
@@ -179,6 +181,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
   const [ecraInteiro, setEcraInteiro] = useState(false);
   const [pseudoEcra, setPseudoEcra] = useState(false); // iPhone: sem Fullscreen API para elementos
   const [toque] = useState(() => window.matchMedia('(hover: none)').matches);
+  const [dpr, descer] = useQualidade(toque ? 1.5 : 2);
   /* Dica dos gestos: só na primeira visita (componente só de cliente: pode ler o localStorage já) */
   const [dica, setDica] = useState(() => {
     try { return !localStorage.getItem(CHAVE_DICA); } catch { return true; }
@@ -286,7 +289,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
       ) : (
         <LimiteErro key={`${url}-${tentativa}`} alternativa={falhou}>
           <Canvas
-            dpr={[1, toque ? 1.5 : 2]}
+            dpr={dpr}
             camera={{ position: POSICAO_INICIAL, fov: FOV, near: 0.05, far: 100 }}
             gl={{ alpha: true, antialias: true }}
             onPointerDown={esconderDica}
@@ -295,6 +298,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
             role="img"
           >
             <AjustarCamara />
+            {pronto && <MedirQualidade onDescer={descer} />}
             <LuzEstudio />
             <Suspense fallback={null}>
               <Modelo url={url} animacao={animacao} onPronto={marcarPronto} />

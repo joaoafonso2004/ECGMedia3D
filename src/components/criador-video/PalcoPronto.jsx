@@ -11,16 +11,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import * as THREE from 'three';
 import { QUADROS, abrirPalco } from '@/lib/estudios/palco';
+import { criarMedidor, degrauAtual, densidade as densidadeCerta } from '@/lib/qualidadeAutomatica';
+import { clipesUsados } from '@/lib/sequenciaAnimacao';
 import { avancar, instanteDo } from './relogio';
 
 /**
  * estudio: { id, cor, nome, texto, luz? } (lib/cenaVideo.js)
  * modelo:  { url, rotacao: [x, y, z] em graus }
- * clipe:   a animação do ficheiro que o modelo toca (-1 = nenhuma)
+ * clipe:   a animação do ficheiro que o modelo toca (-1 = nenhuma), e `seguintes` as que vêm depois dela
  * formato: '16:9', '9:16'… a câmara afasta-se conforme o formato, por isso muda-lo abre o estúdio outra vez
  * relogio: o mesmo ref que a linha do tempo e a gravação usam (relogio.js)
  */
-export default function PalcoPronto({ estudio, modelo, clipe, formato, duracao, relogio, textosPost, som, onCriada, onPronto, onErro }) {
+export default function PalcoPronto({ estudio, modelo, clipe, seguintes, formato, duracao, relogio, textosPost, som, onCriada, onPronto, onErro }) {
   const caixa = useRef(null);
   const palco = useRef(null);
   const tempo = useRef(duracao);
@@ -29,6 +31,10 @@ export default function PalcoPronto({ estudio, modelo, clipe, formato, duracao, 
   const [pronto, setPronto] = useState(false);
   const { url } = modelo;
   const rotacao = modelo.rotacao.join(',');
+  // O estúdio só se monta outra vez quando mudam as animações usadas; a ordem e os instantes mudam logo
+  const usados = clipesUsados(clipe, seguintes).join(',');
+  const animacoes = useRef({ clipe, seguintes });
+  useEffect(() => { animacoes.current = { clipe, seguintes }; }, [clipe, seguintes]);
 
   useEffect(() => { tempo.current = duracao; }, [duracao]);
   useEffect(() => { batida.current = som; }, [som]);
@@ -39,7 +45,10 @@ export default function PalcoPronto({ estudio, modelo, clipe, formato, duracao, 
     canvas.className = 'block h-full w-full';
     caixa.current.appendChild(canvas);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    const densidade = Math.min(window.devicePixelRatio || 1, 1.5); // o estúdio é pesado: no ecrã, chega
+    // O estúdio é pesado: no ecrã, 1,5 chega, e baixa num aparelho que não acompanhe
+    const naDensidade = degrau => densidadeCerta(window.devicePixelRatio, 1.5, degrau);
+    let densidade = naDensidade(degrauAtual());
+    const medir = criarMedidor(degrau => { densidade = naDensidade(degrau); });
     renderer.setPixelRatio(densidade);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     let ativo = true, aDesenhar = true, pedido = 0, antes = performance.now();
@@ -48,6 +57,7 @@ export default function PalcoPronto({ estudio, modelo, clipe, formato, duracao, 
     function imagem(agora) {
       pedido = requestAnimationFrame(imagem);
       if (!aDesenhar || !palco.current) return;
+      medir(document.hasFocus() ? (agora - antes) / 1000 : 0);
       avancar(relogio.current, (agora - antes) / 1000);
       antes = agora;
       if (canvas.width !== Math.round(canvas.clientWidth * densidade) || canvas.height !== Math.round(canvas.clientHeight * densidade)) {
@@ -58,7 +68,7 @@ export default function PalcoPronto({ estudio, modelo, clipe, formato, duracao, 
       palco.current.desenhar(quadro(t), batida.current?.(t), tempo.current);
     }
 
-    abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number), clipe, previa: true })
+    abrirPalco({ renderer, estudio: estudio.id, url, rotacao: rotacao.split(',').map(Number), ...animacoes.current, previa: true })
       .then(p => {
         if (!ativo) { p.dispose(); return; }
         palco.current = p;
@@ -96,7 +106,11 @@ export default function PalcoPronto({ estudio, modelo, clipe, formato, duracao, 
       renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [estudio.id, url, rotacao, clipe, formato, relogio, onCriada, onPronto, onErro]);
+  }, [estudio.id, url, rotacao, usados, formato, relogio, onCriada, onPronto, onErro]);
+
+  useEffect(() => {
+    if (pronto) palco.current?.mudar({ animacoes: { clipe, seguintes } });
+  }, [pronto, clipe, seguintes]);
 
   // Os ajustes ao estúdio mudam sem montar o estúdio outra vez
   useEffect(() => {

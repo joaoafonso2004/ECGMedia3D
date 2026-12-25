@@ -23,6 +23,7 @@ import { CORES_DO_PAPEL, estudioDisponivel } from './estudios/lista.js';
 import { normalizarEstilo } from './estudios/estilos.js';
 import { ajustarFaixaDoEstudio, marcarPonto as marcarPontoDoEstudio } from './estudios/movimento.js';
 import { progressoDaTransicao } from './estudios/transicoes.js';
+import { normalizarSeguintes } from './sequenciaAnimacao.js';
 import { ajustarFaixaDosPontos, instanteNoIntervalo, normalizarIntervalo } from './intervaloAnimacao.js';
 
 /* ─── Medidas da cena ──────────────────────────────────────────── */
@@ -196,7 +197,7 @@ export const CENA_INICIAL = {
   ambiente: { cor: '#0b0904', cor2: null, luz: 'estudio', intensidade: 1, chao: 'nenhum', alturaChao: -3, particulas: 'nenhumas' },
   camara: CAMARA_INICIAL,
   objetos: [],
-  estudio: null, // a cena pronta: { id, cor, nome, texto, luz?, clipe? }, ou null na cena livre
+  estudio: null, // a cena pronta: { id, cor, nome, texto, luz?, clipe?, seguintes? }, ou null na cena livre
 };
 
 /** Um objeto novo, completo. `dados` traz pelo menos o tipo: 'modelo', 'texto' ou 'forma' */
@@ -206,7 +207,7 @@ export function novoObjeto(dados, id = 'o1') {
     id,
     tipo,
     nome: '',
-    ...(tipo === 'modelo' ? { fonte: null, clipe: -1 } : {}), // clipe: a animação do ficheiro que toca (-1 = nenhuma)
+    ...(tipo === 'modelo' ? { fonte: null, clipe: -1 } : {}), // clipe: a animação do ficheiro que toca (-1 = nenhuma); seguintes?: as que vêm depois (sequenciaAnimacao.js)
     ...(tipo === 'texto' ? { texto: 'Olá', letra: 'simples', grossura: 0.3 } : {}),
     ...(tipo === 'forma' ? { forma: 'cubo' } : {}),
     ...bases(CANAIS),
@@ -605,6 +606,7 @@ export const normalizarCamara = (entrada, base = CAMARA_INICIAL) => (
 
 /** O número de uma animação do ficheiro (-1 = nenhuma) */
 const LIMITES_CLIPE = { min: -1, max: 50 };
+const seguintesDe = lista => normalizarSeguintes(lista, c => entre(c, LIMITES_CLIPE, 0), LIMITES.duracao.max);
 
 /** De onde vem um modelo: da biblioteca (pelo número) ou do computador (pela chave do ficheiro em memória) */
 function normalizarFonte(f) {
@@ -631,6 +633,11 @@ export function normalizarObjeto(entrada, base) {
   if (r.tipo === 'modelo') {
     r.fonte = normalizarFonte(entrada.fonte) ?? r.fonte;
     r.clipe = entre(entrada.clipe, LIMITES_CLIPE, 0) ?? r.clipe;
+    if ('seguintes' in entrada) {
+      const seguintes = seguintesDe(entrada.seguintes);
+      if (seguintes.length) r.seguintes = seguintes;
+      else delete r.seguintes;
+    }
   } else if (r.tipo === 'texto') {
     r.texto = textoCurto(entrada.texto, LIMITES.texto) || r.texto;
     r.letra = daLista(LETRAS, entrada.letra) ?? r.letra;
@@ -698,6 +705,7 @@ export function normalizarEstudio(e) {
   const estilo = normalizarEstilo(e.estilo);
   const subtitulo = texto(e.subtitulo, 60);
   const clipe = entre(e.clipe, LIMITES_CLIPE, 0);
+  const seguintes = clipe === null ? [] : seguintesDe(e.seguintes);
   return {
     id: e.id,
     cor: Object.hasOwn(CORES_DO_PAPEL, e.cor) ? e.cor : 'terracota', // o papel do estúdio Cor
@@ -707,6 +715,7 @@ export function normalizarEstudio(e) {
     ...(luz && { luz }),
     ...(estilo && { estilo }),
     ...(clipe !== null && { clipe }),
+    ...(seguintes.length > 0 && { seguintes }),
   };
 }
 
@@ -716,6 +725,14 @@ export function normalizarEstudio(e) {
  */
 export function clipeDoEstudio(estudio, modelo) {
   return estudio?.clipe ?? Math.max(modelo?.clipe ?? 0, 0);
+}
+
+const SEM_SEGUINTES = []; // sempre a mesma lista, para o estúdio não se atualizar sem razão
+
+/** As animações que vêm depois dessa: as do estúdio ou, sem escolha feita nele, as da cena livre */
+export function seguintesDoEstudio(estudio, modelo) {
+  const de = Number.isInteger(estudio?.clipe) ? estudio : modelo?.clipe >= 0 ? modelo : null;
+  return de?.seguintes ?? SEM_SEGUINTES;
 }
 
 /** A linha do tempo usa segundos. Os dois movimentos do estúdio guardam frações da duração. */

@@ -62,7 +62,7 @@ export function comMovimentoPronto(item, valor, duracao) {
   const daCamara = !('tipo' in item);
   const pronto = (daCamara ? MOVIMENTOS_PRONTOS_CAMARA : MOVIMENTOS_PRONTOS).find(m => m.valor === valor);
   if (!pronto) return item;
-  const { intervaloPontos, ...resto } = item;
+  const { intervaloPontos, seguintes, ...resto } = item;
   const parado = { ...resto, ...SEM_MOVIMENTO, ...(item.tipo === 'modelo' ? { clipe: -1 } : {}) };
   const normalizar = daCamara ? normalizarCamara : normalizarObjeto;
   return normalizar(pronto.de(parado, duracao), parado);
