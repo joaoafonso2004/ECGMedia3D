@@ -1,5 +1,10 @@
 'use client';
 
+/**
+ * Guardar, abrir e apagar as predefinições da pessoa.
+ * Ficam na conta (api/presets-video); as antigas, só deste browser, passam para lá.
+ */
+
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePainel } from '@/app/painel/PainelContexto';

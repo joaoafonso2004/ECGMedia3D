@@ -1,3 +1,8 @@
+/**
+ * As curvas de velocidade entre dois pontos de um movimento (suave, linear, com mola…).
+ * Recebem e devolvem o progresso: 0 é o início e 1 é o fim.
+ */
+
 const curvas = {
   suave: k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
   linear: k => k,

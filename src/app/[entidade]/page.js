@@ -1,3 +1,5 @@
+/** Página pública de uma entidade: a apresentação e os seus programas, com os termos do tipo da entidade. */
+
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';

@@ -1,5 +1,7 @@
 'use client';
 
+/** O sino do painel, com as notificações mais recentes em tempo real. */
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';

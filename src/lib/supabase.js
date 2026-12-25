@@ -1,3 +1,8 @@
+/**
+ * Cliente do Supabase para ler o que é público, sem sessão.
+ * Para a sessão da pessoa: supabase-browser.js (no browser) e servidor.js (no servidor).
+ */
+
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

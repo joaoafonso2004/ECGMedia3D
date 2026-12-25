@@ -1,3 +1,5 @@
+/** Estrutura comum a todas as páginas: o tipo de letra, o idioma, o tema claro ou escuro e o canvas 3D partilhado. */
+
 import { Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';

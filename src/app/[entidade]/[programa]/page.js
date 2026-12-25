@@ -1,3 +1,5 @@
+/** Página pública de um programa (curso, departamento…): o logótipo 3D e a grelha dos módulos. */
+
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';

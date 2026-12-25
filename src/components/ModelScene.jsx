@@ -1,5 +1,7 @@
 'use client';
 
+/** O modelo dos cartões e as suas animações (rodar, flutuar, pulsar, vir contra a câmara…), à medida do palco do cartão. */
+
 import { useRef, useMemo, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF, useAnimations } from '@react-three/drei';

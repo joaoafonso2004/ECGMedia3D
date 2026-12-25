@@ -1,5 +1,7 @@
 'use client';
 
+/** Cabeçalho das páginas públicas: a navegação, a pesquisa, o idioma, o tema e a entrada no painel. */
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Form from 'next/form';

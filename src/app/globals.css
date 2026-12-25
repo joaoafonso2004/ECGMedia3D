@@ -1,3 +1,5 @@
+/* Estilos comuns: as cores dos temas claro e escuro, os tamanhos e as peças que se repetem (botões, campos, contentor). */
+
 @import "tailwindcss";
 
 :root {

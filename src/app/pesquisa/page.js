@@ -1,3 +1,5 @@
+/** Página de pesquisa (/pesquisa?q=…): procura em toda a plataforma com a função SQL pesquisar(). */
+
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';

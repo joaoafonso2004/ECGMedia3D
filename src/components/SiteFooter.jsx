@@ -1,3 +1,5 @@
+/** Rodapé das páginas públicas. */
+
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { MarcaRGB } from './SiteHeader';

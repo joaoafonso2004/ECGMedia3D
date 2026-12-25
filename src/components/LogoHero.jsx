@@ -1,5 +1,7 @@
 'use client';
 
+/** O logótipo 3D, carregado só no browser (o three.js não corre no servidor). */
+
 import dynamic from 'next/dynamic';
 
 const LogoModelo3D = dynamic(() => import('@/components/LogoModelo3D'), { ssr: false });

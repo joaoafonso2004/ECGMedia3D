@@ -1,3 +1,8 @@
+/**
+ * Corre antes das páginas do painel e da entrada: renova a sessão do Supabase e manda
+ * para /entrar quem não a tem. As permissões são vistas depois, no painel e na base de dados.
+ */
+
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 

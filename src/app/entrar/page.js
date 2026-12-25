@@ -1,5 +1,7 @@
 'use client';
 
+/** Entrada, registo e recuperação da palavra-passe, com o Supabase Auth. */
+
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { avisoDaRecuperacao, linkDeRecuperacao } from '@/lib/conta';
 import { useRouter } from 'next/navigation';

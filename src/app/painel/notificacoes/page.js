@@ -1,3 +1,5 @@
+/** Página /painel/notificacoes: o histórico completo dos avisos da pessoa. */
+
 import { getTranslations } from 'next-intl/server';
 import NotificacoesPagina from '@/components/NotificacoesPagina';
 

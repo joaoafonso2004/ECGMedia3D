@@ -1,5 +1,7 @@
 'use client';
 
+/** O movimento num estúdio: os movimentos prontos e os valores de cada ponto da câmara e do modelo. */
+
 import { useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {

@@ -1,5 +1,7 @@
 'use client';
 
+/** O estilo do vídeo num estúdio: fundo, cor, movimento, transição e legenda. */
+
 import { useTranslations } from 'next-intl';
 import PresetsGuardados from './PresetsGuardados';
 import { inputCls } from '@/components/tipos/ui';

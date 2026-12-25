@@ -1,3 +1,8 @@
+/**
+ * As regras das predefinições do criador de vídeo (nomes, tipos e opções aceites),
+ * iguais no browser e no servidor.
+ */
+
 import { ESTILO_BASE, normalizarEstilo } from './estilos.js';
 import { copiarTrilho } from './movimento.js';
 

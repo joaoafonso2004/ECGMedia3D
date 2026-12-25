@@ -1,3 +1,8 @@
+/**
+ * O intervalo de tempo em que uma animação acontece: validar, mover os limites e
+ * esticar ou cortar os pontos. Só contas, usadas na linha do tempo do criador de vídeo.
+ */
+
 const limitar = (n, min, max) => Math.min(max, Math.max(min, n));
 
 export function normalizarIntervalo(entrada, limite) {

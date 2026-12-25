@@ -1,3 +1,5 @@
+/** Página pública de um módulo (disciplina, serviço, equipa…): os projetos e os trabalhos aprovados. */
+
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';

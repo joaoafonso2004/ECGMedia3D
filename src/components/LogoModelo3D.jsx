@@ -1,5 +1,7 @@
 'use client';
 
+/** Um modelo 3D pequeno (a rodar, a flutuar ou parado), usado como logótipo de um programa. */
+
 import { useRef, useEffect, Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';

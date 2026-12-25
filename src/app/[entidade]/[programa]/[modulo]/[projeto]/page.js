@@ -1,3 +1,5 @@
+/** Página pública de um projeto ou de um trabalho aprovado: o modelo 3D, a descrição, os autores e os ficheiros. */
+
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';

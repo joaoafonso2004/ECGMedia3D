@@ -1,3 +1,9 @@
+/**
+ * Predefinições do criador de vídeo guardadas na conta da pessoa.
+ * Cada uma é um ficheiro JSON na pasta dela, num bucket privado: só o servidor lhe
+ * mexe, depois de confirmar a sessão.
+ */
+
 import { clienteServico, sessaoDoPedido } from '@/lib/servidor';
 import { nomeDoPreset, opcoesDoPreset, TIPOS_PRESET } from '@/lib/estudios/presets';
 

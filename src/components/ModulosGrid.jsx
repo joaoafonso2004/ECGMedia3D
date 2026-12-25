@@ -1,5 +1,7 @@
 'use client';
 
+/** A grelha de módulos da página do programa, com pesquisa, filtros e ordenação. */
+
 import { useState, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import ModuloCard from './ModuloCard';

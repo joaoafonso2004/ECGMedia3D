@@ -1,3 +1,5 @@
+/** Página inicial: as entidades, os números da plataforma e a explicação de como funciona. */
+
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import Form from 'next/form';

@@ -1,5 +1,7 @@
 'use client';
 
+/** Texto que se escreve letra a letra, uma vez ou a alternar entre várias frases. */
+
 import { useState, useEffect } from 'react';
 
 export default function TypewriterText({

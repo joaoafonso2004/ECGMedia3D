@@ -1,3 +1,8 @@
+/**
+ * O movimento da câmara e do modelo nos estúdios: os trilhos que se podem animar, os
+ * movimentos prontos e as contas para marcar, mover e ler os pontos ao longo do tempo.
+ */
+
 import { progressoDaTransicao, transicaoValida } from './transicoes.js';
 import { ajustarFaixaDosPontos, normalizarIntervalo } from '../intervaloAnimacao.js';
 

@@ -1,3 +1,8 @@
+/**
+ * Mover, rodar e escalar com o teclado e o rato no criador de vídeo (G, R e S).
+ * Prepara o gesto e aplica-o à cena; a cena original só muda quando se confirma.
+ */
+
 import { ALTURA_CENA, canaisDe, itemDaCena, mudarItem, mudarPontosDoEstudio, mudarValores, valoresDosPontos } from '../../lib/cenaVideo.js';
 import { marcarPonto, valorNoInstante } from '../../lib/estudios/movimento.js';
 
