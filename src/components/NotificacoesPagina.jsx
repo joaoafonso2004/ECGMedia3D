@@ -96,6 +96,7 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
 
   async function abrir(n) {
     if (!n.lida) {
+      setLista(prev => prev.map(x => x.id_notificacao === n.id_notificacao ? { ...x, lida: true } : x));
       try { await marcarComoLida(createSupabaseBrowser(), n.id_notificacao); } catch {}
     }
     seguirNotificacao(n, link => router.push(link));
@@ -135,7 +136,7 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
 
   return (
     <div className="p-8 max-w-3xl mx-auto">
-      <div className="flex items-start justify-between gap-4 mb-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-tinta">{texto('titulo')}</h1>
           <p className="text-sm text-cinza mt-1">{texto('descricao')}</p>
@@ -188,9 +189,9 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
             {lista.map(n => {
               const { titulo, mensagem } = textoDaNotificacao(n, texto, comum('semTitulo'));
               return (
-              <li key={n.id_notificacao} className={`group flex items-start gap-3 px-5 py-4 ${n.lida ? '' : 'bg-papel'}`}>
+              <li key={n.id_notificacao} className={`group flex flex-wrap items-start gap-x-3 gap-y-1 px-5 py-4 sm:flex-nowrap ${n.lida ? '' : 'bg-papel'}`}>
                 <IconTipoNotificacao tipo={n.tipo} />
-                <button type="button" onClick={() => abrir(n)} className="flex-1 min-w-0 text-left">
+                <button type="button" onClick={() => abrir(n)} className="flex-1 min-w-0 basis-0 text-left">
                   <span className="flex items-center gap-2">
                     <span className={`text-sm ${n.lida ? 'text-tinta-2' : 'text-tinta font-medium'}`}>{titulo}</span>
                     <span className={`text-[10px] uppercase tracking-wider font-semibold ${TIPOS_NOTIFICACAO[n.tipo]?.cor ?? 'text-cinza'}`}>
@@ -202,14 +203,13 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
                     {tempoRelativo(n.created_at, texto, formato)} · {formato.dateTime(new Date(n.created_at), { dateStyle: 'short', timeStyle: 'short' })}
                   </span>
                 </button>
-                <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition shrink-0">
+                <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => alternarLida(n)}
                     className="h-8 px-2.5 rounded-md text-xs text-cinza hover:bg-papel hover:text-tinta transition"
-                    title={n.lida ? texto('marcarPorLer') : texto('marcarLida')}
                   >
-                    {n.lida ? texto('porLer') : texto('lida')}
+                    {n.lida ? texto('marcarPorLer') : texto('marcarLida')}
                   </button>
                   <button
                     type="button"

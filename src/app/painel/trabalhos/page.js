@@ -23,6 +23,7 @@ import { modulosOndePode } from '@/lib/painel';
 import { ESTADOS, ORDENS, contarPorEstado, estadoAoEnviar, linkNoSite, ordenar, trabalhosDaEntidade } from '@/lib/trabalhos';
 import { COLUNAS_VIDEO, ficheirosDoTrabalho, ficheirosDoVideo, idDoEndereco, juntarVideos, linkFazerVideo, semColunasDoVideo } from '@/lib/videoDoTrabalho';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
+import { avisarTrabalhoMudou } from '@/lib/conversas';
 import { apagarFicheiro } from '@/lib/envio';
 import { erroDaBase } from '@/lib/erros';
 import { Modal } from '@/components/tipos/ui';
@@ -182,6 +183,7 @@ export default function PainelMeusTrabalhos({ searchParams }) {
       return false;
     }
     setAviso({ texto: mensagem });
+    avisarTrabalhoMudou();
     setDados(await pedido());
     return true;
   }
@@ -209,6 +211,7 @@ export default function PainelMeusTrabalhos({ searchParams }) {
     if (error || !linhas?.length) throw new Error(error ? erroDaBase(error, erros) : texto('erroApagar'));
     setAberto(null);
     setAviso({ texto: mensagemDe('apagado', item) });
+    avisarTrabalhoMudou();
     // Depois da linha: se o ficheiro falhar, só fica um ficheiro sem uso, e não um trabalho sem ficheiro
     ficheirosDoTrabalho(item).forEach(url => apagarFicheiro(url).catch(() => {}));
     setDados(await pedido());

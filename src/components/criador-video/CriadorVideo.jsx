@@ -45,7 +45,7 @@ import MovimentoEstudio from './MovimentoEstudio';
 import PalcoPronto from './PalcoPronto';
 import PainelItem from './PainelItem';
 import { PainelCenario, PainelVideo } from './PainelCena';
-import { inputCls } from '@/components/tipos/ui';
+import { inputCls, useAvisoSaida } from '@/components/tipos/ui';
 import { AnimacoesDoFicheiro, BotaoSinal, Deslizador, Fichas, Opcoes, Seccao } from './controlos';
 import { ErroDoCriador, GravacaoCancelada, descarregar, fotografar, gravar } from './exportar';
 import { prepararVersoes } from './versoes';
@@ -462,6 +462,7 @@ export default function CriadorVideo({ idTrabalho = null }) {
   const controlo = useRef(null);
   const [gravacao, setGravacao] = useState({ estado: 'parado' });
   const aGravar = gravacao.estado === 'a-gravar';
+  useAvisoSaida(gravacao.aGuardar != null); // fechar ou recarregar a meio do envio perdia o vídeo sem aviso
   const modeloDoEstudio = cena.estudio && principal ? modelos(principal.fonte) : null;
   const mudarEstudio = (valores, chave) => mudar(c => ({ ...c, estudio: normalizarEstudio({ ...c.estudio, ...valores }) }), chave);
   // Ao escrever, mantém o espaço no fim da última palavra até à próxima tecla.

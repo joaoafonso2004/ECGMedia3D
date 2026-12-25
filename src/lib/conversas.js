@@ -31,6 +31,10 @@ export const janela = {
 
 export const EVENTO_ABRIR_MENSAGENS = 'mensagens:abrir';
 
+/** O estado de um trabalho mudou nesta página: a janela volta a pedir as conversas, que o mostram */
+export const EVENTO_TRABALHO_MUDOU = 'mensagens:trabalho-mudou';
+export const avisarTrabalhoMudou = () => window.dispatchEvent(new Event(EVENTO_TRABALHO_MUDOU));
+
 let porAbrir = null;
 
 /**

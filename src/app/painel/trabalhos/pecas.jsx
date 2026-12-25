@@ -577,6 +577,13 @@ export function DetalheTrabalho({
   const acoes = acoesDoTrabalho(item, { podeSubmeter: modulosEnvio.length > 0 });
   const dasMensagens = useTranslations('site.mensagens');
   const [aEnviar, setAEnviar] = useState(false);
+  const caixaEnvio = useRef(null);
+  // A escolha do módulo abre no fim da janela, muitas vezes fora do ecrã: traz-se à vista
+  useEffect(() => {
+    if (!aEnviar) return;
+    caixaEnvio.current?.scrollIntoView({ block: 'nearest' });
+    caixaEnvio.current?.querySelector('select')?.focus({ preventScroll: true });
+  }, [aEnviar]);
   const inicial = modulosEnvio.find(m => m.id_modulo === item.id_modulo) ?? (modulosEnvio.length === 1 ? modulosEnvio[0] : null);
   const [destino, setDestino] = useState(inicial ? String(inicial.id_modulo) : '');
   const publicaEm = id => estadoAoEnviar(id, idsPublicar) === 'aprovado';
@@ -617,7 +624,7 @@ export function DetalheTrabalho({
         onEnviar={onEnviarVideo} onCancelar={onCancelarVideo} onApagar={onApagarVideo} />
 
       {aEnviar ? (
-        <div className="rounded-xl border border-dashed border-linha-2 p-4">
+        <div ref={caixaEnvio} className="scroll-m-5 rounded-xl border border-dashed border-linha-2 p-4">
           <Campo rotulo={texto(publicaSempre ? 'publicarEm' : 'enviarPara', { modulo: moduloEmFrase })} htmlFor={`${ids}-destino`}>
             <EscolhaModulo id={`${ids}-destino`} valor={destino} onChange={setDestino} modulos={modulosEnvio} termos={t} agrup={agrup} />
           </Campo>

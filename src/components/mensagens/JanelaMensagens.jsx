@@ -15,8 +15,9 @@ import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import {
-  EVENTO_ABRIR_MENSAGENS, contactosDoTrabalho, conversaCom, janela, listarConversas, pedidoPorAbrir, totalPorLer,
+  EVENTO_ABRIR_MENSAGENS, EVENTO_TRABALHO_MUDOU, contactosDoTrabalho, conversaCom, janela, listarConversas, pedidoPorAbrir, totalPorLer,
 } from '@/lib/conversas';
+import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
 import { IDIOMA_PADRAO, idiomaDoLocale } from '@/lib/idiomas';
 import { getLinhasTerminologia, resolverTermos } from '@/lib/terminologia';
 import { IconeBalao, IconeFechar } from '@/components/Icones';
@@ -110,6 +111,19 @@ export default function JanelaMensagens({ eu }) {
     window.addEventListener('focus', carregar);
     return () => { clearInterval(t); window.removeEventListener('focus', carregar); };
   }, [disponivel, tempoReal, carregar]);
+
+  // O estado do trabalho de que se fala: mudado nesta página, ou por outra pessoa (chega um aviso).
+  // O aviso de uma mensagem não conta: essa já vem pelo tempo real.
+  useEffect(() => {
+    if (!disponivel) return;
+    const aoNotificar = e => { if (e.detail?.tipo !== 'mensagem_nova') carregar(); };
+    window.addEventListener(EVENTO_TRABALHO_MUDOU, carregar);
+    window.addEventListener(EVENTO_NOTIFICACAO_NOVA, aoNotificar);
+    return () => {
+      window.removeEventListener(EVENTO_TRABALHO_MUDOU, carregar);
+      window.removeEventListener(EVENTO_NOTIFICACAO_NOVA, aoNotificar);
+    };
+  }, [disponivel, carregar]);
 
   /* ─── O que está aberto ─── */
   // A conversa aberta segue a lista: o estado do trabalho, o "Lida" e se ainda se pode escrever

@@ -22,6 +22,7 @@ import { agrupamentos } from '@/lib/rotulos';
 import { modulosOndePode } from '@/lib/painel';
 import { ordenar } from '@/lib/trabalhos';
 import { EVENTO_NOTIFICACAO_NOVA } from '@/lib/notificacoes';
+import { avisarTrabalhoMudou } from '@/lib/conversas';
 import { erroDaBase } from '@/lib/erros';
 import { juntarCapas } from '@/lib/capas';
 import { chaveDoPedido, consultarComVideos, idDoEndereco, pedidosDeAprovacao, videoDoPedido } from '@/lib/videoDoTrabalho';
@@ -190,6 +191,7 @@ export default function PainelAprovacoes({ searchParams }) {
       return false;
     }
     setAviso({ texto: mensagem });
+    avisarTrabalhoMudou();
     if (fechar) setAberto(null);
     setDados(await pedido());
     return true;
