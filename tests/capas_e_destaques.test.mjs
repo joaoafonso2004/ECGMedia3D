@@ -5,7 +5,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { imagemDoProjeto, modeloDoProjeto, mosaicoDoPrograma } from '../src/lib/capaDoProjeto.js';
+import { imagemDoProjeto, modeloDoProjeto, mosaicoDoPrograma, projetosSemImagem } from '../src/lib/capaDoProjeto.js';
 import { escolherDestaques, getDestaques } from '../src/lib/destaques.js';
 
 const F = 'https://ficheiros.test/';
@@ -34,6 +34,19 @@ describe('A imagem e o modelo de um projeto', () => {
       assert.equal(imagemDoProjeto(p), null);
       assert.equal(modeloDoProjeto(p), null);
     }
+  });
+});
+
+describe('Os resultados da pesquisa sem imagem', () => {
+  it('só procura a capa dos projetos que vieram sem ela', () => {
+    assert.deepEqual(projetosSemImagem([
+      { tipo: 'projeto', imagem: null, caminho: '/ipvc/ecgm/2/21' },
+      { tipo: 'projeto', imagem: `${F}a.webp`, caminho: '/ipvc/ecgm/2/22' },
+      { tipo: 'trabalho', imagem: null, caminho: '/ipvc/ecgm/2?ver=9' },
+      { tipo: 'disciplina', imagem: null, caminho: '/ipvc/ecgm/2' },
+      { tipo: 'projeto', imagem: null, caminho: null },
+    ]), [21]);
+    assert.deepEqual(projetosSemImagem(), []);
   });
 });
 

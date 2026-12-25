@@ -12,6 +12,7 @@ import { supabase } from '@/lib/supabase';
 import { getLinhasTerminologia, getTermos, resolverTermos } from '@/lib/terminologia';
 import { agrupamentos, anoSemestre } from '@/lib/rotulos';
 import { idiomaDoLocale } from '@/lib/idiomas';
+import { imagemDoProjeto } from '@/lib/capaDoProjeto';
 
 /** O código vem do URL: % e _ não podem funcionar como curingas no ilike */
 const literal = texto => String(texto).replace(/[\\%_]/g, '\\$&');
@@ -85,4 +86,19 @@ export async function getDetalhesDosModulos(ids) {
     const grupos = agrupamentos(resolverTermos(linhas, entidade, idioma), config);
     return [m.id_modulo, [m.programa?.codigo, anoSemestre(m.ano, m.semestre, grupos)].filter(Boolean).join(' · ')];
   }));
+}
+
+/**
+ * As imagens dos projetos que a pesquisa devolveu sem nenhuma. A função pesquisar() só vê o
+ * ficheiro do próprio projeto; aqui contam também os anexos e a capa do módulo, como no resto
+ * do site. Devolve { [id_projetos]: url }; se a consulta falhar, os cartões mostram a inicial.
+ */
+export async function getCapasDosProjetos(ids) {
+  if (ids.length === 0) return {};
+  const { data, error } = await supabase
+    .from('projetos')
+    .select('id_projetos, projeto_url, media_items!id_projetos ( tipo, url ), modulo ( modulo_media ( media_items ( tipo, url ) ) )')
+    .in('id_projetos', ids);
+  if (error) console.error('[Supabase] Erro ao carregar as capas da pesquisa:', error.message);
+  return Object.fromEntries((data ?? []).map(p => [p.id_projetos, imagemDoProjeto(p, p.modulo)]));
 }

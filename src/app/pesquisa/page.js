@@ -7,7 +7,8 @@ import { supabase } from '@/lib/supabase';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import CampoPesquisa from '@/components/CampoPesquisa';
-import { getDetalhesDosModulos } from '@/lib/publico';
+import { getCapasDosProjetos, getDetalhesDosModulos } from '@/lib/publico';
+import { projetosSemImagem } from '@/lib/capaDoProjeto';
 import { getLinhasTerminologia, resolverTermos } from '@/lib/terminologia';
 import { idiomaDoLocale } from '@/lib/idiomas';
 
@@ -52,7 +53,11 @@ async function pesquisar(termo) {
   const eModulo = r => r.tipo === 'modulo' || r.tipo === 'disciplina';
   const idDe = r => (eModulo(r) ? Number(r.caminho?.split('/').pop()) || null : null);
   const resultados = data ?? [];
-  const detalhes = await getDetalhesDosModulos(resultados.map(idDe).filter(Boolean));
+  const [detalhes, capas] = await Promise.all([
+    getDetalhesDosModulos(resultados.map(idDe).filter(Boolean)),
+    getCapasDosProjetos(projetosSemImagem(resultados)),
+  ]);
+  const capaDe = r => r.imagem ?? (r.tipo === 'projeto' ? capas[r.caminho?.split('/').pop()] : null) ?? null;
 
   // Cada resultado com o nome da sua entidade e a palavra que ela usa para ele
   const termos = new Map();
@@ -64,7 +69,7 @@ async function pesquisar(termo) {
   };
 
   return {
-    resultados: resultados.map(r => ({ ...r, ...daEntidade(r), detalhe: detalhes[idDe(r)] ?? r.detalhe })),
+    resultados: resultados.map(r => ({ ...r, ...daEntidade(r), imagem: capaDe(r), detalhe: detalhes[idDe(r)] ?? r.detalhe })),
     erro: null,
   };
 }

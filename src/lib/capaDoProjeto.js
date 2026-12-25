@@ -1,6 +1,6 @@
 /**
  * A imagem que representa um projeto fora da sua página: nos destaques do início, nos cartões
- * da entidade e quando se partilha a ligação. Só contas, sem pedidos à base de dados.
+ * da entidade, na pesquisa e quando se partilha a ligação. Só contas, sem pedidos à base de dados.
  *
  * Um projeto vem com `projeto_url` e os anexos em `media_items`; o módulo, com `modulo_media`.
  */
@@ -29,6 +29,14 @@ export function imagemDoProjeto(projeto, modulo = null) {
   const modelo = nomeDoFicheiro(modeloDoProjeto(projeto));
   const mesmo = modelo && doModulo.some(m => tipoMedia(m) === 'modelo' && nomeDoFicheiro(m.url) === modelo);
   return (mesmo && doModulo.find(m => tipoMedia(m) === 'imagem')?.url) || null;
+}
+
+/** Os ids dos projetos que a pesquisa devolveu sem imagem (o id é o fim do caminho) */
+export function projetosSemImagem(resultados = []) {
+  return resultados
+    .filter(r => r.tipo === 'projeto' && !r.imagem)
+    .map(r => Number(r.caminho?.split('/').pop()))
+    .filter(id => Number.isInteger(id) && id > 0);
 }
 
 /**
