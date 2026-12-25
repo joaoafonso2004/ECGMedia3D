@@ -17,7 +17,10 @@
 /* Cores da área pública (redesign).
    Base: preto do logótipo UNIPVC e verde-azulado do portal ipvc.pt.
    O vermelho, verde e azul do curso ficam para o logótipo e para
-   distinguir projetos, módulos e autores. */
+   distinguir projetos, módulos e autores.
+   O contraste do texto com o fundo passa o mínimo de 4,5:1 (WCAG AA): por isso a cor de
+   ação tem outro valor quando é texto (--text-color-acao), mais claro no modo escuro.
+   Confirmado em tests/contraste.test.mjs. */
 @theme {
   --color-papel: #f6f5f2;
   --color-superficie: #ffffff;
@@ -25,10 +28,11 @@
   --color-mosaico-2: #e2dfd7;
   --color-tinta: #0b0904;
   --color-tinta-2: #4a463e;
-  --color-cinza: #858075;
+  --color-cinza: #6b665c;
   --color-linha: rgb(11 9 4 / 0.1);
   --color-linha-2: rgb(11 9 4 / 0.18);
   --color-acao: #12616d;
+  --text-color-acao: #12616d;
   --color-acao-escuro: #0d4c56;
   --color-ecgm-r: #e2362a;
   --color-ecgm-g: #12a463;
@@ -50,11 +54,12 @@ html.dark {
   --color-mosaico-2: #2e2b26;
   --color-tinta: #f2f0eb;
   --color-tinta-2: #c2bdb2;
-  --color-cinza: #8f897e;
+  --color-cinza: #a09a8e;
   --color-linha: rgb(242 240 235 / 0.1);
   --color-linha-2: rgb(242 240 235 / 0.2);
-  --color-acao: #2a8f9b;
-  --color-acao-escuro: #227985;
+  --color-acao: #237f8a;
+  --color-acao-escuro: #1c6a74;
+  --text-color-acao: #5cb8c4;
   --color-ecgm-r: #ef5a4f;
   --color-ecgm-g: #2fbf7d;
   --color-ecgm-b: #5a85f0;

@@ -20,7 +20,13 @@ const geistMono = Geist_Mono({
 
 export async function generateMetadata() {
   const t = await getTranslations('site.meta');
-  return { title: 'ECGMedia3D', description: t('geral') };
+  // O título, a descrição e a imagem (opengraph-image) de cada página também servem para partilhar a ligação
+  return {
+    title: 'ECGMedia3D',
+    description: t('geral'),
+    openGraph: { siteName: 'ECGMedia3D', type: 'website' },
+    twitter: { card: 'summary_large_image' },
+  };
 }
 
 /** Os textos que os componentes de todo o site usam no browser */

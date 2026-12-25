@@ -117,3 +117,11 @@ export function IconeEscrever(p) {
 export function IconePessoa(p) {
   return <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" /></Svg>;
 }
+
+/* Partilhar um projeto */
+export function IconePartilhar(p) {
+  return <Svg {...p}><path d="M12 15V4m0 0L8 8m4-4 4 4" /><path d="M7 11H6a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-1" /></Svg>;
+}
+export function IconeLigacao(p) {
+  return <Svg {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></Svg>;
+}

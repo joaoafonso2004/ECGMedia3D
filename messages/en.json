@@ -48,6 +48,14 @@
       "pesquisar": "Search",
       "atalhos": "Or see the <entidades>entities</entidades> and <como>how the platform works</como>.",
       "numeros": "Platform figures",
+      "palco": {
+        "modelo": "3D model: {titulo}",
+        "escolher": "Choose the project on stage"
+      },
+      "destaques": {
+        "titulo": "Featured projects",
+        "ver": "Browse by entity"
+      },
       "entidades": {
         "titulo": "Entities",
         "descricao": "Choose an entity to see what it has published.",
@@ -111,7 +119,27 @@
       "voltar": "Back to the {modulo}",
       "ficheiros": "{projeto} files",
       "anexos": "{n, plural, one {# attachment} other {# attachments}}",
-      "modelo": "3D model: {titulo}"
+      "modelo": "3D model: {titulo}",
+      "ficha": {
+        "titulo": "3D model details",
+        "triangulos": "Triangles",
+        "animacoes": "Animations",
+        "nenhuma": "None",
+        "ficheiro": "File",
+        "licenca": "Licence and credits"
+      },
+      "partilha": {
+        "partilhar": "Share",
+        "copiar": "Copy link",
+        "copiada": "Link copied",
+        "falhou": "The link could not be copied. Copy the address from the browser bar."
+      }
+    },
+    "cenarios": {
+      "titulo": "Backdrop",
+      "claro": "Light",
+      "cor": "Colour",
+      "escuro": "Dark"
     },
     "galeria": {
       "ampliar": "Enlarge",

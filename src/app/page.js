@@ -1,4 +1,4 @@
-/** Página inicial: as entidades, os números da plataforma e a explicação de como funciona. */
+/** Página inicial: um projeto em 3D, os projetos em destaque, as entidades e a explicação de como funciona. */
 
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
@@ -6,7 +6,10 @@ import Form from 'next/form';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
-import { getLinhasTerminologia, resolverTermos, contar, minuscula, publicado, publicados } from '@/lib/terminologia';
+import PalcoInicio from '@/components/inicio/PalcoInicio';
+import CartaoDestaque from '@/components/inicio/CartaoDestaque';
+import { getDestaques } from '@/lib/destaques';
+import { getLinhasTerminologia, resolverTermos, contar, minuscula, publicado, publicados, verUm } from '@/lib/terminologia';
 import { idiomaDoLocale } from '@/lib/idiomas';
 
 // Gerada a cada visita: sem isto, o Next.js gerava-a uma vez no build e os
@@ -56,9 +59,9 @@ export default async function HomePage() {
   const formato = await getFormatter();
   const idioma = idiomaDoLocale(await getLocale());
 
-  const [{ data: entidades, error }, programas, modulos, projetos, linhasTermos] = await Promise.all([
+  const [{ data: entidades, error }, programas, modulos, projetos, linhasTermos, destaques] = await Promise.all([
     getEntidades(), contarLinhas('programa'), contarLinhas('modulo'), contarLinhas('projetos'),
-    getLinhasTerminologia(supabase, idioma),
+    getLinhasTerminologia(supabase, idioma), getDestaques(supabase),
   ]);
 
   // Totais da plataforma: juntam entidades de tipos diferentes, por isso usam as palavras neutras
@@ -75,61 +78,76 @@ export default async function HomePage() {
     [projetos, minuscula((projetos === 1 ? publicado : publicados)(geral.projeto))],
   ].filter(([n]) => typeof n === 'number');
 
+  const comPalco = destaques.palco.length > 0;
+
   return (
     <div className="min-h-screen bg-papel text-tinta">
       <SiteHeader atual="inicio" />
 
       <main className="contentor">
         {/* ── Apresentação ───────────────────────────────────────── */}
-        <section className="max-w-3xl pt-12 md:pt-20">
-          <p className="text-[13px] font-medium text-cinza">{t('etiqueta')}</p>
-          <h1 className="mt-4 text-[clamp(36px,4.6vw,70px)] font-semibold leading-[1.03] tracking-[-0.035em] text-balance">
-            {t('titulo')}
-          </h1>
-          <p className="mt-5 max-w-[54ch] text-[clamp(17px,1.25vw,19px)] text-tinta-2">
-            {t('descricao')}
-          </p>
-          <Form action="/pesquisa" role="search" className="mt-7 flex max-w-xl gap-2.5">
-            <label htmlFor="inicio-pesquisa" className="sr-only">{t('pesquisar')}</label>
-            <span className="relative flex-1">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                   className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cinza">
-                <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
-              </svg>
-              <input
-                id="inicio-pesquisa"
-                name="q"
-                type="search"
-                required
-                minLength={2}
-                autoComplete="off"
-                placeholder={t('procurar')}
-                className="h-12 w-full rounded-[10px] border border-linha-2 bg-superficie pl-10 pr-3 text-base text-tinta
-                           placeholder:text-cinza focus:border-acao focus:outline-none focus:ring-3 focus:ring-acao/15"
-              />
-            </span>
-            <button type="submit" className="botao-acao h-12 px-5">{t('pesquisar')}</button>
-          </Form>
-          <p className="mt-4 text-[15px] text-tinta-2">
-            {t.rich('atalhos', {
-              entidades: texto => <a href="#entidades" className="font-medium text-acao hover:underline">{texto}</a>,
-              como: texto => <a href="#como-funciona" className="font-medium text-acao hover:underline">{texto}</a>,
-            })}
-          </p>
+        <section className={comPalco
+          ? 'grid items-center gap-10 pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-14 lg:pt-14'
+          : 'max-w-3xl pt-12 md:pt-20'}>
+          <div>
+            <p className="text-[13px] font-medium text-cinza">{t('etiqueta')}</p>
+            <h1 className="mt-4 text-[clamp(36px,4.3vw,60px)] font-semibold leading-[1.03] tracking-[-0.035em] text-balance">
+              {t('titulo')}
+            </h1>
+            <p className="mt-5 max-w-[54ch] text-[clamp(17px,1.25vw,19px)] text-tinta-2">
+              {t('descricao')}
+            </p>
+            <Form action="/pesquisa" role="search" className="mt-7 flex max-w-xl gap-2.5">
+              <label htmlFor="inicio-pesquisa" className="sr-only">{t('pesquisar')}</label>
+              <span className="relative flex-1">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                     className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cinza">
+                  <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                  id="inicio-pesquisa"
+                  name="q"
+                  type="search"
+                  required
+                  minLength={2}
+                  autoComplete="off"
+                  placeholder={t('procurar')}
+                  className="h-12 w-full rounded-[10px] border border-linha-2 bg-superficie pl-10 pr-3 text-base text-tinta
+                             placeholder:text-cinza focus:border-acao focus:outline-none focus:ring-3 focus:ring-acao/15"
+                />
+              </span>
+              <button type="submit" className="botao-acao h-12 px-5">{t('pesquisar')}</button>
+            </Form>
+            <p className="mt-4 text-[15px] text-tinta-2">
+              {t.rich('atalhos', {
+                entidades: texto => <a href="#entidades" className="font-medium text-acao hover:underline">{texto}</a>,
+                como: texto => <a href="#como-funciona" className="font-medium text-acao hover:underline">{texto}</a>,
+              })}
+            </p>
+            {numeros.length > 0 && (
+              <ul aria-label={t('numeros')} className="mt-8 flex flex-wrap gap-x-7 gap-y-2 text-[15px] text-tinta-2">
+                {numeros.map(([n, legenda]) => (
+                  <li key={legenda}>
+                    <b className="mr-1 text-xl font-semibold tracking-tight text-tinta tabular-nums">{formato.number(n)}</b> {legenda}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {comPalco && <PalcoInicio destaques={destaques.palco} abrir={verUm(geral.projeto)} />}
         </section>
 
-        {/* ── Números ────────────────────────────────────────────── */}
-        {numeros.length > 0 && (
-          <section aria-label={t('numeros')} className="mt-14 grid grid-cols-2 rounded-xl border border-linha bg-superficie md:grid-cols-4">
-            {numeros.map(([n, legenda], i) => (
-              <div
-                key={legenda}
-                className={`border-linha px-6 py-5 ${i % 2 === 1 ? 'border-l' : ''} ${i === 2 ? 'md:border-l' : ''} ${i >= 2 ? 'border-t md:border-t-0' : ''}`}
-              >
-                <b className="block text-3xl font-semibold tracking-tight tabular-nums">{formato.number(n)}</b>
-                <span className="text-sm text-cinza">{legenda}</span>
-              </div>
-            ))}
+        {/* ── Projetos em destaque ──────────────────────────────── */}
+        {destaques.cartoes.length > 0 && (
+          <section aria-labelledby="destaques-titulo" className="pt-16 md:pt-24">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <h2 id="destaques-titulo" className="text-[clamp(24px,2.4vw,34px)] font-semibold tracking-[-0.028em]">{t('destaques.titulo')}</h2>
+              <a href="#entidades" className="botao">{t('destaques.ver')}</a>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {destaques.cartoes.map(d => <CartaoDestaque key={d.id} destaque={d} />)}
+            </div>
           </section>
         )}
 

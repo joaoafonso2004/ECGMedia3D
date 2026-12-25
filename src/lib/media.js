@@ -27,3 +27,11 @@ export function tipoMedia(item) {
   if (IMAGEM.includes(tipo)) return 'imagem';
   return tipoDoUrl(item?.url) ?? 'outro';
 }
+
+/** 1536000 → "1,5 MB" · "1.5 MB" (formato: o useFormatter ou getFormatter do next-intl) */
+export function formatarTamanho(bytes, formato) {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1
+    ? `${formato.number(mb, { maximumFractionDigits: 1 })} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}

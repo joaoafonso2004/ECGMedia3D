@@ -48,6 +48,14 @@
       "pesquisar": "Pesquisar",
       "atalhos": "Ou veja as <entidades>entidades</entidades> e <como>como funciona</como> a plataforma.",
       "numeros": "Números da plataforma",
+      "palco": {
+        "modelo": "Modelo 3D: {titulo}",
+        "escolher": "Escolher o projeto do palco"
+      },
+      "destaques": {
+        "titulo": "Projetos em destaque",
+        "ver": "Ver por entidade"
+      },
       "entidades": {
         "titulo": "Entidades",
         "descricao": "Escolha uma entidade para ver o que publicou.",
@@ -111,7 +119,27 @@
       "voltar": "Voltar {genero, select, f {à} other {ao}} {modulo}",
       "ficheiros": "Ficheiros {genero, select, f {da} other {do}} {projeto}",
       "anexos": "{n, plural, one {# anexo} other {# anexos}}",
-      "modelo": "Modelo 3D: {titulo}"
+      "modelo": "Modelo 3D: {titulo}",
+      "ficha": {
+        "titulo": "Dados do modelo 3D",
+        "triangulos": "Triângulos",
+        "animacoes": "Animações",
+        "nenhuma": "Nenhuma",
+        "ficheiro": "Ficheiro",
+        "licenca": "Licença e créditos"
+      },
+      "partilha": {
+        "partilhar": "Partilhar",
+        "copiar": "Copiar ligação",
+        "copiada": "Ligação copiada",
+        "falhou": "Não foi possível copiar. Copie o endereço na barra do browser."
+      }
+    },
+    "cenarios": {
+      "titulo": "Cenário",
+      "claro": "Claro",
+      "cor": "Cor",
+      "escuro": "Escuro"
     },
     "galeria": {
       "ampliar": "Ampliar",

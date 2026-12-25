@@ -52,3 +52,9 @@ export function densidade(doEcra, maximo, degrau) {
   const inteira = Math.min(Math.max(1, doEcra || 1), maximo);
   return Math.max(MENOR_DENSIDADE, inteira * DEGRAUS[Math.min(degrau, DEGRAUS.length - 1)]);
 }
+
+/** Telemóvel em poupança de dados ou com pouca memória: o modelo não carrega sozinho */
+export function deveEsperar() {
+  if (typeof navigator === 'undefined') return false;
+  return Boolean(navigator.connection?.saveData) || (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2);
+}

@@ -1,4 +1,4 @@
-/** Página pública de uma entidade: a apresentação e os seus programas, com os termos do tipo da entidade. */
+/** Página pública de uma entidade: a apresentação e os seus programas com imagens dos projetos, com os termos do tipo da entidade. */
 
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
@@ -7,8 +7,10 @@ import { getTranslations } from 'next-intl/server';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
+import MosaicoPrograma from '@/components/MosaicoPrograma';
 import { getTermosDe, metadadosEmFalta } from '@/lib/publico';
 import { contar, ver, minuscula, maiuscula } from '@/lib/terminologia';
+import { mosaicoDoPrograma } from '@/lib/capaDoProjeto';
 
 /* ─── Fetches ───────────────────────────────────────────────────── */
 
@@ -23,10 +25,13 @@ async function getEntidade(slug) {
   return data;
 }
 
+/* Cada programa com os seus módulos e projetos, para as contagens e as imagens do cartão */
 async function getProgramas(idEntidade) {
   const { data, error } = await supabase
     .from('programa')
-    .select('id_programa, nome, codigo, descricao')
+    .select(`id_programa, nome, codigo, descricao,
+      modulo ( id_modulo, modulo_media ( media_items ( tipo, url ) ),
+        projetos ( id_projetos, titulo, projeto_url, media_items!id_projetos ( tipo, url ) ) )`)
     .eq('id_entidade', idEntidade)
     .order('nome', { ascending: true });
 
@@ -34,8 +39,19 @@ async function getProgramas(idEntidade) {
     console.error('[Supabase] Erro ao carregar programas:', error.message);
     return [];
   }
-  return data ?? [];
+  return (data ?? []).map(({ modulo, ...p }) => ({
+    ...p,
+    n_modulos: modulo.length,
+    n_projetos: modulo.reduce((n, m) => n + m.projetos.length, 0),
+    imagens: mosaicoDoPrograma(modulo),
+  }));
 }
+
+/** "2 serviços · 4 projetos", sem os que são zero */
+const resumo = (termos, modulos, projetos) => [
+  modulos > 0 && contar(termos.modulo, modulos),
+  projetos > 0 && contar(termos.projeto, projetos),
+].filter(Boolean).join(' · ');
 
 /* ─── Metadata dinâmico ────────────────────────────────────────── */
 export async function generateMetadata({ params }) {
@@ -64,6 +80,7 @@ export default async function EntidadePage({ params }) {
     getProgramas(idEntidade),
     getTermosDe(entidade),
   ]);
+  const total = chave => programas.reduce((n, p) => n + p[chave], 0);
 
   return (
     <div className="min-h-screen bg-papel text-tinta">
@@ -82,7 +99,7 @@ export default async function EntidadePage({ params }) {
             <p className="mt-4 max-w-[60ch] text-lg text-tinta-2">{entidade.descricao}</p>
           )}
           <p className="mt-4 text-sm text-cinza">
-            {contar(termos.programa, programas.length)}
+            {[contar(termos.programa, programas.length), resumo(termos, total('n_modulos'), total('n_projetos'))].filter(Boolean).join(' · ')}
           </p>
         </section>
 
@@ -104,23 +121,23 @@ export default async function EntidadePage({ params }) {
                 <Link
                   key={p.id_programa ?? p.codigo}
                   href={`/${slug}/${(p.codigo ?? '').toLowerCase()}`}
-                  className="group flex min-h-[200px] flex-col rounded-xl border border-linha bg-superficie p-6
+                  className="group flex flex-col overflow-hidden rounded-xl border border-linha bg-superficie
                              transition hover:border-acao hover:ring-3 hover:ring-acao/10"
                 >
-                  {p.codigo && (
-                    <span className="self-start rounded-md bg-mosaico px-2 py-1 font-mono text-xs font-medium text-tinta-2">
-                      {p.codigo}
+                  <MosaicoPrograma imagens={p.imagens} codigo={p.codigo} />
+                  <span className="flex flex-1 flex-col p-5">
+                    {p.codigo && <span className="font-mono text-xs font-medium text-cinza">{p.codigo}</span>}
+                    <h2 className="mt-1 line-clamp-2 text-lg font-semibold leading-snug tracking-tight group-hover:text-acao">
+                      {p.nome ?? p.codigo}
+                    </h2>
+                    {p.descricao && (
+                      <span className="mt-1.5 line-clamp-2 text-[15px] text-tinta-2">{p.descricao}</span>
+                    )}
+                    <span className="mt-2 text-sm text-cinza">{resumo(termos, p.n_modulos, p.n_projetos)}</span>
+                    <span className="mt-auto pt-4 text-[15px] font-medium text-acao">
+                      {ver(termos.modulo)}{' '}
+                      <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span>
                     </span>
-                  )}
-                  <h2 className="mt-4 line-clamp-2 text-lg font-semibold leading-snug tracking-tight group-hover:text-acao">
-                    {p.nome ?? p.codigo}
-                  </h2>
-                  {p.descricao && (
-                    <p className="mt-2 line-clamp-2 text-[15px] text-tinta-2">{p.descricao}</p>
-                  )}
-                  <span className="mt-auto pt-5 text-[15px] font-medium text-acao">
-                    {ver(termos.modulo)}{' '}
-                    <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span>
                   </span>
                 </Link>
               ))}

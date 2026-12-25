@@ -9,6 +9,7 @@
  * o canvas global).
  *
  * Se o ficheiro trouxer animações, a pessoa escolhe qual toca (começa na primeira).
+ * Com `cenario` (o id de um de lib/cenarios.js), o modelo fica num pedestal com fundo de cor.
  *
  * Se o aparelho não acompanhar, baixa sozinho os píxeis desenhados (QualidadeAutomatica.jsx).
  * Em telemóveis com poupança de dados ou pouca memória, o modelo só é
@@ -18,20 +19,19 @@
  * modelo, dar-lhe outra `key`, para o estado (progresso, vista) recomeçar.
  */
 
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
-import { OrbitControls, ContactShadows, useGLTF, useAnimations } from '@react-three/drei';
-import * as THREE from 'three';
+import { Component, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls, useGLTF } from '@react-three/drei';
 import { useFormatter, useTranslations } from 'next-intl';
-import { SkeletonUtils } from 'three-stdlib';
+import { formatarTamanho } from '@/lib/media';
+import { cenarioDe } from '@/lib/cenarios';
+import { deveEsperar } from '@/lib/qualidadeAutomatica';
+import { AjustarCamara, FOV, Modelo, POSICAO_INICIAL } from './CenaModelo';
 import { IconeCubo, IconeEcraInteiro, IconeSairEcraInteiro } from './Icones';
 import LuzEstudio from './LuzEstudio';
 import { MedirQualidade, useQualidade } from './QualidadeAutomatica';
 
 const CHAVE_DICA = 'ecgm-dica-3d-vista';
-const POSICAO_INICIAL = [2.6, 1.5, 3.6];
-const FOV = 40;
-const PASSAGEM = 0.3; // segundos a passar de uma animação para outra
 const PARADO = -1;
 
 /* ─── Erros a carregar o GLB ───────────────────────────────────── */
@@ -48,74 +48,6 @@ class LimiteErro extends Component {
   }
 }
 
-/* ─── Modelo: normalizado para ~2 unidades e centrado na origem ── */
-function Modelo({ url, animacao, onPronto }) {
-  const { scene, animations } = useGLTF(url);
-  const copia = useMemo(() => SkeletonUtils.clone(scene), [scene]);
-  const grupo = useRef(null);
-  const { mixer } = useAnimations(animations, grupo);
-  const aTocar = useRef(null);
-
-  const { escala, centro, base } = useMemo(() => {
-    const caixa = new THREE.Box3().setFromObject(copia);
-    const tamanho = caixa.getSize(new THREE.Vector3());
-    const meio = caixa.getCenter(new THREE.Vector3());
-    const s = 2 / (Math.max(tamanho.x, tamanho.y, tamanho.z) || 1);
-    return { escala: s, centro: meio, base: (-tamanho.y * s) / 2 };
-  }, [copia]);
-
-  /* Animação do próprio ficheiro (p. ex. um rig): uma de cada vez, porque todas ao mesmo
-     tempo misturam-se (andar + correr + parado). Parar deixa o modelo na pose em que está. */
-  useEffect(() => {
-    const antes = aTocar.current?.isScheduled() ? aTocar.current : null;
-    const clipe = animations[animacao];
-    if (!clipe) {
-      if (antes) antes.paused = true;
-      return;
-    }
-    const nova = mixer.clipAction(clipe, grupo.current);
-    if (nova === antes) {
-      nova.paused = false;
-      return;
-    }
-    nova.reset().play();
-    if (antes) {
-      antes.fadeOut(PASSAGEM);
-      nova.fadeIn(PASSAGEM);
-    }
-    aTocar.current = nova;
-  }, [mixer, animations, animacao]);
-
-  useEffect(() => { onPronto(animations.map(a => a.name)); }, [onPronto, animations]);
-
-  return (
-    <>
-      <group ref={grupo} scale={escala}>
-        <group position={[-centro.x, -centro.y, -centro.z]}>
-          <primitive object={copia} />
-        </group>
-      </group>
-      {/* Sombra de contacto: calculada uma vez (a câmara é que roda, não o modelo) */}
-      <ContactShadows position={[0, base - 0.002, 0]} scale={6} blur={2.4} far={2.5} opacity={0.35} resolution={512} frames={1} />
-    </>
-  );
-}
-
-/* Ecrã ao alto (telemóvel em ecrã inteiro): abre o ângulo para o modelo caber na largura */
-function AjustarCamara() {
-  const { camera, size } = useThree();
-  useEffect(() => {
-    const aspeto = size.width / size.height;
-    const base = THREE.MathUtils.degToRad(FOV);
-    // eslint-disable-next-line react-hooks/immutability -- a câmara do three.js altera-se diretamente
-    camera.fov = aspeto < 1
-      ? Math.min(80, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(base / 2) / aspeto)))
-      : FOV;
-    camera.updateProjectionMatrix();
-  }, [camera, size]);
-  return null;
-}
-
 /* ─── Enquanto o ficheiro carrega ──────────────────────────────────
    Sem percentagem: o gestor de carregamento do three.js conta ficheiros,
    não bytes, e um GLB é um só ficheiro (ficaria em 0% até ao fim). */
@@ -129,21 +61,6 @@ function Progresso({ escuro }) {
       </div>
     </div>
   );
-}
-
-/* Telemóvel em poupança de dados ou com pouca memória: não carrega sozinho */
-function deveEsperar() {
-  if (typeof navigator === 'undefined') return false;
-  const ligacao = navigator.connection;
-  return Boolean(ligacao?.saveData) || (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2);
-}
-
-/** 1536000 → "1,5 MB" · "1.5 MB" */
-function formatarTamanho(bytes, formato) {
-  const mb = bytes / (1024 * 1024);
-  return mb >= 1
-    ? `${formato.number(mb, { maximumFractionDigits: 1 })} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 function Botao({ onClick, ativo, children, rotulo, escuro }) {
@@ -164,10 +81,11 @@ function Botao({ onClick, ativo, children, rotulo, escuro }) {
 }
 
 /* ─── Componente principal ────────────────────────────────────── */
-export default function VisualizadorModelo({ url, imagem = null, titulo = null, escuro = false, className = '' }) {
+export default function VisualizadorModelo({ url, imagem = null, titulo = null, escuro = false, cenario: idCenario = null, className = '' }) {
   const t = useTranslations('site.visualizador');
   const nomeTipo = useTranslations('comum.tipos');
   const formato = useFormatter();
+  const cenario = cenarioDe(idCenario);
   const caixaRef = useRef(null);
   const controlosRef = useRef(null);
 
@@ -271,6 +189,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
   return (
     <div
       ref={caixaRef}
+      style={cenario ? { backgroundColor: cenario.fundo } : undefined}
       className={`overflow-hidden ${cheio ? `fixed inset-0 z-[200] ${escuro ? 'bg-[#0b0904]' : 'bg-papel'}` : `relative ${fundo} ${className}`}`}
     >
       {!pedido ? (
@@ -289,6 +208,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
       ) : (
         <LimiteErro key={`${url}-${tentativa}`} alternativa={falhou}>
           <Canvas
+            shadows={cenario ? 'percentage' : false}
             dpr={dpr}
             camera={{ position: POSICAO_INICIAL, fov: FOV, near: 0.05, far: 100 }}
             gl={{ alpha: true, antialias: true }}
@@ -299,9 +219,11 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
           >
             <AjustarCamara />
             {pronto && <MedirQualidade onDescer={descer} />}
-            <LuzEstudio />
+            {/* O fundo também vai na cena: os vidros mostram o que está por trás */}
+            {cenario && <color attach="background" args={[cenario.fundo]} />}
+            <LuzEstudio cenario={cenario} />
             <Suspense fallback={null}>
-              <Modelo url={url} animacao={animacao} onPronto={marcarPronto} />
+              <Modelo url={url} animacao={animacao} cenario={cenario} onPronto={marcarPronto} />
             </Suspense>
             <OrbitControls
               ref={controlosRef}
@@ -312,10 +234,11 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
               autoRotateSpeed={1.1}
               minDistance={1.6}
               maxDistance={9}
+              maxPolarAngle={cenario ? 1.52 : Math.PI}
               onStart={() => setRodar(false)}
             />
           </Canvas>
-          {!pronto && <Progresso escuro={escuro} />}
+          {!pronto && <Progresso escuro={escuro || cenario?.id === 'escuro'} />}
         </LimiteErro>
       )}
 
@@ -357,7 +280,7 @@ export default function VisualizadorModelo({ url, imagem = null, titulo = null, 
           <Botao escuro={escuro} onClick={() => zoom(0.8)}>{t('aproximar')}</Botao>
           <Botao escuro={escuro} onClick={() => zoom(1.25)}>{t('afastar')}</Botao>
           <Botao escuro={escuro} onClick={reporVista}>{t('repor')}</Botao>
-          <span className={`ml-auto hidden text-xs md:inline ${textoFraco}`}>{t('formato')}</span>
+          {!cenario && <span className={`ml-auto hidden text-xs md:inline ${textoFraco}`}>{t('formato')}</span>}
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 /** Página pública de um projeto ou de um trabalho aprovado: o modelo 3D, a descrição, os autores e os ficheiros. */
 
+import { Suspense } from 'react';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -9,9 +10,11 @@ import SiteFooter from '@/components/SiteFooter';
 import Localizacao from '@/components/Localizacao';
 import PalcoProjeto from '@/components/PalcoProjeto';
 import FicheirosProjeto from '@/components/FicheirosProjeto';
+import FichaModelo from '@/components/FichaModelo';
+import BotoesPartilha from '@/components/BotoesPartilha';
 import { getEntidade, getPrograma, getModulo, getTermosDe, getAgrupamentos, idDaEntidade, metadadosEmFalta } from '@/lib/publico';
 import { anoSemestre } from '@/lib/rotulos';
-import { tipoDoUrl, tipoMedia } from '@/lib/media';
+import { modeloDoProjeto } from '@/lib/capaDoProjeto';
 import { minuscula } from '@/lib/terminologia';
 
 export const dynamic = 'force-dynamic';
@@ -71,9 +74,7 @@ export default async function ProjetoPage({ params }) {
   const itens = galeria.map(i => ({ id: i.id_media_items, url: i.url, tipo: i.tipo, titulo: i.titulo, descricao: i.descricao }));
 
   /* Modelo principal: o do próprio projeto, ou o primeiro modelo 3D anexado */
-  const modelo = tipoDoUrl(projeto.projeto_url) === 'modelo'
-    ? projeto.projeto_url
-    : itens.find(i => tipoMedia(i) === 'modelo')?.url ?? null;
+  const modelo = modeloDoProjeto({ ...projeto, media_items: itens });
 
   const caminhoModulo = `/${entidadeSlug}/${programaSlug}/${moduloSlug}`;
   const contexto = [modulo.nome, anoSemestre(modulo.ano, modulo.semestre, agrup)].filter(Boolean).join(' · ');
@@ -124,6 +125,9 @@ export default async function ProjetoPage({ params }) {
             ) : (
               <p className="mt-5 text-sm text-cinza">{t('semDescricao')}</p>
             )}
+
+            {modelo && <Suspense fallback={null}><FichaModelo url={modelo} /></Suspense>}
+            <BotoesPartilha titulo={projeto.titulo} />
 
             <div className="mt-8 hidden lg:block">{voltar}</div>
           </div>
