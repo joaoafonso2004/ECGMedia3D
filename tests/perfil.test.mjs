@@ -10,7 +10,7 @@ import { criarAmbiente, ajudantes, sql, u } from './ambiente.mjs';
 import { tradutor } from './mensagens.mjs';
 import * as perfil from '../src/lib/perfil.js';
 
-const { normalizarNumero, estadoDoNumero, membroNaEntidade, MIN_PALAVRA_PASSE } = perfil;
+const { normalizarNumero, estadoDoNumero, numeroEParaMim, membroNaEntidade, MIN_PALAVRA_PASSE } = perfil;
 const validar = tradutor('painel.perfil.validar');
 const validarNumero = escrito => perfil.validarNumero(escrito, validar);
 const validarDados = dados => perfil.validarDados(dados, validar);
@@ -135,6 +135,15 @@ describe('Perfil: as funções da página', () => {
     assert.deepEqual(estadoDoNumero({ identificador: '29899' }, true), { estado: 'registado', numero: '29899' });
     assert.deepEqual(estadoDoNumero({ identificador: null }, true), { estado: 'em_falta', numero: null });
     assert.deepEqual(estadoDoNumero({ identificador: ' ' }, false), { estado: 'opcional', numero: null });
+  });
+
+  it('o número de aluno só se pede a quem é aluno; o mecanográfico, a todos', () => {
+    const deAluno = { singular: 'Número de aluno' }, aluno = { singular: 'Aluno' };
+    assert.equal(numeroEParaMim(deAluno, aluno, true), true);
+    assert.equal(numeroEParaMim(deAluno, aluno, false), false, 'um professor não tem número de aluno');
+    assert.equal(numeroEParaMim({ singular: 'Student number' }, { singular: 'Student' }, false), false);
+    assert.equal(numeroEParaMim({ singular: 'Número mecanográfico' }, { singular: 'Profissional de saúde' }, false), true);
+    assert.equal(numeroEParaMim(deAluno, null, false), true, 'sem função base no tipo, pede-se a todos');
   });
 
   it('a ligação da pessoa à entidade escolhida', () => {

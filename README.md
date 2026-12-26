@@ -1,6 +1,6 @@
 # ECGMedia3D
 
-Plataforma web para mostrar trabalhos com modelos 3D animados. Nasceu para a licenciatura em Engenharia de Computação Gráfica e Multimédia (IPVC), mas serve qualquer organização: cada tipo de entidade (escola, hospital, empresa…) tem os seus termos, as suas funções e o seu painel.
+Plataforma web para mostrar trabalhos com modelos 3D animados. Nasceu para a licenciatura em Engenharia da Computação Gráfica e Multimédia (IPVC), mas serve qualquer organização: cada tipo de entidade (escola, hospital, empresa…) tem os seus termos, as suas funções e o seu painel.
 
 Em linha: <https://ecgmedia3d.vercel.app>
 
@@ -44,7 +44,7 @@ As chaves estão no Supabase, em **Project Settings → API**. O `.env.local` nu
 
 ### 2. Base de dados
 
-No **SQL Editor** do Supabase, correr primeiro o esquema base (as tabelas iniciais, `01_esquema_base.sql`, que acompanha a entrega do projeto) e depois cada ficheiro de `supabase/migrations/`, pela ordem da tabela. Podem ser corridos mais do que uma vez.
+No **SQL Editor** do Supabase, correr primeiro o esquema base (as tabelas iniciais, `supabase/01_esquema_base.sql`) e depois cada ficheiro de `supabase/migrations/`, pela ordem da tabela. Podem ser corridos mais do que uma vez.
 
 | Ficheiro | O que faz |
 |---|---|

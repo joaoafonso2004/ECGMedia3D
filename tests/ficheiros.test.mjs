@@ -1,7 +1,7 @@
 /**
- * Testes de quem pode apagar um ficheiro do armazenamento (rotas
- * /api/delete-file e /api/delete-model, regra em src/lib/ficheiros.js).
- * As consultas são as mesmas que as rotas fazem, aqui na base de dados de teste.
+ * Testes de quem pode apagar um ficheiro do armazenamento (rota
+ * /api/delete-model, regra em src/lib/ficheiros.js).
+ * As consultas são as mesmas que a rota faz, aqui na base de dados de teste.
  *
  *   npm test
  */

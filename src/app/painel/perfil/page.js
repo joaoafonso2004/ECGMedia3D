@@ -17,7 +17,7 @@ import { maiuscula, minuscula, osTermos, resolverTermos } from '@/lib/terminolog
 import { ondeVale } from '@/lib/painel';
 import {
   MAX_NOME, MAX_NUMERO, MIN_PALAVRA_PASSE,
-  erroDoNumero, estadoDoNumero, membroNaEntidade, normalizarNumero,
+  erroDoNumero, estadoDoNumero, membroNaEntidade, normalizarNumero, numeroEParaMim,
   validarDados, validarNumero, validarPalavraPasse,
 } from '@/lib/perfil';
 import { Campo, inputCls } from '@/components/tipos/ui';
@@ -372,6 +372,9 @@ function NaEntidade({ p }) {
   const texto = useTranslations('painel.perfil');
   const ids = useId();
   const t = p.termos;
+  // Um número que já esteja registado mostra-se sempre
+  const comNumero = Boolean(normalizarNumero(membroNaEntidade(p.membros, p.entidade.id_entidade)?.identificador))
+    || numeroEParaMim(t.identificador, t[`funcao.${p.funcaoBase}`], p.papel.atribuicoes.some(a => a.funcao.e_base));
   return (
     <Cartao id={`${ids}-titulo`} titulo={p.entidade.nome} subtitulo={p.nomeDoTipo}>
       <div className="space-y-6">
@@ -379,10 +382,12 @@ function NaEntidade({ p }) {
           <h3 className="mb-2 text-xs font-medium text-cinza">{texto('funcoes')}</h3>
           <FuncoesNaEntidade p={p} />
         </div>
-        <div className="border-t border-linha pt-5">
-          <h3 className="sr-only">{t.identificador.singular}</h3>
-          <NumeroDoMembro p={p} />
-        </div>
+        {comNumero && (
+          <div className="border-t border-linha pt-5">
+            <h3 className="sr-only">{t.identificador.singular}</h3>
+            <NumeroDoMembro p={p} />
+          </div>
+        )}
       </div>
     </Cartao>
   );

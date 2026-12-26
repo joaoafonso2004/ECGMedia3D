@@ -12,7 +12,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import PainelEstrutura, { PainelAviso } from '@/components/painel/PainelEstrutura';
 import { minuscula } from '@/lib/terminologia';
-import { chaveDaPagina } from '@/lib/painel';
+import { chaveDaPagina, tituloDaPagina } from '@/lib/painel';
 import { usePainel } from './PainelContexto';
 
 const SELECT =
@@ -71,6 +71,29 @@ function SeletorVerComo() {
   );
 }
 
+/**
+ * Põe o nome da página no separador do browser. Os nomes seguem os termos da
+ * entidade, que só se sabem aqui. O sino junta-lhe o número de avisos por ler,
+ * "(2) Disciplinas — ECGMedia3D", e esse número mantém-se.
+ */
+function TituloDoSeparador({ titulo }) {
+  useEffect(() => {
+    let contador = '';
+    const por = () => {
+      const [, escrito, resto] = document.title.match(/^(\(\d+\+?\)\s*)?(.*)$/s);
+      // Com o nosso título, o contador é o que o sino lá pôs (ou tirou)
+      if (escrito || resto === titulo) contador = escrito ?? '';
+      if (resto !== titulo) document.title = contador + titulo;
+    };
+    por();
+    // Ao mudar de página, o Next volta a pôr o título geral do site
+    const observador = new MutationObserver(por);
+    observador.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observador.disconnect();
+  }, [titulo]);
+  return null;
+}
+
 export default function EstruturaPainel({ children }) {
   const texto = useTranslations('painel.estrutura');
   const p = usePainel();
@@ -105,6 +128,7 @@ export default function EstruturaPainel({ children }) {
       hrefNotificacoes="/painel/notificacoes"
       barra={<><SeletorEntidade /><SeletorVerComo /></>}
     >
+      <TituloDoSeparador titulo={tituloDaPagina(caminho, itens, texto('titulo'))} />
       {p.verComo && (
         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-acao/20 bg-acao/8 px-4 py-2.5 text-[14px] text-tinta md:px-8">
           <span>

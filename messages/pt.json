@@ -668,7 +668,6 @@
     },
     "notificacoes": {
       "titulo": "Notificações",
-      "tituloPagina": "Notificações · Painel",
       "comPorLer": "Notificações ({n} por ler)",
       "descricao": "Pedidos de aprovação e decisões sobre os conteúdos submetidos.",
       "marcarTodas": "Marcar todas como lidas",

@@ -668,7 +668,6 @@
     },
     "notificacoes": {
       "titulo": "Notifications",
-      "tituloPagina": "Notifications · Dashboard",
       "comPorLer": "Notifications ({n} unread)",
       "descricao": "Approval requests and decisions on submitted content.",
       "marcarTodas": "Mark all as read",

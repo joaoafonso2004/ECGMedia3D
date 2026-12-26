@@ -108,3 +108,15 @@ export function escolherEntidade(entidades = [], pedida = null) {
 export function chaveDaPagina(caminho, idEntidade) {
   return caminho?.startsWith('/painel/plataforma') ? 'plataforma' : `entidade-${idEntidade ?? 'nenhuma'}`;
 }
+
+/**
+ * O título do separador do browser: o nome da página, como está no menu
+ * ("Disciplinas — ECGMedia3D"). Uma página dentro de outra (o editor de um
+ * tipo) fica com o nome da de cima. Sem item no menu, usa o nome do painel.
+ *   itens: os itens do menu, { href, label }
+ */
+export function tituloDaPagina(caminho, itens, nomeDoPainel) {
+  const dentro = href => caminho === href || (href !== '/painel' && caminho?.startsWith(`${href}/`));
+  const item = itens.find(i => i.href && dentro(i.href));
+  return `${item?.label ?? nomeDoPainel} — ECGMedia3D`;
+}

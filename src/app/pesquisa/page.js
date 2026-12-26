@@ -127,7 +127,7 @@ function CartaoProjeto({ r, termo }) {
       <span className="relative block aspect-video bg-mosaico">
         {r.imagem ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={r.imagem} alt="" loading="lazy" className="size-full object-cover" />
+          <img src={r.imagem} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
         ) : (
           <span aria-hidden="true" className="grid size-full place-items-center font-mono text-3xl font-medium text-tinta-2/40">
             {(r.titulo ?? '?').slice(0, 1).toUpperCase()}
@@ -306,7 +306,6 @@ export default async function PesquisaPage({ searchParams }) {
         {erro && (
           <div role="alert" className="mt-8 rounded-xl border border-ecgm-r/30 bg-ecgm-r/5 p-4">
             <p className="text-sm font-semibold text-ecgm-r">{t('erro')}</p>
-            <p className="mt-1 break-all font-mono text-xs text-tinta-2">{erro}</p>
           </div>
         )}
 

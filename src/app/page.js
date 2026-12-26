@@ -161,7 +161,6 @@ export default async function HomePage() {
           {error && (
             <div role="alert" className="mb-6 rounded-xl border border-ecgm-r/30 bg-ecgm-r/5 p-4">
               <p className="text-sm font-semibold text-ecgm-r">{t('entidades.erro')}</p>
-              <p className="mt-1 break-all font-mono text-xs text-tinta-2">{error}</p>
             </div>
           )}
 

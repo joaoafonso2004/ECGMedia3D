@@ -28,7 +28,8 @@ async function getLogo3D(idPrograma) {
 
 async function getModulos(idPrograma) {
   /* Também conta os projetos e os trabalhos aprovados de cada módulo,
-     para o cartão dizer se há conteúdo (a capa é do módulo, não de um projeto) */
+     para o cartão dizer se há conteúdo (a capa é do módulo, não de um projeto).
+     O vídeo de um trabalho é uma linha com id_trabalho e não conta como outro trabalho */
   const { data, error } = await supabase
     .from('modulo')
     .select(`
@@ -39,6 +40,7 @@ async function getModulos(idPrograma) {
     `)
     .eq('id_programa', idPrograma)
     .eq('trabalhos.status', 'aprovado')
+    .is('trabalhos.id_trabalho', null)
     .order('ano',      { ascending: true })
     .order('semestre', { ascending: true })
     .order('nome',     { ascending: true });
@@ -146,7 +148,6 @@ export default async function ProgramaPage({ params }) {
               <p className="text-sm font-semibold text-ecgm-r">
                 {t('erro', { modulos: minuscula(termos.modulo.plural) })}
               </p>
-              <p className="mt-1 break-all font-mono text-xs text-tinta-2">{error}</p>
             </div>
           ) : (
             <ModulosGrid modulos={modulos} basePath={basePath} termos={termos} agrup={agrup} />

@@ -5,10 +5,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import {
-  BUCKET, LIMITE_BYTES, caminhoNovo, caminhoNoStorage, chaveDoUrl, donoDoCaminho, mimeDoFicheiro,
-  padraoDoFicheiro, podeApagarFicheiro,
-} from './ficheiros';
+import { BUCKET, caminhoNoStorage, chaveDoUrl, donoDoCaminho, padraoDoFicheiro, podeApagarFicheiro } from './ficheiros';
 
 /**
  * Quem fez o pedido: lê a sessão dos cookies (como o proxy) e valida-a no Supabase.
@@ -56,25 +53,6 @@ export function podeApagarEsteFicheiro({ supabase, user }, chave, dono = null) {
       p_projeto: linha.id_projetos,
     })).data === true,
   });
-}
-
-/**
- * Envia um ficheiro para a pasta de quem pediu, com a sessão dessa pessoa
- * (as regras do bucket aplicam-se). Devolve { url, caminho } ou { erro, estado }.
- * Só serve às páginas antigas: o painel novo envia diretamente do browser
- * (lib/envio.js), sem o limite de 4,5 MB da Vercel.
- */
-export async function enviarParaArmazenamento({ supabase, user }, ficheiro) {
-  const tipo = mimeDoFicheiro(ficheiro?.name);
-  if (!tipo) return { estado: 400, erro: 'Formato não suportado. Apenas GLB, PNG, JPG, GIF, MP4, WEBM ou MOV.' };
-  if (!ficheiro.size) return { estado: 400, erro: 'O ficheiro está vazio.' };
-  if (ficheiro.size > LIMITE_BYTES) return { estado: 413, erro: 'O ficheiro passa o limite de 50 MB.' };
-
-  const caminho = caminhoNovo(user.id, ficheiro.name);
-  const { error } = await supabase.storage.from(BUCKET)
-    .upload(caminho, Buffer.from(await ficheiro.arrayBuffer()), { contentType: tipo, cacheControl: '86400', upsert: false });
-  if (error) return { estado: 500, erro: error.message };
-  return { url: supabase.storage.from(BUCKET).getPublicUrl(caminho).data.publicUrl, caminho };
 }
 
 /**

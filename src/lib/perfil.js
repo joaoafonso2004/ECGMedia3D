@@ -71,6 +71,20 @@ export function estadoDoNumero(membro, obrigatorio = false) {
   return { estado: obrigatorio ? 'em_falta' : 'opcional', numero: null };
 }
 
+/**
+ * O número pede-se a esta pessoa? Quando o nome do número fala da função base
+ * ("Número de aluno" e "Aluno"), é só para quem a tem: um professor não tem
+ * número de aluno. Nos outros casos ("Número mecanográfico") é para todos.
+ *   termo:       o termo do número no tipo (termos.identificador)
+ *   termoBase:   o termo da função base (null se o tipo não a tiver)
+ *   temFuncaoBase: a pessoa tem a função base nesta entidade
+ */
+export function numeroEParaMim(termo, termoBase, temFuncaoBase) {
+  const base = minuscula(termoBase?.singular ?? '').trim();
+  if (temFuncaoBase || !base) return true;
+  return !minuscula(termo?.singular ?? '').includes(base);
+}
+
 /** A linha de membros_entidade da pessoa na entidade (ou null) */
 export function membroNaEntidade(membros = [], idEntidade) {
   if (idEntidade == null) return null;

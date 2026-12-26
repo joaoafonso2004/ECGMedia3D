@@ -8,6 +8,7 @@ import VideoDoCartao from './VideoDoCartao';
 /**
  * Pré-visualização de um ficheiro da galeria (imagem, vídeo ou modelo 3D).
  * Os modelos 3D mostram uma capa do estúdio e abrem no visualizador.
+ * A imagem fica por cima da moldura (absolute), para não a esticar quando tem outra proporção.
  *   aTocar: o vídeo a tocar por cima da capa (useVideoDoCartao), ou null
  */
 export default function Miniatura({ item, aTocar = null, className = '' }) {
@@ -18,12 +19,12 @@ export default function Miniatura({ item, aTocar = null, className = '' }) {
   return (
     <div className={`relative aspect-video overflow-hidden rounded-lg border border-linha bg-mosaico ${className}`}>
       {tipo === 'imagem' && (
-        <img src={item.url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        <img src={item.url} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
       )}
 
       {tipo === 'video' && (
         <>
-          <video src={`${item.url}#t=0.1`} preload="metadata" muted playsInline className="size-full object-cover" />
+          <video src={`${item.url}#t=0.1`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />
           <span className="absolute inset-0 grid place-items-center">
             <span className="grid size-12 place-items-center rounded-full bg-superficie/90 text-tinta shadow-sm">
               <IconePlay tamanho={20} />
@@ -33,7 +34,7 @@ export default function Miniatura({ item, aTocar = null, className = '' }) {
       )}
 
       {tipo === 'modelo' && (
-        <CapaModelo item={item} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]">
+        <CapaModelo item={item} className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]">
           <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-tinta-2">
             <IconeCubo tamanho={34} espessura={1.4} />
             <span className="text-xs font-medium">{nomeTipo(tipo)}</span>

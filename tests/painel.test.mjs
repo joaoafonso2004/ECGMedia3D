@@ -6,7 +6,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { entidadeDe, idsDasEntidades, papelNaEntidade, ondeVale, escolherEntidade, chaveDaPagina } from '../src/lib/painel.js';
+import { entidadeDe, idsDasEntidades, papelNaEntidade, ondeVale, escolherEntidade, chaveDaPagina, tituloDaPagina } from '../src/lib/painel.js';
 import { CHAVES_PERMISSOES } from '../src/lib/permissoes.js';
 
 // Duas entidades: a escola (1) com o curso 10 = {módulos 100, 101}; o hospital (2) com o departamento 20 = {200}
@@ -82,6 +82,21 @@ describe('Painel único', () => {
     assert.equal(escolherEntidade(entidades, 'hospital-horizonte').id_entidade, 2);
     assert.equal(escolherEntidade(entidades, 'nao-existe').id_entidade, 1, 'uma que não pode ver → a primeira');
     assert.equal(escolherEntidade([], 'ipvc'), null);
+  });
+});
+
+describe('Painel único: o título do separador', () => {
+  const itens = [
+    { label: 'Painel', href: '/painel' }, { divider: true }, { label: 'Disciplinas', href: '/painel/modulos' },
+    { label: 'Tipos de entidade', href: '/painel/plataforma/tipos' },
+  ];
+  it('é o nome da página no menu, com os termos da entidade', () => {
+    assert.equal(tituloDaPagina('/painel/modulos', itens, 'Painel'), 'Disciplinas — ECGMedia3D');
+    assert.equal(tituloDaPagina('/painel', itens, 'Painel'), 'Painel — ECGMedia3D');
+    assert.equal(tituloDaPagina('/painel/plataforma/tipos/escola', itens, 'Painel'), 'Tipos de entidade — ECGMedia3D');
+  });
+  it('uma página fora do menu fica com o nome do painel', () => {
+    assert.equal(tituloDaPagina('/painel/nao-existe', itens, 'Painel'), 'Painel — ECGMedia3D');
   });
 });
 
