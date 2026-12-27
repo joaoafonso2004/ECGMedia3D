@@ -9,6 +9,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import {
   EVENTO_NOTIFICACAO_NOVA,
+  EVENTO_NOTIFICACOES_RELIDAS,
   TIPOS_NOTIFICACAO,
   contarNaoLidas,
   listarNotificacoes,
@@ -96,6 +97,12 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
     }
   }, []);
 
+  // Recupera o que possa ter chegado sem o tempo real avisar; a página do histórico faz o mesmo
+  const recuperar = useCallback(id => {
+    carregar(id);
+    window.dispatchEvent(new CustomEvent(EVENTO_NOTIFICACOES_RELIDAS));
+  }, [carregar]);
+
   // ─── Utilizador autenticado + carga inicial ──────────────────────
   useEffect(() => {
     let ativo = true;
@@ -136,7 +143,7 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
       .subscribe(estado => {
         if (estado === 'SUBSCRIBED') {
           // (Re)ligado: recupera o que possa ter chegado enquanto a ligação esteve em baixo
-          if (tempoRealRef.current === false) carregar(userId);
+          if (tempoRealRef.current === false) recuperar(userId);
           tempoRealRef.current = true;
           setTempoReal(true);
         } else if (estado === 'CHANNEL_ERROR' || estado === 'TIMED_OUT' || estado === 'CLOSED') {
@@ -146,14 +153,14 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
       });
 
     return () => { supabase.removeChannel(canal); };
-  }, [userId, carregar]);
+  }, [userId, carregar, recuperar]);
 
   // Sem tempo real (rede instável, firewall…): consulta a cada 30 segundos
   useEffect(() => {
     if (!userId || tempoReal !== false) return;
-    const t = setInterval(() => carregar(userId), 30_000);
+    const t = setInterval(() => recuperar(userId), 30_000);
     return () => clearInterval(t);
-  }, [userId, tempoReal, carregar]);
+  }, [userId, tempoReal, recuperar]);
 
   // Aviso no ecrã desaparece sozinho
   useEffect(() => {
@@ -171,10 +178,10 @@ export default function NotificacoesSino({ hrefTodas, accent = '#12616d' }) {
   // Volta a sincronizar quando a janela recupera o foco (ex.: depois de uma suspensão)
   useEffect(() => {
     if (!userId) return;
-    const onFocus = () => carregar(userId);
+    const onFocus = () => recuperar(userId);
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [userId, carregar]);
+  }, [userId, recuperar]);
 
   useEffect(() => {
     const t = setInterval(() => setRelogio(r => r + 1), 60_000);

@@ -13,6 +13,9 @@ export const NOTIFICACOES_POR_PAGINA = 20;
 /** Evento de janela emitido pelo sino quando chega uma notificação em tempo real. */
 export const EVENTO_NOTIFICACAO_NOVA = 'notificacoes:nova';
 
+/** Evento de janela emitido pelo sino quando volta a ler tudo, porque pode ter perdido alguma notificação. */
+export const EVENTO_NOTIFICACOES_RELIDAS = 'notificacoes:relidas';
+
 /** As cores de cada tipo (os nomes estão nas mensagens, em painel.notificacoes.tipos) */
 export const TIPOS_NOTIFICACAO = {
   submissao_pendente: { cor: 'text-yellow-400', fundo: 'bg-yellow-500/10' },

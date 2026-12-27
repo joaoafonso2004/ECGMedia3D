@@ -2,11 +2,13 @@
 
 /** Histórico das notificações, em páginas. */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import {
+  EVENTO_NOTIFICACAO_NOVA,
+  EVENTO_NOTIFICACOES_RELIDAS,
   NOTIFICACOES_POR_PAGINA,
   TIPOS_NOTIFICACAO,
   apagarNotificacao,
@@ -35,6 +37,7 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
   const [aCarregarMais, setACarregarMais] = useState(false);
   const [haMais, setHaMais] = useState(false);
   const [erro, setErro] = useState(false);
+  const quantas = useRef(0); // as que já estão na lista, para não encolher ao atualizar
 
   const carregar = useCallback(async (id, modo) => {
     try {
@@ -58,24 +61,43 @@ export default function NotificacoesPagina({ accent = '#12616d' }) {
     });
   }, []);
 
-  // Carrega a lista sempre que muda o filtro (ignora respostas de um filtro antigo)
+  useEffect(() => { quantas.current = lista.length; }, [lista]);
+
+  // Carrega a lista sempre que muda o filtro e quando o sino avisa que há novidades.
+  // Só conta a resposta ao último pedido; as de um filtro antigo ignoram-se.
   useEffect(() => {
     if (!userId) return;
-    let ativo = true;
-    listarNotificacoes(createSupabaseBrowser(), userId, { apenasNaoLidas: filtro === 'nao_lidas' })
-      .then(dados => {
-        if (!ativo) return;
+    let ultimo = 0;
+    quantas.current = 0;
+
+    async function ler() {
+      const pedido = ++ultimo;
+      const limite = Math.max(NOTIFICACOES_POR_PAGINA, quantas.current);
+      try {
+        const dados = await listarNotificacoes(createSupabaseBrowser(), userId, {
+          limite,
+          apenasNaoLidas: filtro === 'nao_lidas',
+        });
+        if (pedido !== ultimo) return;
         setLista(dados);
-        setHaMais(dados.length === NOTIFICACOES_POR_PAGINA);
+        setHaMais(dados.length === limite);
         setErro(false);
-      })
-      .catch(e => {
-        if (!ativo) return;
-        setErro(true);
+      } catch (e) {
+        if (pedido !== ultimo) return;
+        setErro(quantas.current === 0); // se falhar a atualizar, fica a lista que já se via
         console.error('Notificações:', e.message);
-      })
-      .finally(() => { if (ativo) setLoading(false); });
-    return () => { ativo = false; };
+      }
+      setLoading(false);
+    }
+
+    ler();
+    window.addEventListener(EVENTO_NOTIFICACAO_NOVA, ler);
+    window.addEventListener(EVENTO_NOTIFICACOES_RELIDAS, ler);
+    return () => {
+      ultimo = -1;
+      window.removeEventListener(EVENTO_NOTIFICACAO_NOVA, ler);
+      window.removeEventListener(EVENTO_NOTIFICACOES_RELIDAS, ler);
+    };
   }, [userId, filtro]);
 
   async function carregarMais() {
